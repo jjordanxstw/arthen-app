@@ -7,7 +7,9 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: brand_dev
     ports:
-      - "5432:5432"
+      # Host port 5439: unusual on purpose, so `pnpm db:up` never fights other
+      # local Postgres instances. Match DATABASE_URL in .env.
+      - "5439:5432"
     volumes:
       - dbdata:/var/lib/postgresql/data
     healthcheck:

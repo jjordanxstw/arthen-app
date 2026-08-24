@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#f4f1ea"/>
+   <g transform="translate(780,70) scale(1.0)">
+  <g>
+    <path d="M128 78 L272 78 L280 118 L292 452 Q292 462 282 462 L222 462 Q214 462 213 452 L202 210 L198 210 L187 452 Q186 462 178 462 L118 462 Q108 462 108 452 L120 118 Z"
+      fill="#e3ded3" stroke="#31302b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M128 78 L272 78 L275 96 L125 96 Z" fill="#d6d0c3" stroke="#31302b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M182 96 L176 240 M218 96 L224 240" stroke="#8d897f" stroke-width="1.5" fill="none"/>
+    <path d="M132 108 L156 172 M268 108 L244 172" stroke="#8d897f" stroke-width="2" fill="none"/>
+    <path d="M112 430 h72 M216 430 h72" stroke="#8d897f" stroke-width="1.5"/>
+    <path d="M114 440 h70 M217 440 h70" stroke="#8d897f" stroke-width="1"/>
+  </g></g>
+   <text x="90" y="320" font-family="Georgia, 'Times New Roman', serif" font-size="96" font-weight="500" letter-spacing="27" fill="#31302b">ARTHEN</text>
+   <text x="96" y="400" font-family="Georgia, 'Times New Roman', serif" font-size="28" letter-spacing="4" fill="#8d897f">DROP 01 — PRE-ORDER OPEN</text>
+   <text x="96" y="448" font-family="Georgia, 'Times New Roman', serif" font-size="20" letter-spacing="4" fill="#8d897f">CONSIDERED STREETWEAR, MADE IN BANGKOK</text></svg>
