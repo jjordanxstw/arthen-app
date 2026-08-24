@@ -213,6 +213,7 @@ export async function getProductDetail(db: DbLike, slug: string): Promise<Produc
             closesAt: p.preorderClosesAt?.toISOString() ?? null,
             estimatedShipDate: p.estimatedShipDate,
             minQuantity: p.minQuantity,
+            totalClaimed: variantRows.reduce((acc, v) => acc + v.claimed, 0),
             isOpen: preorderIsOpen,
           }
         : null,

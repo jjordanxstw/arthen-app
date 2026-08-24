@@ -1,0 +1,40 @@
+# ARTHEN storefront — Next.js 16 via OpenNext on Workers.
+# Deploys with `wrangler deploy --env production` after `opennextjs-cloudflare build`.
+
+name = "arthen-storefront"
+main = ".open-next/worker.js"
+compatibility_date = "2026-08-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[observability]
+enabled = true
+
+[vars]
+NEXT_PUBLIC_API_URL = "http://localhost:8787"
+
+[env.production]
+name = "arthen-storefront"
+workers_dev = false
+
+# SETUP.md §10: apex + www on your Cloudflare zone.
+routes = [
+  { pattern = "REPLACE_DOMAIN.com", custom_domain = true },
+  { pattern = "www.REPLACE_DOMAIN.com", custom_domain = true },
+]
+
+[env.production.assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[env.production.observability]
+enabled = true
+
+[env.production.vars]
+ENVIRONMENT = "production"
+NEXT_PUBLIC_API_URL = "https://api.REPLACE_DOMAIN.com"
+NEXT_PUBLIC_CDN_BASE_URL = "https://cdn.REPLACE_DOMAIN.com"
+STOREFRONT_URL = "https://REPLACE_DOMAIN.com"

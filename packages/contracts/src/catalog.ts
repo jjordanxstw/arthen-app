@@ -63,6 +63,8 @@ export const preorderInfoSchema = z.object({
   closesAt: z.iso.datetime({ offset: true }).nullable(),
   estimatedShipDate: z.iso.date().nullable(),
   minQuantity: z.number().int().nullable(),
+  /** Units claimed across all sizes — drives the "X of N reserved" progress. */
+  totalClaimed: z.number().int(),
   isOpen: z.boolean(),
 })
 

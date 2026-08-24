@@ -90,15 +90,15 @@ const productShot = (n, kind) => {
 }
 
 // ── Wide art-directed banners ───────────────────────────────────────
+// No baked-in text: the hero section overlays its own heading + CTA.
 const hero = svg(
   2400,
   1400,
   `<rect width="2400" height="1400" fill="${bg}"/>
    <rect x="1300" y="0" width="1100" height="1400" fill="${bgSubtle}"/>
+   <circle cx="620" cy="480" r="300" fill="${bgSubtle}"/>
    <g transform="translate(1500,240) scale(1.9)">${trousers("front")}</g>
-   ${wordmark(160, 640, 130)}
-   ${label(168, 730, "DROP 01 — THE VARUNA PANTS", 34)}
-   ${label(168, 790, "PRE-ORDER OPEN · MADE IN BANGKOK", 24)}`,
+   <g transform="translate(430,200) scale(1.4)" opacity="0.55">${trousers("back")}</g>`,
 )
 
 const banner = svg(
