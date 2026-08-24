@@ -1,0 +1,24 @@
+# deps
+node_modules/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# build output
+dist/
+.next/
+.open-next/
+.turbo/
+.wrangler/
+*.tsbuildinfo
+
+# archives / backups
+*.gz
+
+# misc
+.DS_Store
+coverage/
