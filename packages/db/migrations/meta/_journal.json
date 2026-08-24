@@ -15,6 +15,13 @@
       "when": 1787609491949,
       "tag": "0001_domain_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1787611489230,
+      "tag": "0002_chilly_cable",
+      "breakpoints": true
     }
   ]
 }

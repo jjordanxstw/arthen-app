@@ -108,6 +108,7 @@ async function main(): Promise<void> {
     id: crypto.randomUUID(),
     accountId: ownerId,
     providerId: "credential",
+    issuer: "local:credential",
     userId: ownerId,
     password: await hashPassword(adminPassword),
   })
