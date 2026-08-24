@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1500" viewBox="0 0 1200 1500"><rect width="1200" height="1500" fill="#eae6dd"/>
+    <rect x="0" y="1260" width="1200" height="240" fill="#f4f1ea"/>
+  <defs>
+    <pattern id="twill" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <rect width="14" height="14" fill="#e3ded3"/>
+      <rect width="7" height="14" fill="#d6d0c3"/>
+      <rect x="7" width="1.5" height="14" fill="#8d897f" opacity="0.35"/>
+    </pattern>
+  </defs><rect x="120" y="180" width="960" height="1020" fill="url(#twill)" stroke="#31302b" stroke-width="3"/><text x="80" y="1400" font-family="Georgia, 'Times New Roman', serif" font-size="20" letter-spacing="4" fill="#8d897f">340GSM BRUSHED TWILL</text><text x="80" y="1436" font-family="Georgia, 'Times New Roman', serif" font-size="15" letter-spacing="4" fill="#8d897f">PLACEHOLDER 05 / 06</text></svg>

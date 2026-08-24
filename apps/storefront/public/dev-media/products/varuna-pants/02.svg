@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1500" viewBox="0 0 1200 1500"><rect width="1200" height="1500" fill="#eae6dd"/>
+    <rect x="0" y="1260" width="1200" height="240" fill="#f4f1ea"/><g transform="translate(400,370) scale(1.55) ">
+  <g>
+    <path d="M128 78 L272 78 L280 118 L292 452 Q292 462 282 462 L222 462 Q214 462 213 452 L202 210 L198 210 L187 452 Q186 462 178 462 L118 462 Q108 462 108 452 L120 118 Z"
+      fill="#e3ded3" stroke="#31302b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M128 78 L272 78 L275 96 L125 96 Z" fill="#d6d0c3" stroke="#31302b" stroke-width="3" stroke-linejoin="round"/>
+    
+    <path d="M140 150 h44 M216 150 h44" stroke="#8d897f" stroke-width="2" fill="none"/>
+    <path d="M112 430 h72 M216 430 h72" stroke="#8d897f" stroke-width="1.5"/>
+    <path d="M114 440 h70 M217 440 h70" stroke="#8d897f" stroke-width="1"/>
+  </g></g><text x="80" y="1400" font-family="Georgia, 'Times New Roman', serif" font-size="20" letter-spacing="4" fill="#8d897f">VARUNA PANTS — BACK</text><text x="80" y="1436" font-family="Georgia, 'Times New Roman', serif" font-size="15" letter-spacing="4" fill="#8d897f">PLACEHOLDER 02 / 06</text></svg>

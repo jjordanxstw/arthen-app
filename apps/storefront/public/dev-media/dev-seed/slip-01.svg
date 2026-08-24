@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1400" viewBox="0 0 900 1400"><rect width="900" height="1400" fill="#e9e6df"/>
+     <rect x="60" y="60" width="780" height="1280" rx="18" fill="#ffffff"/>
+     <circle cx="450" cy="240" r="70" fill="#e8f4ec" stroke="#3a7d54" stroke-width="5"/>
+     <path d="M415 240 l25 26 l48 -52" stroke="#3a7d54" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+     <text x="450" y="390" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" fill="#2c2c2c" font-weight="bold">Transfer Successful</text>
+     <text x="450" y="440" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" fill="#8a8a8a">Today, 14:32</text>
+     <text x="450" y="560" text-anchor="middle" font-family="Arial, sans-serif" font-size="56" fill="#2c2c2c" font-weight="bold">฿5,430.00</text>
+     <line x1="120" y1="640" x2="780" y2="640" stroke="#e5e5e5" stroke-width="2"/>
+     <text x="120" y="710" font-family="Arial, sans-serif" font-size="24" fill="#8a8a8a">From</text>
+     <text x="780" y="710" text-anchor="end" font-family="Arial, sans-serif" font-size="24" fill="#2c2c2c">DEMO CUSTOMER 1</text>
+     <text x="120" y="770" font-family="Arial, sans-serif" font-size="24" fill="#8a8a8a">To</text>
+     <text x="780" y="770" text-anchor="end" font-family="Arial, sans-serif" font-size="24" fill="#2c2c2c">ARTHEN (PromptPay)</text>
+     <text x="120" y="830" font-family="Arial, sans-serif" font-size="24" fill="#8a8a8a">Reference</text>
+     <text x="780" y="830" text-anchor="end" font-family="Arial, sans-serif" font-size="24" fill="#2c2c2c">DEV-SEED-SLIP-01</text>
+     <text x="450" y="1280" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#b5b5b5">Placeholder slip for local development</text></svg>
