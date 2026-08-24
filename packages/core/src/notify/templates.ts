@@ -1,0 +1,125 @@
+import { formatMoney, type Money } from "../money"
+
+/** Admin LINE: a new order just reserved its items and is awaiting payment. */
+export function newOrderAdmin(input: {
+  orderNumber: string
+  total: Money
+  itemSummary: string // e.g. "M ×1, L ×2"
+  email: string
+}): string {
+  return [
+    `New order ${input.orderNumber}`,
+    `${input.itemSummary} — ${formatMoney(input.total)}`,
+    `Customer: ${input.email}`,
+    "Awaiting PromptPay transfer.",
+  ].join("\n")
+}
+
+/** Admin LINE: a payment slip was uploaded and needs review. */
+export function proofSubmittedAdmin(input: {
+  orderNumber: string
+  declaredAmount: Money | null
+}): string {
+  const amount = input.declaredAmount ? ` (declared ${formatMoney(input.declaredAmount)})` : ""
+  return `Slip uploaded for ${input.orderNumber}${amount}. Review it in the admin.`
+}
+
+export interface DailySummarySize {
+  size: string
+  claimed: number
+  quota: number | null
+}
+
+/** Admin LINE: the 02:00 ICT daily digest. */
+export function dailySummaryAdmin(input: {
+  dateLabel: string // "25 Aug 2026"
+  perSize: DailySummarySize[]
+  totalClaimed: number
+  minQuantity: number | null
+  proofsPending: number
+  expiringSoonCount: number
+}): string {
+  const sizes = input.perSize
+    .map((s) => `  ${s.size}: ${s.claimed}${s.quota !== null ? `/${s.quota}` : ""}`)
+    .join("\n")
+  const moq =
+    input.minQuantity && input.minQuantity > 0
+      ? `To MOQ: ${input.totalClaimed}/${input.minQuantity} (${Math.floor((input.totalClaimed / input.minQuantity) * 100)}%)`
+      : `Total claimed: ${input.totalClaimed}`
+  return [
+    `Daily summary — ${input.dateLabel}`,
+    "Claimed per size:",
+    sizes,
+    moq,
+    `Slips awaiting review: ${input.proofsPending}`,
+    `Orders expiring within 6h: ${input.expiringSoonCount}`,
+  ].join("\n")
+}
+
+/** Admin LINE: the nightly backup failed and needs attention. */
+export function backupFailedAdmin(input: { dateLabel: string; error: string }): string {
+  return `Backup FAILED for ${input.dateLabel}: ${input.error}\nSee RUNBOOK.md — "Restore from backup".`
+}
+
+export interface EmailContent {
+  subject: string
+  text: string
+}
+
+/** Customer email: slip approved, order confirmed. */
+export function orderConfirmedEmail(input: {
+  orderNumber: string
+  estimatedShipDate: string | null // already rendered for Asia/Bangkok
+  orderUrl: string
+}): EmailContent {
+  const shipLine = input.estimatedShipDate
+    ? `Estimated ship date: ${input.estimatedShipDate}.`
+    : "We will let you know as soon as your order ships."
+  return {
+    subject: `Order ${input.orderNumber} confirmed`,
+    text: [
+      "Thank you — your payment has been verified and your order is confirmed.",
+      shipLine,
+      `Track your order any time: ${input.orderUrl}`,
+    ].join("\n\n"),
+  }
+}
+
+/** Customer email: slip rejected, payment still needed. */
+export function proofRejectedEmail(input: {
+  orderNumber: string
+  reason: string
+  payUrl: string
+}): EmailContent {
+  return {
+    subject: `Action needed on order ${input.orderNumber}`,
+    text: [
+      `We could not verify the payment slip for order ${input.orderNumber}.`,
+      `Reason: ${input.reason}`,
+      `Please upload a new slip here: ${input.payUrl}`,
+      "Your reservation is still held until the order expires.",
+    ].join("\n\n"),
+  }
+}
+
+/** Customer email: order shipped with tracking. */
+export function orderShippedEmail(input: {
+  orderNumber: string
+  carrier: string
+  trackingNumber: string
+  trackingUrl: string | null
+  orderUrl: string
+}): EmailContent {
+  const trackLine = input.trackingUrl
+    ? `Track the parcel: ${input.trackingUrl}`
+    : `Tracking number: ${input.trackingNumber} (${input.carrier})`
+  return {
+    subject: `Order ${input.orderNumber} has shipped`,
+    text: [
+      `Your order is on its way with ${input.carrier}.`,
+      `Tracking number: ${input.trackingNumber}`,
+      trackLine,
+      `Order status: ${input.orderUrl}`,
+    ].join("\n\n"),
+  }
+}
