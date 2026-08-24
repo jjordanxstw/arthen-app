@@ -5,6 +5,11 @@ import * as schema from "./schema"
 export interface CreateDbOptions {
   /** Connection cap. Keep small in Workers (Hyperdrive pools upstream). */
   max?: number
+  /**
+   * Skip postgres.js's startup pg_type query. Set false in Workers, where the
+   * client lives for one request and the extra round trip is pure cost.
+   */
+  fetchTypes?: boolean
 }
 
 export function createDb(connectionString: string, options: CreateDbOptions = {}) {
@@ -12,6 +17,7 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
     max: options.max ?? 5,
     // Safe under Hyperdrive's transaction-mode pooling.
     prepare: false,
+    fetch_types: options.fetchTypes ?? true,
     // Workers have no long-lived process; don't keep idle connections around.
     idle_timeout: 20,
     connect_timeout: 10,

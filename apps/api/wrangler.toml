@@ -1,0 +1,69 @@
+# ARTHEN API Worker.
+# Top-level config = local development (`pnpm dev` → wrangler dev :8787).
+# Production deploys use `wrangler deploy --env production` (see DEPLOY.md).
+# Every REPLACE_* value is documented click-by-click in SETUP.md.
+
+name = "arthen-api"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+
+# Local dev: Hyperdrive proxies to the docker-compose Postgres.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "arthen-hyperdrive-local"
+localConnectionString = "postgresql://postgres:postgres@localhost:5439/brand_dev"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "arthen-kv-local"
+
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "brand-assets"
+
+[triggers]
+crons = ["*/5 * * * *", "0 19 * * *", "0 20 * * *"]
+
+# ── Production ──────────────────────────────────────────────────────
+[env.production]
+name = "arthen-api"
+workers_dev = false
+
+# SETUP.md §10: add api.REPLACE_DOMAIN.com to your Cloudflare zone first.
+routes = [
+  { pattern = "api.REPLACE_DOMAIN.com", custom_domain = true },
+]
+
+[env.production.observability]
+enabled = true
+
+[env.production.vars]
+ENVIRONMENT = "production"
+# Non-secret operational vars (secrets go in via `wrangler secret put`, SETUP.md §11):
+BETTER_AUTH_URL = "https://api.REPLACE_DOMAIN.com"
+STOREFRONT_URL = "https://REPLACE_DOMAIN.com"
+ADMIN_URL = "https://admin.REPLACE_DOMAIN.com"
+CDN_BASE_URL = "https://cdn.REPLACE_DOMAIN.com"
+R2_BUCKET = "brand-assets"
+RESERVATION_TTL_HOURS = "24"
+
+# SETUP.md §6: Dashboard → Storage & Databases → Hyperdrive → your config id.
+[[env.production.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "REPLACE_HYPERDRIVE_ID"
+
+# SETUP.md §5: Dashboard → Storage & Databases → KV → namespace id.
+[[env.production.kv_namespaces]]
+binding = "KV"
+id = "REPLACE_KV_NAMESPACE_ID"
+
+[[env.production.r2_buckets]]
+binding = "R2"
+bucket_name = "brand-assets"
+
+[env.production.triggers]
+crons = ["*/5 * * * *", "0 19 * * *", "0 20 * * *"]

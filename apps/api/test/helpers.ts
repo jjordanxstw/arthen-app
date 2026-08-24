@@ -1,0 +1,232 @@
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { PaymentRegistry, PromptPayProvider } from "@arthen/core"
+import { createDb, type Db, schema } from "@arthen/db"
+import { hashPassword } from "better-auth/crypto"
+import { migrate } from "drizzle-orm/postgres-js/migrator"
+import type { Hono } from "hono"
+import postgres from "postgres"
+import { type AppEnv, createApp, type Deps } from "../src/app"
+import { createAuth } from "../src/auth"
+import { type Bindings, buildConfig } from "../src/env"
+import { createNotifier } from "../src/notify"
+import { createStorage } from "../src/r2"
+import { adminRoutes } from "../src/routes/admin"
+import { checkoutRoutes } from "../src/routes/checkout"
+import { publicRoutes } from "../src/routes/public"
+
+const BASE_URL =
+  process.env.TEST_DATABASE_URL ??
+  process.env.DATABASE_URL ??
+  "postgresql://postgres:postgres@localhost:5439/brand_dev"
+
+const TEST_DB = "brand_test_api"
+
+const withDbName = (url: string, name: string): string => {
+  const u = new URL(url)
+  u.pathname = `/${name}`
+  return u.toString()
+}
+
+export async function dbAvailable(): Promise<boolean> {
+  const sql = postgres(BASE_URL, { max: 1, connect_timeout: 3 })
+  try {
+    await sql`SELECT 1`
+    return true
+  } catch {
+    console.warn(
+      `\n⚠ API tests SKIPPED — no Postgres at ${new URL(BASE_URL).host}. Run \`pnpm db:up\` first.\n`,
+    )
+    return false
+  } finally {
+    await sql.end({ timeout: 1 })
+  }
+}
+
+/** In-memory KV good enough for the rate limiter. */
+function fakeKv(): KVNamespace {
+  const store = new Map<string, string>()
+  return {
+    get: (key: string) => {
+      const value = store.get(key)
+      return Promise.resolve(value === undefined ? null : JSON.parse(value))
+    },
+    put: (key: string, value: string) => {
+      store.set(key, value)
+      return Promise.resolve()
+    },
+    delete: (key: string) => {
+      store.delete(key)
+      return Promise.resolve()
+    },
+  } as unknown as KVNamespace
+}
+
+function fakeR2(): R2Bucket {
+  const store = new Map<string, ArrayBuffer>()
+  return {
+    put: async (key: string, value: ArrayBuffer) => {
+      store.set(key, value)
+      return {} as R2Object
+    },
+    get: (key: string) => Promise.resolve(store.has(key) ? ({} as R2ObjectBody) : null),
+  } as unknown as R2Bucket
+}
+
+export interface TestApi {
+  db: Db
+  app: Hono<AppEnv>
+  bindings: Bindings
+  deps: Deps
+  request(path: string, init?: RequestInit): Promise<Response>
+  close(): Promise<void>
+}
+
+export async function setupTestApi(): Promise<TestApi> {
+  const admin = postgres(withDbName(BASE_URL, "postgres"), { max: 1 })
+  const exists = await admin`SELECT 1 FROM pg_database WHERE datname = ${TEST_DB}`
+  if (exists.length === 0) await admin.unsafe(`CREATE DATABASE ${TEST_DB}`)
+  await admin.end({ timeout: 1 })
+
+  const url = withDbName(BASE_URL, TEST_DB)
+  const reset = postgres(url, { max: 1 })
+  await reset.unsafe(
+    "DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;",
+  )
+  await reset.end({ timeout: 1 })
+
+  const db = createDb(url, { max: 20 })
+  const migrationsFolder = join(
+    dirname(fileURLToPath(import.meta.url)),
+    "..",
+    "..",
+    "..",
+    "packages",
+    "db",
+    "migrations",
+  )
+  await migrate(db, { migrationsFolder })
+
+  const bindings: Bindings = {
+    HYPERDRIVE: { connectionString: url } as Hyperdrive,
+    KV: fakeKv(),
+    R2: fakeR2(),
+    ENVIRONMENT: "development",
+  }
+  // Build deps once against the test db; resolve() ignores per-request bindings.
+  const config = buildConfig(bindings)
+  const deps: Deps = {
+    db,
+    config,
+    auth: createAuth(db, config),
+    notifier: createNotifier(config),
+    storage: createStorage(config),
+    registry: new PaymentRegistry().register(
+      new PromptPayProvider({ promptpayId: config.promptpayId }),
+    ),
+  }
+  // No dispose: the shared test client must survive across requests (Node).
+  const app = createApp(() => ({ deps }))
+    .route("/v1", publicRoutes)
+    .route("/v1", checkoutRoutes)
+    .route("/v1/admin", adminRoutes)
+
+  return {
+    db,
+    app,
+    bindings,
+    deps,
+    request: (path, init) =>
+      Promise.resolve(
+        app.request(
+          path,
+          {
+            ...init,
+            headers: { origin: "http://localhost:3000", ...(init?.headers ?? {}) },
+          },
+          bindings,
+          // Minimal ExecutionContext for waitUntil in routes.
+          { waitUntil: () => {}, passThroughException: () => {} } as unknown as ExecutionContext,
+        ),
+      ),
+    close: async () => {
+      await db.$client.end({ timeout: 2 })
+    },
+  }
+}
+
+export async function seedCatalog(
+  db: Db,
+  input: { quota?: number | null; price?: number } = {},
+): Promise<{ productId: string; variantId: string; sku: string }> {
+  const productRows = await db
+    .insert(schema.products)
+    .values({
+      slug: `pants-${crypto.randomUUID().slice(0, 8)}`,
+      name: "Test Pants",
+      description: "Testing",
+      sellingMode: "preorder",
+      status: "active",
+      priceMinor: input.price ?? 269000,
+      shippingMinor: 5000,
+    })
+    .returning({ id: schema.products.id })
+  const productId = productRows[0]?.id
+  if (!productId) throw new Error("seed product failed")
+  const sku = `TP-${crypto.randomUUID().slice(0, 6).toUpperCase()}`
+  const variantRows = await db
+    .insert(schema.variants)
+    .values({ productId, sku, size: "M", quota: input.quota === undefined ? 10 : input.quota })
+    .returning({ id: schema.variants.id })
+  const variantId = variantRows[0]?.id
+  if (!variantId) throw new Error("seed variant failed")
+  return { productId, variantId, sku }
+}
+
+export async function createOwner(
+  db: Db,
+  email = "owner@test.local",
+  password = "test-password-123",
+): Promise<{ email: string; password: string }> {
+  const id = crypto.randomUUID()
+  await db
+    .insert(schema.user)
+    .values({ id, name: "Owner", email, emailVerified: true, role: "owner" })
+  await db.insert(schema.account).values({
+    id: crypto.randomUUID(),
+    accountId: id,
+    providerId: "credential",
+    issuer: "local:credential", // Better Auth ≥1.7 credential issuer
+    userId: id,
+    password: await hashPassword(password),
+  })
+  return { email, password }
+}
+
+export async function signIn(api: TestApi, email: string, password: string): Promise<string> {
+  const res = await api.request("/v1/admin/auth/sign-in/email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", origin: "http://localhost:5173" },
+    body: JSON.stringify({ email, password }),
+  })
+  if (res.status !== 200) {
+    throw new Error(`sign-in failed: ${res.status} ${await res.text()}`)
+  }
+  const cookies = res.headers.getSetCookie?.() ?? [res.headers.get("set-cookie") ?? ""]
+  return cookies.map((c) => c.split(";")[0]).join("; ")
+}
+
+export const checkoutBody = (variantId: string, qty = 1) => ({
+  items: [{ variantId, qty }],
+  email: "customer@example.com",
+  phone: "0812345678",
+  shippingAddress: {
+    recipient: "Test Customer",
+    phone: "0812345678",
+    line1: "1 Test Road",
+    subdistrict: "Khlong Toei",
+    district: "Khlong Toei",
+    province: "Bangkok",
+    postalCode: "10110",
+  },
+})

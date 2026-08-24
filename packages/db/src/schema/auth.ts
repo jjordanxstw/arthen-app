@@ -32,6 +32,11 @@ export const account = pgTable("account", {
   id: text().primaryKey(),
   accountId: text().notNull(),
   providerId: text().notNull(),
+  /**
+   * Better Auth ≥1.7 scopes account identity by issuer. Credential (email +
+   * password) accounts always use "local:credential".
+   */
+  issuer: text().notNull().default("local:credential"),
   userId: text()
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),

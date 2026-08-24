@@ -14,6 +14,7 @@
       "!**/.wrangler",
       "!**/.turbo",
       "!**/node_modules",
+      "!**/dev-media",
       "!**/migrations/meta",
       "!**/routeTree.gen.ts",
       "!**/worker-configuration.d.ts"

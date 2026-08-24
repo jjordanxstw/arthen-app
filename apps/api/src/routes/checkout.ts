@@ -1,0 +1,273 @@
+import {
+  checkoutRequestSchema,
+  type OrderView,
+  orderLookupQuerySchema,
+  type PaymentView,
+  proofPresignRequestSchema,
+  proofSubmitSchema,
+  quoteRequestSchema,
+} from "@arthen/contracts"
+import {
+  AppError,
+  buildPromptPayPayload,
+  money,
+  newOrderAdmin,
+  proofSubmittedAdmin,
+} from "@arthen/core"
+import type { Db } from "@arthen/db"
+import {
+  createOrder,
+  getLatestPayment,
+  getLatestProof,
+  getOrderByNumber,
+  getOrderItems,
+  getShipment,
+  priceCart,
+  schema,
+  submitProof,
+} from "@arthen/db"
+import { zValidator } from "@hono/zod-validator"
+import { eq } from "drizzle-orm"
+import { Hono } from "hono"
+import type { AppEnv } from "../app"
+import type { Config } from "../env"
+import { rateLimit } from "../middleware/rate-limit"
+import { proofKey } from "../r2"
+
+export const checkoutRoutes = new Hono<AppEnv>()
+
+/** Assemble everything /pay/[orderNumber] needs, QR payload included. */
+async function buildPaymentView(db: Db, config: Config, orderNumber: string): Promise<PaymentView> {
+  const order = await getOrderByNumber(db, orderNumber)
+  if (!order) throw new AppError("NOT_FOUND", "Order not found")
+  const payment = await getLatestPayment(db, order.id)
+  if (!payment) throw new AppError("INTERNAL", "Order has no payment record")
+  const proof = await getLatestProof(db, payment.id)
+
+  const payable = order.status === "pending_payment" || order.status === "payment_submitted"
+  const amount = money(payment.amountMinor, payment.currency)
+  return {
+    orderNumber: order.orderNumber,
+    orderStatus: order.status,
+    amount,
+    method: payment.method,
+    qrPayload: payable ? buildPromptPayPayload({ promptpayId: config.promptpayId, amount }) : null,
+    promptpayAccountName: config.promptpayAccountName,
+    expiresAt: order.expiresAt?.toISOString() ?? null,
+    proof: proof
+      ? {
+          status: proof.status,
+          rejectReason: proof.rejectReason,
+          uploadedAt: proof.uploadedAt.toISOString(),
+        }
+      : null,
+  }
+}
+
+checkoutRoutes.post("/checkout/quote", zValidator("json", quoteRequestSchema), async (c) => {
+  const { lines, totals } = await priceCart(c.get("db"), c.req.valid("json").items, new Date())
+  return c.json({
+    lines: lines.map((line) => ({
+      variantId: line.variant.id,
+      productName: line.variant.productName,
+      size: line.variant.size,
+      color: line.variant.color,
+      unitPrice: line.unitPrice,
+      qty: line.qty,
+      lineTotal: line.lineTotal,
+      available: true,
+    })),
+    subtotal: totals.subtotal,
+    shipping: totals.shipping,
+    discount: totals.discount,
+    total: totals.total,
+  })
+})
+
+checkoutRoutes.post(
+  "/checkout",
+  rateLimit((c) => c.env.KV, { scope: "checkout", limit: 5, windowSeconds: 600 }),
+  zValidator("json", checkoutRequestSchema),
+  async (c) => {
+    const body = c.req.valid("json")
+    const db = c.get("db")
+    const config = c.get("config")
+
+    const created = await createOrder(db, {
+      items: body.items,
+      email: body.email,
+      phone: body.phone,
+      lineId: body.lineId,
+      shippingAddress: body.shippingAddress,
+      heightCm: body.heightCm,
+      weightKg: body.weightKg,
+      note: body.note,
+      ttlHours: config.RESERVATION_TTL_HOURS,
+    })
+
+    // Reservation committed — create the payment intent via the registry seam.
+    const provider = c.get("registry").get("promptpay")
+    const intent = await provider.createPayment({
+      orderNumber: created.orderNumber,
+      amount: created.total,
+    })
+    await db.insert(schema.payments).values({
+      orderId: created.orderId,
+      provider: intent.provider,
+      providerRef: intent.ref,
+      method: intent.method,
+      amountMinor: intent.amount.amountMinor,
+      currency: intent.amount.currency,
+      status: "pending",
+    })
+
+    const items = await getOrderItems(db, created.orderId)
+    const itemSummary = items.map((i) => `${i.sizeSnapshot} ×${i.qty}`).join(", ")
+    c.executionCtx.waitUntil(
+      c.get("notifier").lineAdmin(
+        newOrderAdmin({
+          orderNumber: created.orderNumber,
+          total: created.total,
+          itemSummary,
+          email: body.email,
+        }),
+      ),
+    )
+
+    const payment = await buildPaymentView(db, config, created.orderNumber)
+    return c.json({ orderNumber: created.orderNumber, payment }, 201)
+  },
+)
+
+checkoutRoutes.get("/checkout/:number/payment", async (c) => {
+  const view = await buildPaymentView(c.get("db"), c.get("config"), c.req.param("number"))
+  return c.json(view)
+})
+
+checkoutRoutes.post(
+  "/checkout/:number/proof/presign",
+  rateLimit((c) => c.env.KV, { scope: "proof", limit: 10, windowSeconds: 600 }),
+  zValidator("json", proofPresignRequestSchema),
+  async (c) => {
+    const orderNumber = c.req.param("number")
+    const order = await getOrderByNumber(c.get("db"), orderNumber)
+    if (!order) throw new AppError("NOT_FOUND", "Order not found")
+    if (order.status === "expired" || order.status === "cancelled") {
+      throw new AppError("ORDER_EXPIRED", "This order has expired")
+    }
+    const body = c.req.valid("json")
+    const key = proofKey(orderNumber, body.filename)
+    const uploadUrl = await c.get("storage").presignPut(key, body.mime, 900)
+    return c.json({ uploadUrl, key, expiresInSeconds: 900 })
+  },
+)
+
+checkoutRoutes.post("/checkout/:number/proof", zValidator("json", proofSubmitSchema), async (c) => {
+  const body = c.req.valid("json")
+  const db = c.get("db")
+  const { order } = await submitProof(db, {
+    orderNumber: c.req.param("number"),
+    r2Key: body.key,
+    declaredAmountMinor: body.declaredAmountMinor,
+    paidAtDeclared: body.paidAtDeclared ? new Date(body.paidAtDeclared) : undefined,
+  })
+  c.executionCtx.waitUntil(
+    c.get("notifier").lineAdmin(
+      proofSubmittedAdmin({
+        orderNumber: order.orderNumber,
+        declaredAmount:
+          body.declaredAmountMinor !== undefined
+            ? money(body.declaredAmountMinor, order.currency)
+            : null,
+      }),
+    ),
+  )
+  const payment = await buildPaymentView(db, c.get("config"), order.orderNumber)
+  return c.json(payment, 201)
+})
+
+checkoutRoutes.get("/orders/lookup", zValidator("query", orderLookupQuerySchema), async (c) => {
+  const { number, email } = c.req.valid("query")
+  const db = c.get("db")
+  const order = await getOrderByNumber(db, number)
+  if (!order || order.email.toLowerCase() !== email.toLowerCase()) {
+    throw new AppError("NOT_FOUND", "No order matches that number and email")
+  }
+  const [items, shipment, shipDateRows] = await Promise.all([
+    getOrderItems(db, order.id),
+    getShipment(db, order.id),
+    // Estimated ship date of the ordered product(s) — latest wins.
+    db
+      .select({ estimatedShipDate: schema.products.estimatedShipDate })
+      .from(schema.orderItems)
+      .innerJoin(schema.variants, eq(schema.variants.id, schema.orderItems.variantId))
+      .innerJoin(schema.products, eq(schema.products.id, schema.variants.productId))
+      .where(eq(schema.orderItems.orderId, order.id)),
+  ])
+  const estimatedShipDate =
+    shipDateRows
+      .map((r) => r.estimatedShipDate)
+      .filter((d): d is string => d !== null)
+      .sort()
+      .at(-1) ?? null
+
+  const view: OrderView = {
+    orderNumber: order.orderNumber,
+    status: order.status,
+    sellingMode: order.sellingMode,
+    createdAt: order.createdAt.toISOString(),
+    confirmedAt: order.confirmedAt?.toISOString() ?? null,
+    shippedAt: order.shippedAt?.toISOString() ?? null,
+    expiresAt: order.expiresAt?.toISOString() ?? null,
+    estimatedShipDate: order.sellingMode === "preorder" ? estimatedShipDate : null,
+    items: items.map((i) => ({
+      sku: i.skuSnapshot,
+      productName: i.productNameSnapshot,
+      size: i.sizeSnapshot,
+      color: i.colorSnapshot,
+      imageKey: i.imageR2KeySnapshot,
+      unitPrice: money(i.unitPriceMinor, order.currency),
+      qty: i.qty,
+    })),
+    subtotal: money(order.subtotalMinor, order.currency),
+    shipping: money(order.shippingMinor, order.currency),
+    discount: money(order.discountMinor, order.currency),
+    total: money(order.totalMinor, order.currency),
+    shippingAddress: order.shippingAddress,
+    tracking: shipment
+      ? {
+          carrier: shipment.carrier,
+          trackingNumber: shipment.trackingNumber,
+          trackingUrl: shipment.trackingUrl,
+          shippedAt: shipment.shippedAt?.toISOString() ?? null,
+        }
+      : null,
+  }
+  return c.json(view)
+})
+
+/** 501 until a provider that implements verifyWebhook registers (e.g. Omise). */
+checkoutRoutes.post("/webhooks/:provider", async (c) => {
+  const provider = c.get("registry").find(c.req.param("provider"))
+  if (!provider?.verifyWebhook) {
+    return c.json(
+      { error: { code: "INTERNAL", message: "No webhook-capable provider registered here yet" } },
+      501,
+    )
+  }
+  const raw = await c.req.text()
+  const event = await provider.verifyWebhook(raw, Object.fromEntries(c.req.raw.headers))
+  if (!event) throw new AppError("UNAUTHORIZED", "Webhook signature verification failed")
+
+  const db = c.get("db")
+  // Idempotency ledger: a replayed event id is acknowledged and ignored.
+  const inserted = await db
+    .insert(schema.processedEvents)
+    .values({ eventId: event.eventId, provider: provider.name, payload: { raw, event } })
+    .onConflictDoNothing({ target: schema.processedEvents.eventId })
+    .returning({ eventId: schema.processedEvents.eventId })
+  if (inserted.length === 0) return c.json({ ok: true, duplicate: true })
+
+  // Future providers map their event → payment/order updates here.
+  return c.json({ ok: true })
+})
