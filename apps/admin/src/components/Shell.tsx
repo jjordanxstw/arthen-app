@@ -1,0 +1,75 @@
+import { Button, IconExternal, IconLogout, Skeleton, Toaster } from "@arthen/ui"
+import { Link, Outlet } from "@tanstack/react-router"
+import { copy } from "@/copy"
+import { signOut, useSession } from "@/lib/auth"
+import { STOREFRONT_URL } from "@/lib/image"
+import { CommandPalette } from "./CommandPalette"
+import { LoginScreen } from "./Login"
+
+const NAV: { to: string; label: string }[] = [
+  { to: "/", label: copy.nav.dashboard },
+  { to: "/orders", label: copy.nav.orders },
+  { to: "/products", label: copy.nav.products },
+  { to: "/collections", label: copy.nav.collections },
+  { to: "/inventory", label: copy.nav.inventory },
+  { to: "/homepage", label: copy.nav.homepage },
+  { to: "/pages", label: copy.nav.pages },
+  { to: "/faq", label: copy.nav.faq },
+  { to: "/reviews", label: copy.nav.reviews },
+  { to: "/settings", label: copy.nav.settings },
+  { to: "/media", label: copy.nav.media },
+  { to: "/waitlist", label: copy.nav.waitlist },
+  { to: "/audit", label: copy.nav.audit },
+]
+
+export function Shell() {
+  const session = useSession()
+
+  if (session.isPending) {
+    return (
+      <div className="ad-boot" aria-busy="true">
+        <Skeleton width="18rem" height="2rem" />
+        <Skeleton width="24rem" height="12rem" />
+      </div>
+    )
+  }
+
+  if (!session.data) return <LoginScreen />
+
+  return (
+    <div className="ad-shell">
+      <aside className="ad-sidebar">
+        <p className="ad-logo">{copy.appName}</p>
+        <nav className="ad-nav" aria-label={copy.appName}>
+          {NAV.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="ad-nav-link"
+              activeProps={{ className: "ad-nav-link ad-nav-link--active" }}
+              activeOptions={{ exact: item.to === "/" }}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="ad-sidebar-footer">
+          <a href={STOREFRONT_URL} target="_blank" rel="noreferrer" className="ad-nav-link">
+            <IconExternal size={14} /> {copy.nav.viewStorefront}
+          </a>
+          <p className="ad-user">{session.data.user.email}</p>
+          <Button variant="ghost" size="sm" onClick={() => signOut()}>
+            <IconLogout size={14} /> {copy.nav.signOut}
+          </Button>
+        </div>
+      </aside>
+      <main className="ad-main">
+        <Outlet />
+      </main>
+      <CommandPalette />
+      <Toaster />
+    </div>
+  )
+}
+
+export { NAV }
