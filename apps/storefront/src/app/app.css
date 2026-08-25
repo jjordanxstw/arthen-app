@@ -437,8 +437,8 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   display: flex;
   gap: var(--space-8);
   width: max-content;
-  /* Very slow and constant; pauses on hover below. */
-  animation: sf-marquee-scroll 60s linear infinite;
+  /* Constant speed — deliberately independent of page scrolling. */
+  animation: sf-marquee-scroll 32s linear infinite;
 }
 .sf-marquee:hover .sf-marquee-track {
   animation-play-state: paused;
@@ -683,6 +683,10 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 /* Hidden once the live cloth canvas takes over (stage 8). */
 .sf-gate[data-cloth-live] .sf-gate-grid {
   display: none;
+}
+.sf-gate-motif {
+  color: var(--cloth-thread);
+  overflow: visible;
 }
 .sf-gate-cloth {
   position: absolute;

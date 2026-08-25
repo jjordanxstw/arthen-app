@@ -39,6 +39,10 @@ export class ClothEngine {
   readonly rest: Float32Array
   /** 1 = intact, 0 = torn. Torn constraints are never solved again. */
   readonly alive: Uint8Array
+  /** Point index → the constraint leaving it rightward (-1 on the last column). */
+  readonly cellH: Int32Array
+  /** Point index → the constraint leaving it downward (-1 on the last row). */
+  readonly cellV: Int32Array
 
   private readonly params: ClothParams
   private lastMaxDelta = Number.POSITIVE_INFINITY
@@ -56,6 +60,8 @@ export class ClothEngine {
     this.pairs = new Int32Array(this.constraintCount * 2)
     this.rest = new Float32Array(this.constraintCount)
     this.alive = new Uint8Array(this.constraintCount)
+    this.cellH = new Int32Array(this.pointCount).fill(-1)
+    this.cellV = new Int32Array(this.pointCount).fill(-1)
 
     const spacingX = width / (cols - 1)
     const spacingY = height / (rows - 1)
@@ -85,6 +91,7 @@ export class ClothEngine {
           this.pairs[k * 2 + 1] = i + 1
           this.rest[k] = spacingX
           this.alive[k] = 1
+          this.cellH[i] = k
           k += 1
         }
         if (r < rows - 1) {
@@ -92,6 +99,7 @@ export class ClothEngine {
           this.pairs[k * 2 + 1] = i + cols
           this.rest[k] = spacingY
           this.alive[k] = 1
+          this.cellV[i] = k
           k += 1
         }
       }

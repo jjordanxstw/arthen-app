@@ -40,6 +40,33 @@ export const clothConfig = {
   resizeDebounceMs: 200,
   /** Surface the reset control once this share of threads is torn. */
   resetAtTornRatio: 0.4,
+
+  /**
+   * The embroidery stitched into the cloth. Stitches are bound to the weave,
+   * so they distort as the fabric moves and disappear where it is torn.
+   *
+   * `paths` are a tiny SVG subset (M/L/Q/C/Z, absolute) drawn in a 0–100 box —
+   * paste any single-stroke path from real artwork here to swap the motif.
+   * Default is the ARTHEN monogram with a swash beneath it.
+   */
+  motif: {
+    paths: [
+      "M30 82 Q40 48 50 12",
+      "M50 12 Q60 48 70 82",
+      "M38 58 Q50 54 62 58",
+      "M16 88 Q50 98 84 88",
+    ],
+    /** Where it sits on the sheet, in normalized cloth space (0–1). */
+    center: [0.24, 0.6],
+    /** Motif width as a fraction of sheet width. */
+    scale: 0.24,
+    /** Gap between stitches along the path, px — lower packs them denser. */
+    stitchSpacing: 3.2,
+    /** Half-width of each satin bar, px. */
+    stitchLength: 4.5,
+    /** Hand-made irregularity: 0 is machine-perfect, 1 is very loose. */
+    jitter: 0.45,
+  },
 } as const
 
 export type ClothBreakpoint = keyof typeof clothConfig.grids

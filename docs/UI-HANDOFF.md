@@ -62,6 +62,7 @@ way.
 | Shape | `--radius-none/sm/md/full` (sm/md are 0 by design) `--border-width` |
 | Layout | `--container-max` `--header-height` `--control-height(-sm)` |
 | Effects | `--focus-ring` `--shadow-soft/raised` `--backdrop` `--image-contrast` `--image-brightness` |
+| Gate cloth | `--cloth-warp` `--cloth-warp-float` `--cloth-weft` (denim threads — keep these dim, the sheet is a backdrop) `--cloth-thread` `--cloth-thread-shadow` (embroidery floss) |
 | Motion | `--duration-fast/base/slow` `--ease-out` |
 
 Fonts are self-hosted (`public/fonts/` in each app): Inter Variable +
@@ -71,9 +72,16 @@ JetBrains Mono Variable, latin subsets, preloaded. Both apps ship both.
 
 The homepage can open with a full-viewport **gate**: logo, minimal nav,
 optional subscribe, socials, and (optionally) an interactive cloth — a sheet
-of threads you can drag and tear, rendered on Canvas 2D with zero
+of embroidered denim you can drag and tear, rendered on Canvas 2D with zero
 dependencies. Owner controls: Admin → Homepage → "Gate (intro panel)"
 (active toggle, effect cloth/none, density, nav items, subscribe).
+
+The sheet is woven rather than drawn as a grid: ecru weft laid down first,
+indigo warp floating over it, one warp segment in four sunk into the cloth so
+the twill diagonal reads across the sheet. The embroidery on top is **bound to
+the weave** — each stitch is pinned to a grid cell, not to the screen, so it
+stretches and skews with the fabric and disappears where the cloth is torn
+through. Swapping the artwork is a one-line change (`motif.paths` below).
 
 Behaviour already wired in: the shop link is visible without scrolling; the
 site header hides until first scroll while a gate is present; the cloth is
@@ -95,6 +103,11 @@ appears once >40% of threads are torn. If bounce climbs, see RUNBOOK
 | `grids` (48×32 / 32×22 / 24×16) | Thread density per breakpoint; admin "density" maps low→mobile, high→desktop. |
 | `softPinWeight` (0.25) | How firmly the bottom corners hold tension. |
 | `dprCap` (1.5) | Rendering sharpness ceiling (battery guard). |
+| `motif.paths` | **The embroidery.** A tiny SVG subset (M/L/Q/C/Z, absolute) drawn in a 0–100 box. Paste any single-stroke path from real artwork here to swap the motif — no other change needed. |
+| `motif.center` / `motif.scale` | Where it sits on the sheet (0–1) and how wide, as a fraction of sheet width. Aspect is corrected automatically, so the artwork stays square on any viewport. |
+| `motif.stitchSpacing` | Gap between stitches along the path, px. Lower packs them denser and solider; higher reads as a running stitch. |
+| `motif.stitchLength` | Half-width of each satin bar, px — the weight of the embroidered stroke. |
+| `motif.jitter` | Hand-made irregularity. 0 is machine embroidery; 1 is very loose hand stitching. |
 | `settleEpsilon` / `settleMs` | When the sheet counts as still, and how long before the loop sleeps. |
 | `fpsFloor` / `fpsWindowMs` | Mobile watchdog: below this FPS in the first window → static fallback. |
 | `resetAtTornRatio` (0.4) | Torn share that surfaces the reset control. |
@@ -109,7 +122,7 @@ spinners) · **empty** · **error + retry** · **success** · **sold out** ·
 
 | Route | Purpose | States to check | `data-*` hooks |
 | --- | --- | --- | --- |
-| `/` | Home composed of admin-ordered sections (10 types) | loading skeleton; each section type; gate (cloth drag/tear + static fallback, fresh every load); marquee pins under the header once scrolled past, pause-on-hover + scroll-velocity + reduced-motion; scroll reveal | `data-section="gate\|hero\|marquee\|product_grid\|editorial\|image_banner\|feature_row\|faq\|reviews\|newsletter"` |
+| `/` | Home composed of admin-ordered sections (10 types) | loading skeleton; each section type; gate (cloth drag/tear with the embroidery deforming + static fallback, fresh every load); marquee pins under the header once scrolled past, constant speed, pause-on-hover + reduced-motion; scroll reveal | `data-section="gate\|hero\|marquee\|product_grid\|editorial\|image_banner\|feature_row\|faq\|reviews\|newsletter"` |
 | `/products/varuna-pants` | PDP — 60/40 split ≥1024 (scrolling image stack + sticky buybox), full-bleed gallery on mobile | size selected (white fill); **XXL diagonal strike**; "Only N left" (mono, <5); pre-order notice + MOQ bar; plus-icon accordions; loading | `product-page` `gallery` `buybox` `size-selector` `low-stock` `moq-progress` `preorder-notice` `size-chart` `also-like` `add-to-cart` |
 | `/lookbook` (+`?collection=slug`) | Chrome-free vertical image sequence from the first active collection | frames + mono caption chips; empty (no products); loading | `lookbook` `lookbook-empty` |
 | `/collections` · `/collections/all` · `/collections/drop-01` | Index, virtual all-products, real collection with hero | filters change URL + results; empty (filter to nothing); loading | `collection` `filter-bar` `product-grid` `product-card` |
@@ -146,7 +159,7 @@ participates in LCP.
 
 Storefront, at 375px and 1280px unless noted:
 
-- [ ] Home — gate first paint (panel + static grid), cloth after idle, mid-drag, torn + reset control, cloth rebuilt on reload
+- [ ] Home — gate first paint (panel + static grid with dashed motif), cloth after idle, embroidery mid-drag, torn through the motif + reset control, cloth rebuilt on reload
 - [ ] Home — full page below the gate (all section types), reveal mid-scroll
 - [ ] Home — marquee pinned under the header after scrolling out of the gate, and static under reduced-motion
 - [ ] Home — loading skeleton (throttle network)
