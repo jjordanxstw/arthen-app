@@ -1,12 +1,11 @@
 import type { ProductCard as ProductCardDto } from "@arthen/contracts"
-import { Badge } from "@arthen/ui"
 import Image from "next/image"
 import Link from "next/link"
 import { copy } from "@/copy"
 import { price } from "@/lib/format"
 
 /** Card per spec §11.3: image on subtle bg, hover swaps to second image,
- *  sold-out badge top-right, name + price below. */
+ *  sold-out overlay centred on the image, name + price below. */
 export function ProductCard({
   product,
   priority = false,
@@ -49,11 +48,7 @@ export function ProductCard({
         ) : (
           <span className="sf-card-placeholder" aria-hidden="true" />
         )}
-        {product.isSoldOut ? (
-          <Badge tone="inverse" className="sf-card-badge">
-            {copy.home.soldOut}
-          </Badge>
-        ) : null}
+        {product.isSoldOut ? <span className="sf-card-soldout">{copy.home.soldOut}</span> : null}
       </span>
       <span className="sf-card-info">
         <span className="sf-card-name">{product.name}</span>

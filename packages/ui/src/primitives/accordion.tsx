@@ -65,12 +65,11 @@ export function Accordion({
                   focusable="false"
                 >
                   <path
-                    d="M5 7.5 10 12.5 15 7.5"
+                    d="M10 4v12M4 10h12"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="1.5"
+                    strokeWidth="1"
                     strokeLinecap="round"
-                    strokeLinejoin="round"
                   />
                 </svg>
               </button>

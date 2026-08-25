@@ -116,9 +116,7 @@ export function BuyBox({ product }: { product: ProductDetail }) {
                   }}
                   className="ui-visually-hidden"
                 />
-                <span className="sf-size-label">
-                  {soldOut ? <s>{variant.size}</s> : variant.size}
-                </span>
+                <span className="sf-size-label">{variant.size}</span>
               </label>
             )
           })}

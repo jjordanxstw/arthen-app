@@ -28,6 +28,9 @@ export function MobileMenu({
             {item.label}
           </Link>
         ))}
+        <Link href="/lookbook" className="sf-mobile-nav-link" onClick={onClose}>
+          {copy.nav.lookbook}
+        </Link>
         <Link href="/search" className="sf-mobile-nav-link" onClick={onClose}>
           {copy.nav.search}
         </Link>
