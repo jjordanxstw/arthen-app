@@ -55,7 +55,7 @@ export function ConfirmButton({
   label: ReactNode
   title: string
   body: string
-  onConfirm: () => void | Promise<unknown>
+  onConfirm: () => unknown
   variant?: "danger" | "secondary" | "ghost"
   size?: "sm" | "base"
 }) {

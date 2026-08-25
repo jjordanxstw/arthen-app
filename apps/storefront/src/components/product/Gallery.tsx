@@ -36,12 +36,7 @@ export function Gallery({
   return (
     <div className="sf-gallery" data-hook="gallery">
       {/* Mobile: swipeable track with dots */}
-      <div
-        className="sf-gallery-track"
-        ref={trackRef}
-        onScroll={onTrackScroll}
-        aria-label={productName}
-      >
+      <div className="sf-gallery-track" ref={trackRef} onScroll={onTrackScroll}>
         {images.map((image, index) => (
           <button
             key={image.key}

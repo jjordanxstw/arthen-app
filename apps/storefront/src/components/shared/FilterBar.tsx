@@ -27,20 +27,26 @@ export function FilterBar() {
 
   return (
     <form className="sf-filterbar" data-hook="filter-bar" onSubmit={(e) => e.preventDefault()}>
-      <label className="sf-filter">
-        <span className="sf-filter-label">{copy.collections.filter.availability}</span>
+      <div className="sf-filter">
+        <label className="sf-filter-label" htmlFor="filter-availability">
+          {copy.collections.filter.availability}
+        </label>
         <Select
+          id="filter-availability"
           value={params.get("availability") ?? ""}
           onChange={(event) => set("availability", event.target.value)}
         >
           <option value="">{copy.collections.filter.availabilityAll}</option>
           <option value="in_stock">{copy.collections.filter.availabilityInStock}</option>
         </Select>
-      </label>
+      </div>
 
-      <label className="sf-filter">
-        <span className="sf-filter-label">{copy.collections.filter.size}</span>
+      <div className="sf-filter">
+        <label className="sf-filter-label" htmlFor="filter-size">
+          {copy.collections.filter.size}
+        </label>
         <Select
+          id="filter-size"
           value={params.get("size") ?? ""}
           onChange={(event) => set("size", event.target.value)}
         >
@@ -51,11 +57,14 @@ export function FilterBar() {
             </option>
           ))}
         </Select>
-      </label>
+      </div>
 
-      <label className="sf-filter">
-        <span className="sf-filter-label">{copy.collections.filter.sort}</span>
+      <div className="sf-filter">
+        <label className="sf-filter-label" htmlFor="filter-sort">
+          {copy.collections.filter.sort}
+        </label>
         <Select
+          id="filter-sort"
           value={params.get("sort") ?? "featured"}
           onChange={(event) => set("sort", event.target.value)}
         >
@@ -64,7 +73,7 @@ export function FilterBar() {
           <option value="price_asc">{copy.collections.filter.sortPriceAsc}</option>
           <option value="price_desc">{copy.collections.filter.sortPriceDesc}</option>
         </Select>
-      </label>
+      </div>
 
       {hasFilters ? (
         <button type="button" className="sf-text-link" onClick={() => router.replace(pathname)}>

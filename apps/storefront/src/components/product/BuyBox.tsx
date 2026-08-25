@@ -130,7 +130,7 @@ export function BuyBox({ product }: { product: ProductDetail }) {
         <span className="sf-field-inline-label" id="qty-label">
           {copy.product.quantity}
         </span>
-        <div className="sf-qty" role="group" aria-labelledby="qty-label">
+        <fieldset className="sf-qty" aria-labelledby="qty-label">
           <button
             type="button"
             className="sf-qty-button"
@@ -150,7 +150,7 @@ export function BuyBox({ product }: { product: ProductDetail }) {
           >
             <IconPlus size={14} />
           </button>
-        </div>
+        </fieldset>
       </div>
 
       <Button
