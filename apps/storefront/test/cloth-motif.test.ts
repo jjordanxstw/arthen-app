@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { clothConfig } from "../src/components/gate/cloth/config"
 import type { ClothParams } from "../src/components/gate/cloth/engine"
-import { ClothEngine } from "../src/components/gate/cloth/engine"
-import { buildStitches, flattenPath, resample } from "../src/components/gate/cloth/motif"
+import { ClothEngine, PIN_HARD } from "../src/components/gate/cloth/engine"
+import {
+  buildStitches,
+  flattenPath,
+  resample,
+  stitchPhaseAt,
+} from "../src/components/gate/cloth/motif"
 
 const params: ClothParams = {
   gravity: 0.35,
@@ -138,6 +143,82 @@ describe("stitch binding", () => {
         tx * ty * (cloth.pos[(p00 + COLS + 1) * 2] as number)
       expect(Number.isFinite(x)).toBe(true)
     }
+  })
+})
+
+describe("self-stitching timeline", () => {
+  const timeline = { durationMs: 4000, loop: true, holdMs: 8000, unravelMs: 2000, pauseMs: 1000 }
+  const COUNT = 500
+
+  it("sews in monotonically and finishes exactly at durationMs", () => {
+    let last = 0
+    for (let t = 0; t <= 4000; t += 50) {
+      const { reveal } = stitchPhaseAt(t, COUNT, timeline)
+      expect(reveal).toBeGreaterThanOrEqual(last)
+      last = reveal
+    }
+    expect(stitchPhaseAt(4000, COUNT, timeline).reveal).toBe(COUNT)
+    expect(stitchPhaseAt(0, COUNT, timeline).reveal).toBeGreaterThanOrEqual(1)
+  })
+
+  it("reports sewing only while the head is advancing", () => {
+    expect(stitchPhaseAt(2000, COUNT, timeline).sewing).toBe(true)
+    expect(stitchPhaseAt(5000, COUNT, timeline).sewing).toBe(false)
+    expect(stitchPhaseAt(13000, COUNT, timeline).sewing).toBe(false)
+  })
+
+  it("holds complete, unravels tail-first, pauses bare, then loops", () => {
+    expect(stitchPhaseAt(4000 + 4000, COUNT, timeline).reveal).toBe(COUNT)
+    const midUnravel = stitchPhaseAt(4000 + 8000 + 1000, COUNT, timeline).reveal
+    expect(midUnravel).toBeGreaterThan(0)
+    expect(midUnravel).toBeLessThan(COUNT)
+    expect(stitchPhaseAt(4000 + 8000 + 2000 + 500, COUNT, timeline).reveal).toBe(0)
+    // Next cycle starts sewing again.
+    const cycle = 4000 + 8000 + 2000 + 1000
+    expect(stitchPhaseAt(cycle + 2000, COUNT, timeline).sewing).toBe(true)
+  })
+
+  it("without loop, stays complete forever", () => {
+    const once = { ...timeline, loop: false }
+    expect(stitchPhaseAt(60_000, COUNT, once).reveal).toBe(COUNT)
+    expect(stitchPhaseAt(60_000, COUNT, once).sewing).toBe(false)
+  })
+})
+
+describe("wind", () => {
+  it("moves the sheet but never the pinned row, and never explodes", () => {
+    const cloth = new ClothEngine(COLS, ROWS, WIDTH, HEIGHT, params)
+    const restX = cloth.pos.slice()
+    for (let f = 0; f < 2000; f += 1) {
+      cloth.applyWind(f / 60, clothConfig.wind.strength, clothConfig.wind.gust)
+      cloth.step()
+    }
+    let moved = 0
+    for (let i = 0; i < cloth.pointCount; i += 1) {
+      const dx = (cloth.pos[i * 2] as number) - (restX[i * 2] as number)
+      const dy = (cloth.pos[i * 2 + 1] as number) - (restX[i * 2 + 1] as number)
+      if (cloth.pinned[i] === PIN_HARD) {
+        expect(dx).toBe(0)
+        expect(dy).toBe(0)
+      } else {
+        moved = Math.max(moved, Math.abs(dx) + Math.abs(dy))
+      }
+      expect(Number.isFinite(cloth.pos[i * 2] as number)).toBe(true)
+      expect(Number.isFinite(cloth.pos[i * 2 + 1] as number)).toBe(true)
+    }
+    // The breeze visibly moves the cloth…
+    expect(moved).toBeGreaterThan(2)
+    // …but tears nothing on its own.
+    expect(cloth.tornRatio()).toBe(0)
+  })
+
+  it("keeps the cloth from ever settling while blowing", () => {
+    const cloth = new ClothEngine(COLS, ROWS, WIDTH, HEIGHT, params)
+    for (let f = 0; f < 900; f += 1) {
+      cloth.applyWind(f / 60, clothConfig.wind.strength, clothConfig.wind.gust)
+      cloth.step()
+    }
+    expect(cloth.isSettled(0.06)).toBe(false)
   })
 })
 

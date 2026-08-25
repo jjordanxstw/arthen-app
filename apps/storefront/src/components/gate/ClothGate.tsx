@@ -116,9 +116,11 @@ export function ClothGate({
         stitches = motif.buildStitches(clothConfig.motif, cols, rows, width, sheetHeight)
         palette = renderer.readPalette(canvas)
       }
+      let stitchStart = performance.now()
       build()
       resetRef.current = () => {
         build()
+        stitchStart = performance.now()
         wake()
       }
 
@@ -137,8 +139,11 @@ export function ClothGate({
       const frame = (now: number) => {
         raf = 0
         if (!running) return
+        engine.applyWind(now / 1000, clothConfig.wind.strength, clothConfig.wind.gust)
         engine.step()
-        renderer.drawCloth(ctx, engine, width, height, palette, stitches)
+        const phase = motif.stitchPhaseAt(now - stitchStart, stitches.count, clothConfig.stitchIn)
+        renderer.drawCloth(ctx, engine, width, height, palette, stitches, phase.reveal)
+        if (phase.sewing) renderer.drawNeedle(ctx, stitches, phase.reveal, palette)
 
         if (watchdogArmed) {
           frames += 1
