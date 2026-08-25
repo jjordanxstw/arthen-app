@@ -1846,3 +1846,85 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   gap: var(--space-3);
   flex-wrap: wrap;
 }
+
+/* ── micro-interactions (stage 7 — desktop fine-pointer only) ─────── */
+
+/* Custom cursor: thin circle, expands over interactive elements. The
+   component only sets data-custom-cursor on capable, motion-ok devices. */
+html[data-custom-cursor] * {
+  cursor: none;
+}
+html[data-custom-cursor] input,
+html[data-custom-cursor] textarea,
+html[data-custom-cursor] select {
+  cursor: auto;
+}
+.sf-cursor {
+  position: fixed;
+  top: calc(-1 * var(--space-3));
+  left: calc(-1 * var(--space-3));
+  width: var(--space-6);
+  height: var(--space-6);
+  border: var(--border-width) solid var(--color-ink);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+  z-index: 200;
+  transition:
+    scale var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+.sf-cursor[data-expanded] {
+  scale: 1.8;
+}
+.sf-cursor[data-hidden] {
+  opacity: 0;
+}
+html:not([data-custom-cursor]) .sf-cursor {
+  display: none;
+}
+
+/* Pointer-tracking radial highlight over product grids. */
+.sf-grid-highlight {
+  position: relative;
+}
+.sf-grid-highlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+  background: radial-gradient(
+    circle at var(--mx) var(--my),
+    color-mix(in oklch, var(--color-ink) 6%, transparent),
+    transparent 30%
+  );
+}
+.sf-grid-highlight[data-live]::after {
+  opacity: 1;
+}
+
+/* Scroll-linked reveal: armed only by JS on motion-ok devices; the default
+   (no JS, reduced motion) is fully visible content. */
+[data-reveal-armed] [data-section] {
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    translate var(--duration-base) var(--ease-out);
+}
+[data-reveal-armed] [data-section]:not([data-revealed]) {
+  opacity: 0;
+  translate: 0 var(--space-2);
+}
+
+/* Hover image resolves with a slow top-down wipe on top of the crossfade. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sf-card-image--hover {
+    clip-path: inset(0 0 100% 0);
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      clip-path var(--duration-slow) var(--ease-out);
+  }
+  .sf-card:hover .sf-card-image--hover {
+    clip-path: inset(0 0 0 0);
+  }
+}

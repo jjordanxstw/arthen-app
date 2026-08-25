@@ -4,6 +4,8 @@ import Image from "next/image"
 import Link from "next/link"
 import { copy } from "@/copy"
 import { formatDate } from "@/lib/format"
+import { MarqueeTrack } from "../fx/MarqueeTrack"
+import { ScrambleText } from "../fx/ScrambleText"
 import { GateSection } from "../gate/GateContent"
 import { ProductGrid } from "../product/ProductGrid"
 import { NewsletterForm } from "../shared/NewsletterForm"
@@ -53,12 +55,12 @@ function Marquee({ items }: { items: string[] }) {
   const row = items.join("  ·  ")
   return (
     <aside className="sf-marquee" data-section="marquee" aria-label={copy.a11y.announcement}>
-      <div className="sf-marquee-track">
+      <MarqueeTrack>
         <span className="sf-marquee-content">{row}</span>
         <span className="sf-marquee-content" aria-hidden="true">
           {row}
         </span>
-      </div>
+      </MarqueeTrack>
     </aside>
   )
 }
@@ -83,7 +85,11 @@ function Hero({
       />
       <div className="sf-hero-scrim" aria-hidden="true" />
       <div className="sf-hero-content sf-container">
-        {content.heading ? <h1 className="sf-hero-heading">{content.heading}</h1> : null}
+        {content.heading ? (
+          <h1 className="sf-hero-heading">
+            <ScrambleText text={content.heading} />
+          </h1>
+        ) : null}
         {content.subheading ? <p className="sf-hero-subheading">{content.subheading}</p> : null}
         {content.ctaLabel && content.ctaHref ? (
           <Link href={content.ctaHref} className="ui-button ui-button--primary ui-button--base">
