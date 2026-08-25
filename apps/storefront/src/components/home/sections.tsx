@@ -4,7 +4,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { copy } from "@/copy"
 import { formatDate } from "@/lib/format"
-import { MarqueeTrack } from "../fx/MarqueeTrack"
 import { ScrambleText } from "../fx/ScrambleText"
 import { GateSection } from "../gate/GateContent"
 import { ProductGrid } from "../product/ProductGrid"
@@ -55,12 +54,12 @@ function Marquee({ items }: { items: string[] }) {
   const row = items.join("  ·  ")
   return (
     <aside className="sf-marquee" data-section="marquee" aria-label={copy.a11y.announcement}>
-      <MarqueeTrack>
+      <div className="sf-marquee-track">
         <span className="sf-marquee-content">{row}</span>
         <span className="sf-marquee-content" aria-hidden="true">
           {row}
         </span>
-      </MarqueeTrack>
+      </div>
     </aside>
   )
 }

@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react"
 import { copy } from "@/copy"
+// Type-only: erased at build, so the physics stays in its lazy chunk.
+import type { StitchBinding } from "./cloth/motif"
+import type { ClothPalette } from "./cloth/renderer"
 
 /**
  * Client island for the interactive cloth. Owns every guard from the spec:
@@ -63,13 +66,19 @@ export function ClothGate({
     let cleanup: (() => void) | undefined
 
     const boot = async () => {
-      const [{ clothConfig, resolveBreakpoint }, { ClothEngine }, renderer, { attachPointer }] =
-        await Promise.all([
-          import("./cloth/config"),
-          import("./cloth/engine"),
-          import("./cloth/renderer"),
-          import("./cloth/input"),
-        ])
+      const [
+        { clothConfig, resolveBreakpoint },
+        { ClothEngine },
+        renderer,
+        { attachPointer },
+        motif,
+      ] = await Promise.all([
+        import("./cloth/config"),
+        import("./cloth/engine"),
+        import("./cloth/renderer"),
+        import("./cloth/input"),
+        import("./cloth/motif"),
+      ])
       if (disposed) return
 
       const ctx = canvas.getContext("2d")
@@ -78,9 +87,10 @@ export function ClothGate({
 
       const coarse = window.matchMedia("(pointer: coarse)").matches
       let engine: InstanceType<typeof ClothEngine>
+      let stitches: StitchBinding
+      let palette: ClothPalette
       let width = 0
       let height = 0
-      let stroke = "currentColor"
 
       const build = () => {
         width = section.clientWidth
@@ -91,7 +101,8 @@ export function ClothGate({
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         const bp = resolveBreakpoint(density, window.innerWidth)
         const [cols, rows] = clothConfig.grids[bp]
-        engine = new ClothEngine(cols, rows, width, height * 0.92, {
+        const sheetHeight = height * 0.92
+        engine = new ClothEngine(cols, rows, width, sheetHeight, {
           gravity: clothConfig.gravity,
           damping: clothConfig.damping,
           iterations: coarse ? clothConfig.iterations.mobile : clothConfig.iterations.desktop,
@@ -101,7 +112,9 @@ export function ClothGate({
           softPinWeight: clothConfig.softPinWeight,
           maxDisplacement: clothConfig.maxDisplacement,
         })
-        stroke = renderer.threadColor(canvas)
+        // Stitches bind to the weave, so they are rebuilt with it.
+        stitches = motif.buildStitches(clothConfig.motif, cols, rows, width, sheetHeight)
+        palette = renderer.readPalette(canvas)
       }
       build()
       resetRef.current = () => {
@@ -125,7 +138,7 @@ export function ClothGate({
         raf = 0
         if (!running) return
         engine.step()
-        renderer.drawCloth(ctx, engine, width, height, stroke)
+        renderer.drawCloth(ctx, engine, width, height, palette, stitches)
 
         if (watchdogArmed) {
           frames += 1

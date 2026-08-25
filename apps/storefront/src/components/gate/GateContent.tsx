@@ -4,6 +4,7 @@ import { copy } from "@/copy"
 import { getSite } from "@/lib/site"
 import { NewsletterForm } from "../shared/NewsletterForm"
 import { ClothGate } from "./ClothGate"
+import { clothConfig } from "./cloth/config"
 
 type GateContent = Extract<ResolvedHomeSection, { type: "gate" }>["content"]
 
@@ -40,6 +41,30 @@ export async function GateSection({ content }: { content: GateContent }) {
           </pattern>
         </defs>
         <rect width="100%" height="100%" fill="url(#sf-gate-threads)" />
+        {/* Same motif the cloth stitches, dashed to read as thread. */}
+        <svg
+          className="sf-gate-motif"
+          aria-hidden="true"
+          focusable="false"
+          x={`${(clothConfig.motif.center[0] - clothConfig.motif.scale / 2) * 100}%`}
+          y={`${(clothConfig.motif.center[1] - clothConfig.motif.scale / 2) * 100}%`}
+          width={`${clothConfig.motif.scale * 100}%`}
+          height={`${clothConfig.motif.scale * 100}%`}
+          viewBox="0 0 100 100"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          {clothConfig.motif.paths.map((d) => (
+            <path
+              key={d}
+              d={d}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeDasharray="3 4"
+              strokeLinecap="round"
+            />
+          ))}
+        </svg>
       </svg>
 
       <ClothGate effect={content.effect} density={content.clothDensity} />
