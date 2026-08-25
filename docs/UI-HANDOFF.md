@@ -62,7 +62,7 @@ way.
 | Shape | `--radius-none/sm/md/full` (sm/md are 0 by design) `--border-width` |
 | Layout | `--container-max` `--header-height` `--control-height(-sm)` |
 | Effects | `--focus-ring` `--shadow-soft/raised` `--backdrop` `--image-contrast` `--image-brightness` |
-| Gate cloth | `--cloth-warp` `--cloth-warp-float` `--cloth-weft` (denim threads — keep these dim, the sheet is a backdrop) `--cloth-thread` `--cloth-thread-shadow` (embroidery floss) |
+| Gate cloth | `--cloth-warp` `--cloth-warp-float` `--cloth-weft` (web threads — all one grey-white by default; set them apart for a two-tone denim twill) `--cloth-thread` `--cloth-thread-shadow` (embroidery floss) |
 | Motion | `--duration-fast/base/slow` `--ease-out` |
 
 Fonts are self-hosted (`public/fonts/` in each app): Inter Variable +
