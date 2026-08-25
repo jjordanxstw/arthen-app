@@ -111,6 +111,28 @@ await sql.end();"
 #    seconds. Verify /v1/health + spot-check orders in admin.
 ```
 
+## Quota being held hostage (checkout spam / inventory-hold attack)
+
+Symptom: sizes show sold out on the storefront but Admin → Orders is full of
+`Awaiting payment` orders that never pay.
+
+Built-in limits already bounding this: ≤10 units/order, ≤3 open unpaid orders
+per email/phone, 5 checkouts per 10 min per IP. Escalation, in order:
+
+1. **Shorten the hold window**: `cd apps/api && pnpm exec wrangler secret put
+   RESERVATION_TTL_HOURS --env production` → e.g. `2`. New orders now expire
+   in 2 h; the cron frees quota every 5 minutes.
+2. **Expire the attacker's existing holds now** (they keep their original TTL):
+   ```bash
+   psql "<POOLED>" -c "UPDATE orders SET expires_at = now() WHERE status = 'pending_payment' AND email LIKE '%suspicious%';"
+   psql "<POOLED>" -c "UPDATE reservations SET expires_at = now() WHERE released = false AND order_id IN (SELECT id FROM orders WHERE status = 'pending_payment' AND email LIKE '%suspicious%');"
+   ```
+   The next cron pass (≤5 min) releases them, or cancel individually in
+   Admin → Orders (also returns quota immediately).
+3. **Turn on Turnstile** (SETUP.md §14) — blocks scripted checkouts outright.
+4. Cloudflare zone → Security → WAF rate-limiting rules on
+   `api.<domain>/v1/checkout` for network-level throttling beyond the app.
+
 ## Close the pre-order early
 
 Admin → Products → Varuna Pants → set **Pre-order closes** to a past time →

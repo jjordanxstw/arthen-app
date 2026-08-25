@@ -488,6 +488,7 @@ async function main(): Promise<void> {
       .insert(orders)
       .values({
         orderNumber,
+        payToken: crypto.randomUUID().replace(/-/g, ""),
         email: spec.customer.email,
         phone: "0812345678",
         status: spec.status,

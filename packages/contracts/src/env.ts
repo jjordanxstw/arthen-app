@@ -33,6 +33,9 @@ export const apiEnvSchema = z
     RESEND_API_KEY: optionalString,
     RESEND_FROM: emptyToUndefined(z.email().optional()),
     SENTRY_DSN: optionalUrl,
+    /** Optional Cloudflare Turnstile — when set, checkout requires a passed
+     *  challenge (anti-bot for inventory-hold abuse). */
+    TURNSTILE_SECRET_KEY: optionalString,
     STOREFRONT_URL: emptyToUndefined(z.url().optional()).default("http://localhost:3000"),
     ADMIN_URL: emptyToUndefined(z.url().optional()).default("http://localhost:5173"),
     RESERVATION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),

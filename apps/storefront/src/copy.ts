@@ -106,6 +106,11 @@ export const copy = {
 
   pay: {
     title: (orderNumber: string) => `Pay for order ${orderNumber}`,
+    gateIntro:
+      "For your privacy, this payment page opens from your checkout confirmation or the link in our emails. Or enter the email you used at checkout:",
+    gateFailed:
+      "That link or email did not match this order. Enter the email you used at checkout:",
+    gateButton: "Open payment page",
     amountDue: "Amount due",
     accountName: "Account name",
     scanInstruction: "Scan with any Thai banking app",

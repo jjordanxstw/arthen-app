@@ -8,7 +8,7 @@ import {
   money,
   type SellingMode,
 } from "@arthen/core"
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray, or, sql } from "drizzle-orm"
 import type { Db, DbLike } from "../client"
 import {
   inventoryMovements,
@@ -43,10 +43,18 @@ export interface CreateOrderInput {
 export interface CreatedOrder {
   orderId: string
   orderNumber: string
+  payToken: string
   sellingMode: SellingMode
   total: Money
   expiresAt: Date
 }
+
+/**
+ * How many unpaid orders one customer identity (email or phone) may hold at
+ * once. Caps how much quota a single actor can tie up with spammed
+ * "awaiting payment" orders — pay one, or wait for it to expire.
+ */
+export const OPEN_ORDERS_PER_CUSTOMER = 3
 
 interface LoadedVariant {
   id: string
@@ -209,8 +217,27 @@ export async function createOrder(db: Db, input: CreateOrderInput): Promise<Crea
   return db.transaction(async (tx) => {
     const { lines, sellingMode, currency, totals } = await priceCart(tx, input.items, now)
 
+    // Inventory-hold protection: a customer identity may only keep a few
+    // unpaid orders alive at once.
+    const open = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(
+        and(
+          inArray(orders.status, ["pending_payment", "payment_submitted"]),
+          or(eq(orders.email, input.email.toLowerCase()), eq(orders.phone, input.phone)),
+        ),
+      )
+    if ((open[0]?.count ?? 0) >= OPEN_ORDERS_PER_CUSTOMER) {
+      throw new AppError(
+        "RATE_LIMITED",
+        `You already have ${OPEN_ORDERS_PER_CUSTOMER} unpaid orders — complete payment on one, or let it expire, before ordering again`,
+      )
+    }
+
     const seq = await nextOrderNumber(tx, bangkokDateKey(now))
     const orderNumber = formatOrderNumber(seq, now)
+    const payToken = crypto.randomUUID().replace(/-/g, "")
 
     for (const line of lines) {
       const ok =
@@ -231,7 +258,8 @@ export async function createOrder(db: Db, input: CreateOrderInput): Promise<Crea
       .insert(orders)
       .values({
         orderNumber,
-        email: input.email,
+        payToken,
+        email: input.email.toLowerCase(),
         phone: input.phone,
         lineId: input.lineId ?? null,
         status: "pending_payment",
@@ -292,6 +320,7 @@ export async function createOrder(db: Db, input: CreateOrderInput): Promise<Crea
     return {
       orderId: orderRow.id,
       orderNumber,
+      payToken,
       sellingMode,
       total: totals.total,
       expiresAt,

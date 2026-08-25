@@ -24,6 +24,12 @@ export const orders = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     orderNumber: text().notNull().unique(),
+    /**
+     * Capability token for the public pay page. Order numbers are sequential
+     * (spec format), so payment endpoints require this token or the order's
+     * email — a guessed number alone grants nothing.
+     */
+    payToken: text(),
     email: text().notNull(),
     phone: text().notNull(),
     lineId: text(),

@@ -558,7 +558,8 @@ adminRoutes.post("/orders/:id/reject-proof", zValidator("json", rejectProofSchem
       ...proofRejectedEmail({
         orderNumber: order.orderNumber,
         reason,
-        payUrl: `${config.STOREFRONT_URL}/pay/${order.orderNumber}`,
+        // The emailed link carries the pay token so it opens without a gate.
+        payUrl: `${config.STOREFRONT_URL}/pay/${order.orderNumber}${order.payToken ? `?t=${order.payToken}` : ""}`,
       }),
     }),
   )

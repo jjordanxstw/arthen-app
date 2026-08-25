@@ -67,7 +67,7 @@ export default async function OrderStatusPage({ params, searchParams }: Props) {
       {payable ? (
         <p className="sf-order-pay-cta">
           <Link
-            href={`/pay/${order.orderNumber}`}
+            href={`/pay/${order.orderNumber}?e=${encodeURIComponent(email)}`}
             className="ui-button ui-button--primary ui-button--base"
           >
             {copy.order.payNow}

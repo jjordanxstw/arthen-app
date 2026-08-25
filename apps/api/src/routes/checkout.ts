@@ -2,6 +2,7 @@ import {
   checkoutRequestSchema,
   type OrderView,
   orderLookupQuerySchema,
+  type PayAccess,
   type PaymentView,
   proofPresignRequestSchema,
   proofSubmitSchema,
@@ -31,15 +32,31 @@ import { eq } from "drizzle-orm"
 import { Hono } from "hono"
 import type { AppEnv } from "../app"
 import type { Config } from "../env"
-import { rateLimit } from "../middleware/rate-limit"
+import { clientIp, rateLimit } from "../middleware/rate-limit"
 import { proofKey } from "../r2"
+import { verifyTurnstile } from "../turnstile"
 
 export const checkoutRoutes = new Hono<AppEnv>()
 
-/** Assemble everything /pay/[orderNumber] needs, QR payload included. */
-async function buildPaymentView(db: Db, config: Config, orderNumber: string): Promise<PaymentView> {
+type OrderRow = NonNullable<Awaited<ReturnType<typeof getOrderByNumber>>>
+
+/**
+ * Order numbers are sequential (spec format), so knowing one proves nothing.
+ * Payment endpoints additionally require the order's pay token (handed out at
+ * checkout and embedded in email links) or the email used at checkout.
+ * Failures answer NOT_FOUND so enumeration reveals nothing.
+ */
+async function requirePayAccess(db: Db, orderNumber: string, access: PayAccess): Promise<OrderRow> {
   const order = await getOrderByNumber(db, orderNumber)
-  if (!order) throw new AppError("NOT_FOUND", "Order not found")
+  if (order) {
+    if (access.token && order.payToken && access.token === order.payToken) return order
+    if (access.email && access.email.toLowerCase() === order.email.toLowerCase()) return order
+  }
+  throw new AppError("NOT_FOUND", "No order matches — check the link or your email")
+}
+
+/** Assemble everything /pay/[orderNumber] needs, QR payload included. */
+async function buildPaymentView(db: Db, config: Config, order: OrderRow): Promise<PaymentView> {
   const payment = await getLatestPayment(db, order.id)
   if (!payment) throw new AppError("INTERNAL", "Order has no payment record")
   const proof = await getLatestProof(db, payment.id)
@@ -93,6 +110,9 @@ checkoutRoutes.post(
     const db = c.get("db")
     const config = c.get("config")
 
+    // Anti-bot gate (optional, on when TURNSTILE_SECRET_KEY is configured).
+    await verifyTurnstile(config, body.turnstileToken, clientIp(c))
+
     const created = await createOrder(db, {
       items: body.items,
       email: body.email,
@@ -134,14 +154,20 @@ checkoutRoutes.post(
       ),
     )
 
-    const payment = await buildPaymentView(db, config, created.orderNumber)
-    return c.json({ orderNumber: created.orderNumber, payment }, 201)
+    const orderRow = await getOrderByNumber(db, created.orderNumber)
+    if (!orderRow) throw new AppError("INTERNAL", "Order vanished after creation")
+    const payment = await buildPaymentView(db, config, orderRow)
+    // payToken is delivered exactly once, here — never on the public GET.
+    return c.json({ orderNumber: created.orderNumber, payToken: created.payToken, payment }, 201)
   },
 )
 
 checkoutRoutes.get("/checkout/:number/payment", async (c) => {
-  const view = await buildPaymentView(c.get("db"), c.get("config"), c.req.param("number"))
-  return c.json(view)
+  const order = await requirePayAccess(c.get("db"), c.req.param("number"), {
+    token: c.req.query("token") || undefined,
+    email: c.req.query("email") || undefined,
+  })
+  return c.json(await buildPaymentView(c.get("db"), c.get("config"), order))
 })
 
 checkoutRoutes.post(
@@ -149,13 +175,12 @@ checkoutRoutes.post(
   rateLimit((c) => c.env.KV, { scope: "proof", limit: 10, windowSeconds: 600 }),
   zValidator("json", proofPresignRequestSchema),
   async (c) => {
+    const body = c.req.valid("json")
     const orderNumber = c.req.param("number")
-    const order = await getOrderByNumber(c.get("db"), orderNumber)
-    if (!order) throw new AppError("NOT_FOUND", "Order not found")
+    const order = await requirePayAccess(c.get("db"), orderNumber, body)
     if (order.status === "expired" || order.status === "cancelled") {
       throw new AppError("ORDER_EXPIRED", "This order has expired")
     }
-    const body = c.req.valid("json")
     const key = proofKey(orderNumber, body.filename)
     const uploadUrl = await c.get("storage").presignPut(key, body.mime, 900)
     return c.json({ uploadUrl, key, expiresInSeconds: 900 })
@@ -165,6 +190,7 @@ checkoutRoutes.post(
 checkoutRoutes.post("/checkout/:number/proof", zValidator("json", proofSubmitSchema), async (c) => {
   const body = c.req.valid("json")
   const db = c.get("db")
+  await requirePayAccess(db, c.req.param("number"), body)
   const { order } = await submitProof(db, {
     orderNumber: c.req.param("number"),
     r2Key: body.key,
@@ -182,8 +208,9 @@ checkoutRoutes.post("/checkout/:number/proof", zValidator("json", proofSubmitSch
       }),
     ),
   )
-  const payment = await buildPaymentView(db, c.get("config"), order.orderNumber)
-  return c.json(payment, 201)
+  const updated = await getOrderByNumber(db, order.orderNumber)
+  if (!updated) throw new AppError("INTERNAL", "Order vanished after proof submit")
+  return c.json(await buildPaymentView(db, c.get("config"), updated), 201)
 })
 
 checkoutRoutes.get("/orders/lookup", zValidator("query", orderLookupQuerySchema), async (c) => {

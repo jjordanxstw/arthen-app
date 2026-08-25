@@ -139,6 +139,7 @@ Search the repo for `REPLACE_` and substitute:
 | `apps/api/wrangler.toml` | `REPLACE_KV_NAMESPACE_ID` | §3.2 |
 | `apps/storefront/wrangler.toml` | `REPLACE_DOMAIN.com` | your domain |
 | `apps/admin/wrangler.toml` | `REPLACE_DOMAIN.com` | your domain |
+| `apps/admin/public/_headers` | `REPLACE_DOMAIN.com` (CSP origins) | your domain |
 
 ## §11 Worker secrets
 
@@ -156,7 +157,8 @@ pnpm exec wrangler secret put LINE_CHANNEL_SECRET --env production
 pnpm exec wrangler secret put LINE_ADMIN_USER_ID --env production
 pnpm exec wrangler secret put RESEND_API_KEY --env production
 pnpm exec wrangler secret put RESEND_FROM --env production
-pnpm exec wrangler secret put SENTRY_DSN --env production            # §13, optional now
+pnpm exec wrangler secret put SENTRY_DSN --env production            # §15, optional now
+pnpm exec wrangler secret put TURNSTILE_SECRET_KEY --env production  # §14, optional
 ```
 
 GitHub repo → Settings → **Secrets and variables → Actions**:
@@ -186,7 +188,33 @@ Verify: `curl https://api.REPLACE_DOMAIN.com/v1/health` →
 `{"ok":true,"db":"connected"}`, open the storefront and the admin, sign in,
 and change the owner password.
 
-## §13 Sentry (error tracking)
+## §13a PromptPay privacy — read before going live
+
+Scanning your QR shows customers the **registered account name and a masked
+proxy number** — that is PromptPay working as designed (it's how they verify
+they're paying you). To keep personal data out of it:
+
+- Use a **dedicated business SIM**, not your personal number, or
+- Register **juristic PromptPay** on your company's 13-digit tax ID at your
+  bank — customers then see the shop's legal name and no phone number at all.
+  The platform already supports 13-digit IDs (`PROMPTPAY_ID` in §11).
+- **Never** use a personal national ID as the PromptPay proxy.
+
+## §14 Cloudflare Turnstile (optional, recommended before a hyped drop)
+
+Anti-bot on checkout: stops scripted "awaiting payment" spam from holding
+quota. Off by default; two values switch it on.
+
+1. Dashboard → **Turnstile → Add widget** → hostname `REPLACE_DOMAIN.com`,
+   mode **Managed**. Copy the **Site Key** and **Secret Key**.
+2. Secret: `cd apps/api && pnpm exec wrangler secret put TURNSTILE_SECRET_KEY --env production`
+3. Site key (build-time, public): GitHub → Settings → Actions → Variables →
+   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (the deploy workflow already passes it to
+   the storefront build).
+4. Redeploy. The checkout page now renders the challenge and the API refuses
+   checkouts without a passed token. Remove both values to switch it off.
+
+## §15 Sentry (error tracking)
 
 1. Sign up at sentry.io → Create project → Platform "Cloudflare Workers"
    (one project is fine for all three apps at this size).
@@ -218,7 +246,8 @@ and change the owner password.
 | `LINE_CHANNEL_SECRET` | Basic settings tab — §7.3 | ☐ |
 | `LINE_ADMIN_USER_ID` | webhook capture — §7.4 | ☐ |
 | `RESEND_API_KEY` / `RESEND_FROM` | Resend — §8 | ☐ |
-| `SENTRY_DSN` | Sentry client keys — §13 | ☐ |
+| `TURNSTILE_SECRET_KEY` / `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Turnstile widget — §14 (optional) | ☐ |
+| `SENTRY_DSN` | Sentry client keys — §15 | ☐ |
 | `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | §2 → GitHub secrets | ☐ |
 | `STOREFRONT_URL` / `ADMIN_URL` / `NEXT_PUBLIC_API_URL` / `VITE_API_URL` | your domains — §10/§11 | ☐ |
 | `RESERVATION_TTL_HOURS` | default 24 (wrangler var) | ☐ |

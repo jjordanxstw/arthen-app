@@ -146,10 +146,21 @@ function PageEditor({
     onError: (error) => toast(error.message, "error"),
   })
 
-  const previewHtml = marked.parse(form.body.replace(/<[^>]*>/g, ""), {
-    async: false,
-    gfm: true,
-  })
+  // Same hardening as the storefront renderer: raw HTML stripped before
+  // parsing, link schemes validated after.
+  const previewHtml = marked
+    .parse(form.body.replace(/<[^>]*>/g, ""), { async: false, gfm: true })
+    .replace(/(href|src)="([^"]*)"/gi, (match, attr: string, value: string) => {
+      const v = value.trim().toLowerCase()
+      const allowed =
+        v.startsWith("http://") ||
+        v.startsWith("https://") ||
+        v.startsWith("mailto:") ||
+        v.startsWith("tel:") ||
+        v.startsWith("/") ||
+        v.startsWith("#")
+      return allowed ? match : `${attr}="#"`
+    })
 
   return (
     <div className="ad-page-editor">

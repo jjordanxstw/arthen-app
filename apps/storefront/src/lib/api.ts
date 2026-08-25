@@ -83,8 +83,15 @@ export const fetchPage = (slug: string): Promise<PageView | null> => getOrNull(`
 
 export const fetchFaq = (): Promise<{ items: FaqItemView[] }> => get("/v1/faq")
 
-export const fetchPaymentView = (orderNumber: string): Promise<PaymentView | null> =>
-  getOrNull(`/v1/checkout/${orderNumber}/payment`)
+export const fetchPaymentView = (
+  orderNumber: string,
+  access: { token?: string; email?: string },
+): Promise<PaymentView | null> => {
+  const params = new URLSearchParams()
+  if (access.token) params.set("token", access.token)
+  if (access.email) params.set("email", access.email)
+  return getOrNull(`/v1/checkout/${orderNumber}/payment?${params}`)
+}
 
 export const fetchOrder = (number: string, email: string): Promise<OrderView | null> =>
   getOrNull(

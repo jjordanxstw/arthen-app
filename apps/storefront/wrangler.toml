@@ -38,3 +38,6 @@ ENVIRONMENT = "production"
 NEXT_PUBLIC_API_URL = "https://api.REPLACE_DOMAIN.com"
 NEXT_PUBLIC_CDN_BASE_URL = "https://cdn.REPLACE_DOMAIN.com"
 STOREFRONT_URL = "https://REPLACE_DOMAIN.com"
+# Optional anti-bot checkout (SETUP.md §14). NEXT_PUBLIC_* is inlined at build
+# time, so set it in the build environment (CI variable) rather than here.
+# NEXT_PUBLIC_TURNSTILE_SITE_KEY = "REPLACE_TURNSTILE_SITE_KEY"

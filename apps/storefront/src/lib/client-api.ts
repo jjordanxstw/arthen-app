@@ -48,15 +48,23 @@ export const requestQuote = (items: { variantId: string; qty: number }[]): Promi
 export const joinWaitlist = (body: WaitlistRequest): Promise<{ ok: boolean }> =>
   post("/v1/waitlist", body)
 
+export interface PayAccessInput {
+  token?: string
+  email?: string
+}
+
 export const presignProof = (
   orderNumber: string,
+  access: PayAccessInput,
   file: { filename: string; mime: string; sizeBytes: number },
-): Promise<PresignResponse> => post(`/v1/checkout/${orderNumber}/proof/presign`, file)
+): Promise<PresignResponse> =>
+  post(`/v1/checkout/${orderNumber}/proof/presign`, { ...file, ...access })
 
 export const submitProof = (
   orderNumber: string,
+  access: PayAccessInput,
   body: { key: string; declaredAmountMinor?: number },
-): Promise<PaymentView> => post(`/v1/checkout/${orderNumber}/proof`, body)
+): Promise<PaymentView> => post(`/v1/checkout/${orderNumber}/proof`, { ...body, ...access })
 
 /** PUT with progress callbacks (fetch has no upload progress). */
 export function uploadWithProgress(

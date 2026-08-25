@@ -7,13 +7,18 @@ import Link from "next/link"
 import QRCode from "qrcode"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { copy } from "@/copy"
-import { presignProof, submitProof, uploadWithProgress } from "@/lib/client-api"
+import {
+  type PayAccessInput,
+  presignProof,
+  submitProof,
+  uploadWithProgress,
+} from "@/lib/client-api"
 import { price } from "@/lib/format"
 
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"]
 const MAX_BYTES = 10 * 1024 * 1024
 
-export function PayView({ initial }: { initial: PaymentView }) {
+export function PayView({ initial, access }: { initial: PaymentView; access: PayAccessInput }) {
   const [view, setView] = useState(initial)
   const payable = view.orderStatus === "pending_payment" || view.orderStatus === "payment_submitted"
   const expired = view.orderStatus === "expired" || view.orderStatus === "cancelled"
@@ -90,6 +95,7 @@ export function PayView({ initial }: { initial: PaymentView }) {
             ) : (
               <ProofUploader
                 orderNumber={view.orderNumber}
+                access={access}
                 amountMinor={view.amount.amountMinor}
                 onSubmitted={setView}
               />
@@ -150,10 +156,12 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
 
 function ProofUploader({
   orderNumber,
+  access,
   amountMinor,
   onSubmitted,
 }: {
   orderNumber: string
+  access: PayAccessInput
   amountMinor: number
   onSubmitted: (view: PaymentView) => void
 }) {
@@ -186,13 +194,13 @@ function ProofUploader({
     setError(null)
     setProgress(0)
     try {
-      const presigned = await presignProof(orderNumber, {
+      const presigned = await presignProof(orderNumber, access, {
         filename: file.name,
         mime: file.type,
         sizeBytes: file.size,
       })
       await uploadWithProgress(presigned.uploadUrl, file, setProgress)
-      const next = await submitProof(orderNumber, {
+      const next = await submitProof(orderNumber, access, {
         key: presigned.key,
         declaredAmountMinor: amountMinor,
       })
