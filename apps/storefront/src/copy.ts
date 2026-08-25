@@ -61,8 +61,6 @@ export const copy = {
     moqProgress: (claimed: number, min: number) => `${claimed} of ${min} pieces reserved`,
     moqExplainer:
       "This drop goes into production once the minimum is reached. If it is not reached by the closing date, every order is refunded in full.",
-    galleryImageOf: (i: number, total: number) => `Image ${i} of ${total}`,
-    zoom: "Zoom image",
   },
 
   cart: {

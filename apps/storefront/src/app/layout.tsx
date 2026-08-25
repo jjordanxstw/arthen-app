@@ -5,7 +5,6 @@ import "./app.css"
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import { CartProvider } from "@/components/cart/CartProvider"
-import { CustomCursor } from "@/components/fx/CustomCursor"
 import { SITE_URL } from "@/lib/env"
 import { getSite } from "@/lib/site"
 
@@ -54,8 +53,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <CartProvider>{children}</CartProvider>
-        <div className="sf-grain" aria-hidden="true" />
-        <CustomCursor />
       </body>
     </html>
   )

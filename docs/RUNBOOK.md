@@ -32,8 +32,8 @@ announcement, turn it off — no deploy needed:
    the physics).
 2. The storefront reflects it on the next request.
 
-Return visitors already skip the cloth automatically (per-tab seen flag), and
-reduced-motion / data-saver visitors never get it. The shop link inside the
+Reduced-motion and data-saver visitors never get the cloth, and weak mobile
+hardware falls back to a static grid automatically. The shop link inside the
 gate panel is always visible without scrolling.
 
 ## Customer paid but order shows unpaid

@@ -2,7 +2,6 @@ import type { ResolvedHomeSection } from "@arthen/contracts"
 import Link from "next/link"
 import { copy } from "@/copy"
 import { getSite } from "@/lib/site"
-import { ScrambleText } from "../fx/ScrambleText"
 import { NewsletterForm } from "../shared/NewsletterForm"
 import { ClothGate } from "./ClothGate"
 
@@ -46,9 +45,7 @@ export async function GateSection({ content }: { content: GateContent }) {
       <ClothGate effect={content.effect} density={content.clothDensity} />
 
       <div className="sf-gate-panel">
-        <p className="sf-gate-logo">
-          <ScrambleText text={site.brandName} />
-        </p>
+        <p className="sf-gate-logo">{site.brandName}</p>
 
         <nav className="sf-gate-nav" aria-label={copy.a11y.gateNav}>
           {content.navItems.map((item) => (

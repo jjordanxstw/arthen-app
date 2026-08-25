@@ -17,7 +17,7 @@ order numbers) in JetBrains Mono with tabular numerals.
 | --- | --- |
 | `packages/ui/src/tokens.css` | **The design system.** Colours, type scale, spacing, radii, shadows, motion, image treatment, cloth thread colour. Both apps consume it. Start here. |
 | `packages/ui/src/styles.css` | Shared primitives (buttons, inputs, dialogs, accordion, badges, toasts, skeletons). |
-| `apps/storefront/src/app/app.css` | Every storefront page's layout/visual layer, incl. the gate, lookbook, grain, and micro-interaction CSS. |
+| `apps/storefront/src/app/app.css` | Every storefront page's layout/visual layer, incl. the gate, lookbook, and micro-interaction CSS. |
 | `apps/admin/src/app.css` | The admin's visual layer. |
 | `apps/storefront/src/components/gate/cloth/config.ts` | **The cloth's dial panel** — every physics constant (see the table below). |
 | Component markup (`.tsx`) | You may adjust structure/classes if a layout needs it — see the guardrails below. |
@@ -61,7 +61,7 @@ way.
 | Space | `--space-1…64` (4px scale) |
 | Shape | `--radius-none/sm/md/full` (sm/md are 0 by design) `--border-width` |
 | Layout | `--container-max` `--header-height` `--control-height(-sm)` |
-| Effects | `--focus-ring` `--shadow-soft/raised` `--backdrop` `--image-contrast` `--image-brightness` `--grain-opacity` |
+| Effects | `--focus-ring` `--shadow-soft/raised` `--backdrop` `--image-contrast` `--image-brightness` |
 | Motion | `--duration-fast/base/slow` `--ease-out` |
 
 Fonts are self-hosted (`public/fonts/` in each app): Inter Variable +
@@ -76,8 +76,8 @@ dependencies. Owner controls: Admin → Homepage → "Gate (intro panel)"
 (active toggle, effect cloth/none, density, nav items, subscribe).
 
 Behaviour already wired in: the shop link is visible without scrolling; the
-site header hides until first scroll while a gate is present; return visits
-skip the cloth (per-tab `sessionStorage`); reduced-motion / saveData / weak
+site header hides until first scroll while a gate is present; the cloth is
+rebuilt fresh on every page load; reduced-motion / saveData / weak
 mobile hardware get the static SVG thread grid; the physics loop stops when
 hidden, off-screen, or settled, and wakes on pointer; a reset control
 appears once >40% of threads are torn. If bounce climbs, see RUNBOOK
@@ -109,10 +109,10 @@ spinners) · **empty** · **error + retry** · **success** · **sold out** ·
 
 | Route | Purpose | States to check | `data-*` hooks |
 | --- | --- | --- | --- |
-| `/` | Home composed of admin-ordered sections (10 types) | loading skeleton; each section type; gate (cloth drag/tear + static fallback + return-visit skip); marquee pause-on-hover + scroll-velocity + reduced-motion; scroll reveal | `data-section="gate\|hero\|marquee\|product_grid\|editorial\|image_banner\|feature_row\|faq\|reviews\|newsletter"` |
-| `/products/varuna-pants` | PDP — 60/40 split ≥1024 (scrolling image stack + sticky buybox), full-bleed gallery on mobile | size selected (white fill); **XXL diagonal strike**; "Only N left" (mono, <5); pre-order notice + MOQ bar; plus-icon accordions; zoom; loading | `product-page` `gallery` `buybox` `size-selector` `low-stock` `moq-progress` `preorder-notice` `size-chart` `also-like` `add-to-cart` |
+| `/` | Home composed of admin-ordered sections (10 types) | loading skeleton; each section type; gate (cloth drag/tear + static fallback, fresh every load); marquee pins under the header once scrolled past, pause-on-hover + scroll-velocity + reduced-motion; scroll reveal | `data-section="gate\|hero\|marquee\|product_grid\|editorial\|image_banner\|feature_row\|faq\|reviews\|newsletter"` |
+| `/products/varuna-pants` | PDP — 60/40 split ≥1024 (scrolling image stack + sticky buybox), full-bleed gallery on mobile | size selected (white fill); **XXL diagonal strike**; "Only N left" (mono, <5); pre-order notice + MOQ bar; plus-icon accordions; loading | `product-page` `gallery` `buybox` `size-selector` `low-stock` `moq-progress` `preorder-notice` `size-chart` `also-like` `add-to-cart` |
 | `/lookbook` (+`?collection=slug`) | Chrome-free vertical image sequence from the first active collection | frames + mono caption chips; empty (no products); loading | `lookbook` `lookbook-empty` |
-| `/collections` · `/collections/all` · `/collections/drop-01` | Index, virtual all-products, real collection with hero | filters change URL + results; empty (filter to nothing); loading; grid cursor highlight (desktop) | `collection` `filter-bar` `product-grid` `product-card` |
+| `/collections` · `/collections/all` · `/collections/drop-01` | Index, virtual all-products, real collection with hero | filters change URL + results; empty (filter to nothing); loading | `collection` `filter-bar` `product-grid` `product-card` |
 | `/cart` | Multi-item cart | empty; qty stepper; remove; drawer variant (cart icon) | `cart-page` `cart-summary` `qty-stepper` `cart-empty` |
 | `/checkout` | Single-page checkout, 3 fieldsets, sticky summary | blur validation per field; submit error (sold-out names the size); busy | `checkout` `preorder-terms` |
 | `/pay/PO-…` | QR + countdown + slip upload | pending (QR **on the light plate** + countdown); drag-over; upload progress; submitted; rejected + reason; expired; already-confirmed | `pay-page` `countdown` `slip-uploader` `proof-submitted` `proof-rejected` `pay-expired` `pay-confirmed` |
@@ -121,7 +121,7 @@ spinners) · **empty** · **error + retry** · **success** · **sold out** ·
 | `/waitlist` | Capture with size interest | success; error; busy | `waitlist` |
 | `/search?q=pants` | Full-text search | results; no-results | `search` |
 | any bad URL | 404 with a way back (renders inside the chrome via the catch-all) | — | `not-found` |
-| Global | header (hidden at top on gate pages; solid on scroll), full-screen mobile menu, cart drawer, footer + DBD badge slot, grain overlay, custom cursor (desktop) | — | `header` `logo` `footer` `dbd-badge` |
+| Global | header (hidden at top on gate pages; solid on scroll), announcement marquee (pins under the header once scrolled past), full-screen mobile menu, cart drawer, footer + DBD badge slot | — | `header` `logo` `footer` `dbd-badge` |
 
 ## Admin screens (`http://localhost:5173`, owner@arthen.local / arthen-dev-password)
 
@@ -146,13 +146,13 @@ participates in LCP.
 
 Storefront, at 375px and 1280px unless noted:
 
-- [ ] Home — gate first paint (panel + static grid), cloth after idle, mid-drag, torn + reset control, return-visit skip
+- [ ] Home — gate first paint (panel + static grid), cloth after idle, mid-drag, torn + reset control, cloth rebuilt on reload
 - [ ] Home — full page below the gate (all section types), reveal mid-scroll
-- [ ] Home — marquee mid-scroll and static under reduced-motion
+- [ ] Home — marquee pinned under the header after scrolling out of the gate, and static under reduced-motion
 - [ ] Home — loading skeleton (throttle network)
-- [ ] PDP — default, size selected, XXL struck, "Only N left", zoom open, desktop scrolling stack + sticky buybox
+- [ ] PDP — default, size selected, XXL struck, "Only N left", desktop scrolling stack with the buy box staying pinned
 - [ ] Lookbook — frames + caption chips, back button, empty state
-- [ ] Collection — filters applied (URL visible), filtered-to-empty, cursor highlight
+- [ ] Collection — filters applied (URL visible), filtered-to-empty
 - [ ] Cart page with 2 items + cart drawer open + empty cart
 - [ ] Checkout — pristine, per-field blur errors, sticky summary at 1280
 - [ ] Pay — QR on the light plate + countdown; drag-over; upload at ~60%; submitted; rejected; expired
@@ -160,7 +160,6 @@ Storefront, at 375px and 1280px unless noted:
 - [ ] Pages/about, waitlist (idle+success), search (results + none), 404 (inside chrome)
 - [ ] Footer incl. DBD badge slot
 - [ ] Keyboard pass: tab through header → PDP buy box → checkout (focus rings visible — white ring on black gap)
-- [ ] Custom cursor over links/buttons (desktop), absent on touch + reduced-motion
 
 Admin, at 1280px: every screen, plus orders drawer with slip zoom open (light
 plate), homepage builder with the gate form open, product editor, media

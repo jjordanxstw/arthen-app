@@ -3,17 +3,14 @@
 import { useEffect, useRef, useState } from "react"
 import { copy } from "@/copy"
 
-const SEEN_KEY = "arthen.gate.seen"
-
 /**
  * Client island for the interactive cloth. Owns every guard from the spec:
  * never SSR'd or part of the LCP (the panel paints first; physics modules
  * load via dynamic import after requestIdleCallback), never mounts under
- * prefers-reduced-motion or saveData, skips for return visitors
- * (sessionStorage), and on slow mobile hardware tears itself down to the
- * static SVG grid after a 2s FPS audit. The loop stops when the tab is
- * hidden, the gate leaves the viewport, or the cloth settles — a pointer
- * wakes it.
+ * prefers-reduced-motion or saveData, and on slow mobile hardware tears
+ * itself down to the static SVG grid after a 2s FPS audit. The cloth is
+ * rebuilt fresh on every page load. The loop stops when the tab is hidden,
+ * the gate leaves the viewport, or the cloth settles — a pointer wakes it.
  */
 export function ClothGate({
   effect,
@@ -34,20 +31,10 @@ export function ClothGate({
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
     if (connection?.saveData) return
-    try {
-      if (sessionStorage.getItem(SEEN_KEY) === "1") return
-    } catch {
-      // Storage unavailable (private mode etc.) — treat as first visit.
-    }
 
     let cancelled = false
     const arm = () => {
       if (cancelled) return
-      try {
-        sessionStorage.setItem(SEEN_KEY, "1")
-      } catch {
-        // Best effort only.
-      }
       setArmed(true)
     }
     // timeout guarantees arming even when the browser never reports idle.
