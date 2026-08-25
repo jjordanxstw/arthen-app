@@ -900,6 +900,10 @@ a {
   align-items: center;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
+  /* also used as a <fieldset> — neutralise its UA box */
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
 }
 .sf-qty-button {
   display: inline-flex;

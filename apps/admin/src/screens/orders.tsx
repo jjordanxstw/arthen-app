@@ -81,9 +81,10 @@ export function OrdersScreen() {
       </ScreenHeader>
 
       <form className="ad-filters" onSubmit={(e) => e.preventDefault()}>
-        <label className="ad-filter">
-          <span>{copy.orders.status}</span>
+        <div className="ad-filter">
+          <label htmlFor="orders-status">{copy.orders.status}</label>
           <Select
+            id="orders-status"
             value={search.status ?? ""}
             onChange={(e) => setSearch({ status: e.target.value || undefined })}
           >
@@ -94,26 +95,29 @@ export function OrdersScreen() {
               </option>
             ))}
           </Select>
-        </label>
-        <label className="ad-filter">
-          <span>{copy.orders.from}</span>
+        </div>
+        <div className="ad-filter">
+          <label htmlFor="orders-from">{copy.orders.from}</label>
           <Input
+            id="orders-from"
             type="date"
             value={search.from ?? ""}
             onChange={(e) => setSearch({ from: e.target.value || undefined })}
           />
-        </label>
-        <label className="ad-filter">
-          <span>{copy.orders.to}</span>
+        </div>
+        <div className="ad-filter">
+          <label htmlFor="orders-to">{copy.orders.to}</label>
           <Input
+            id="orders-to"
             type="date"
             value={search.to ?? ""}
             onChange={(e) => setSearch({ to: e.target.value || undefined })}
           />
-        </label>
-        <label className="ad-filter ad-filter--grow">
-          <span>{copy.common.search}</span>
+        </div>
+        <div className="ad-filter ad-filter--grow">
+          <label htmlFor="orders-q">{copy.common.search}</label>
           <Input
+            id="orders-q"
             type="search"
             placeholder={copy.orders.searchPlaceholder}
             defaultValue={search.q ?? ""}
@@ -122,7 +126,7 @@ export function OrdersScreen() {
               if (value === "" || value.length >= 2) setSearch({ q: value || undefined })
             }}
           />
-        </label>
+        </div>
       </form>
 
       {orders.isPending ? (
