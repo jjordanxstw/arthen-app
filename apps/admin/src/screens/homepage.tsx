@@ -1,4 +1,9 @@
-import { FEATURE_ICONS, type HomeSectionType, homeSectionContentSchemas } from "@arthen/contracts"
+import {
+  FEATURE_ICONS,
+  HOME_SECTION_TYPES,
+  type HomeSectionType,
+  homeSectionContentSchemas,
+} from "@arthen/contracts"
 import {
   Badge,
   Button,
@@ -27,7 +32,8 @@ interface SectionRow {
   content: Record<string, unknown>
 }
 
-const TYPES = Object.keys(copy.homepage.sectionTypes) as HomeSectionType[]
+// Contract-driven so a new type can never be silently missing from the picker.
+const TYPES: readonly HomeSectionType[] = HOME_SECTION_TYPES
 
 export function HomepageScreen() {
   const queryClient = useQueryClient()
@@ -114,7 +120,7 @@ export function HomepageScreen() {
           <option value="">{copy.homepage.addSection}…</option>
           {TYPES.map((type) => (
             <option key={type} value={type}>
-              {copy.homepage.sectionTypes[type]}
+              {copy.homepage.sectionTypes[type] ?? type}
             </option>
           ))}
         </Select>
@@ -134,7 +140,9 @@ export function HomepageScreen() {
           renderItem={(section) => (
             <div className="ad-section-row">
               <div className="ad-section-info">
-                <span className="ad-section-type">{copy.homepage.sectionTypes[section.type]}</span>
+                <span className="ad-section-type">
+                  {copy.homepage.sectionTypes[section.type] ?? section.type}
+                </span>
                 <span className="ad-muted">{summarize(section)}</span>
               </div>
               <Badge tone={section.isActive ? "success" : "neutral"}>
@@ -428,6 +436,69 @@ function SectionDialog({
             <Field label={f.subheading}>
               {(props) => <Input {...props} {...text("subheading")} />}
             </Field>
+          </>
+        ) : null}
+
+        {section.type === "gate" ? (
+          <>
+            <div className="ad-form-row">
+              <Field label={f.gateEffect}>
+                {(props) => (
+                  <Select
+                    {...props}
+                    value={(content.effect as string | undefined) ?? "cloth"}
+                    onChange={(e) => setContent({ ...content, effect: e.target.value })}
+                  >
+                    <option value="cloth">{f.gateEffectCloth}</option>
+                    <option value="none">{f.gateEffectNone}</option>
+                  </Select>
+                )}
+              </Field>
+              <Field label={f.gateDensity}>
+                {(props) => (
+                  <Select
+                    {...props}
+                    value={(content.clothDensity as string | undefined) ?? "auto"}
+                    onChange={(e) => setContent({ ...content, clothDensity: e.target.value })}
+                  >
+                    <option value="auto">auto</option>
+                    <option value="low">low</option>
+                    <option value="high">high</option>
+                  </Select>
+                )}
+              </Field>
+            </div>
+            <Field label={f.gateNavItems} hint={f.gateNavItemsHint}>
+              {(props) => (
+                <Textarea
+                  {...props}
+                  rows={5}
+                  value={(
+                    (content.navItems as string[] | undefined) ?? [
+                      "shop",
+                      "lookbook",
+                      "archive",
+                      "about",
+                      "contact",
+                    ]
+                  ).join("\n")}
+                  onChange={(e) =>
+                    setContent({
+                      ...content,
+                      navItems: e.target.value
+                        .split("\n")
+                        .map((line) => line.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+              )}
+            </Field>
+            <Checkbox
+              label={f.gateShowSubscribe}
+              checked={(content.showSubscribe as boolean | undefined) ?? true}
+              onChange={(e) => setContent({ ...content, showSubscribe: e.target.checked })}
+            />
           </>
         ) : null}
 

@@ -71,6 +71,17 @@ export const newsletterContentSchema = z.object({
   subheading: z.string().max(240).optional(),
 })
 
+/** Full-viewport intro panel; the section's isActive is the owner toggle. */
+export const gateContentSchema = z.object({
+  effect: z.enum(["cloth", "none"]).default("cloth"),
+  showSubscribe: z.boolean().default(true),
+  navItems: z
+    .array(z.string().min(1).max(40))
+    .max(8)
+    .default(["shop", "lookbook", "archive", "about", "contact"]),
+  clothDensity: z.enum(["auto", "low", "high"]).default("auto"),
+})
+
 export const HOME_SECTION_TYPES = [
   "hero",
   "marquee",
@@ -81,6 +92,7 @@ export const HOME_SECTION_TYPES = [
   "faq",
   "reviews",
   "newsletter",
+  "gate",
 ] as const
 export type HomeSectionType = (typeof HOME_SECTION_TYPES)[number]
 
@@ -94,6 +106,7 @@ export const homeSectionContentSchemas = {
   faq: faqContentSchema,
   reviews: reviewsContentSchema,
   newsletter: newsletterContentSchema,
+  gate: gateContentSchema,
 } as const satisfies Record<HomeSectionType, z.ZodType>
 
 /** Discriminated write shape used by admin create/update. */
@@ -127,6 +140,7 @@ export const homeSectionUpsertSchema = z.discriminatedUnion("type", [
     content: newsletterContentSchema,
     isActive: z.boolean(),
   }),
+  z.object({ type: z.literal("gate"), content: gateContentSchema, isActive: z.boolean() }),
 ])
 export type HomeSectionUpsert = z.infer<typeof homeSectionUpsertSchema>
 

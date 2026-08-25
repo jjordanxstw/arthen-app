@@ -35,7 +35,7 @@ export default async function ProductPage({ params }: Props) {
 
   return (
     <article className="sf-product" data-hook="product-page">
-      <div className="sf-container sf-product-layout">
+      <div className="sf-product-layout">
         <Gallery images={product.images} productName={product.name} />
         <BuyBox product={product} />
       </div>

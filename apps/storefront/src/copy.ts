@@ -11,7 +11,14 @@ export const copy = {
     close: "Close menu",
     cart: "Cart",
     search: "Search",
+    lookbook: "Lookbook",
     skipToContent: "Skip to content",
+  },
+
+  lookbook: {
+    title: "Lookbook",
+    back: "Back",
+    empty: "The lookbook is being reshot — check back soon.",
   },
 
   home: {
@@ -252,6 +259,7 @@ export const copy = {
     breadcrumb: "Breadcrumb",
     pagination: "Pagination",
     mainNav: "Main navigation",
+    gateNav: "Gate navigation",
     footerNav: "Footer",
     announcement: "Announcements",
     rating: (n: number) => `${n} out of 5 stars`,

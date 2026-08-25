@@ -34,6 +34,7 @@ export function Footer({ site }: { site: SiteView }) {
           <h2 className="sf-footer-heading">{copy.footer.shopColumn}</h2>
           <Link href="/collections/all">{copy.collections.all}</Link>
           <Link href="/collections">{copy.collections.indexTitle}</Link>
+          <Link href="/lookbook">{copy.nav.lookbook}</Link>
           <Link href="/waitlist">{copy.waitlist.title}</Link>
         </nav>
 

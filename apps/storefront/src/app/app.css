@@ -216,11 +216,18 @@ a {
   top: 0;
   z-index: 50;
   background: transparent;
-  transition: background-color var(--duration-base) var(--ease-out);
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out),
+    visibility var(--duration-base) var(--ease-out);
+}
+/* A gate page owns the first viewport: chrome yields until the visitor scrolls. */
+body:has(.sf-gate) .sf-header:not([data-scrolled]) {
+  opacity: 0;
+  visibility: hidden;
 }
 .sf-header[data-scrolled] {
-  background: color-mix(in oklch, var(--color-bg) 88%, transparent);
-  backdrop-filter: blur(var(--space-2));
+  background: var(--color-bg);
   border-bottom: var(--border-width) solid var(--color-border);
 }
 .sf-header-inner {
@@ -640,6 +647,90 @@ a {
   border-color: var(--color-ink-inverse);
 }
 
+/* ── gate — full-viewport intro panel ─────────────────────────────── */
+
+.sf-gate {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.sf-gate-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--color-border);
+  pointer-events: none;
+}
+/* Hidden once the live cloth canvas takes over (stage 8). */
+.sf-gate[data-cloth-live] .sf-gate-grid {
+  display: none;
+}
+.sf-gate-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.sf-gate-panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-8);
+  justify-items: center;
+  text-align: center;
+  padding: var(--space-8) var(--space-4);
+  /* Drags pass through to the cloth; interactive children re-enable below. */
+  pointer-events: none;
+}
+.sf-gate-panel a,
+.sf-gate-panel form,
+.sf-gate-panel button,
+.sf-gate-panel input {
+  pointer-events: auto;
+}
+.sf-gate-logo {
+  font-size: var(--text-xl);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+}
+.sf-gate-nav {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}
+.sf-gate-nav-link {
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  text-decoration: none;
+  color: var(--color-ink-muted);
+  padding: var(--space-1) var(--space-2);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+.sf-gate-nav-link:hover {
+  color: var(--color-ink);
+}
+.sf-gate-social {
+  display: flex;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sf-gate .sf-newsletter-form {
+  justify-content: center;
+}
+.sf-gate-reset {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 1;
+}
+
 /* ── product grid + card ──────────────────────────────────────────── */
 
 .sf-product-grid {
@@ -648,12 +739,12 @@ a {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-4) var(--space-3);
+  /* Contact sheet: cells nearly touch; breathing room lives inside the card. */
+  gap: var(--space-1);
 }
 @media (min-width: 768px) {
   .sf-product-grid {
     grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-8) var(--space-4);
   }
 }
 @media (min-width: 1024px) {
@@ -668,7 +759,7 @@ a {
 
 .sf-card {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   text-decoration: none;
 }
 .sf-card-media {
@@ -694,10 +785,16 @@ a {
     opacity: 1;
   }
 }
-.sf-card-badge {
+.sf-card-soldout {
   position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklch, var(--color-bg) 55%, transparent);
+  color: var(--color-ink);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
 }
 .sf-card-placeholder {
   display: block;
@@ -707,6 +804,7 @@ a {
 .sf-card-info {
   display: grid;
   gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-6);
 }
 .sf-card-name {
   font-size: var(--text-sm);
@@ -726,18 +824,29 @@ a {
 .sf-card[data-sold-out] .sf-card-image {
   opacity: 0.6;
 }
+@media (hover: hover) {
+  .sf-card:hover .sf-card-name {
+    text-decoration: underline;
+    text-underline-offset: var(--space-1);
+  }
+}
 
 /* ── product page ─────────────────────────────────────────────────── */
 
 .sf-product-layout {
   display: grid;
   gap: var(--space-8);
-  padding-block: var(--space-8);
+  padding-block: 0 var(--space-8);
 }
 @media (min-width: 1024px) {
   .sf-product-layout {
-    grid-template-columns: 7fr 5fr;
+    grid-template-columns: 6fr 4fr;
     gap: var(--space-16);
+    width: 100%;
+    max-width: var(--container-max);
+    margin-inline: auto;
+    padding-inline: var(--space-8);
+    padding-block: var(--space-8);
   }
 }
 
@@ -807,11 +916,25 @@ a {
   border-color: var(--color-ink);
 }
 @media (min-width: 1024px) {
+  /* Desktop: the gallery becomes a scrolling stack beside the sticky buybox. */
+  .sf-gallery-track {
+    grid-auto-flow: row;
+    grid-auto-columns: unset;
+    overflow-x: visible;
+    gap: var(--space-1);
+    background: none;
+  }
+  .sf-gallery-slide {
+    background: var(--color-bg-subtle);
+  }
+  .sf-gallery-zoom-hint {
+    display: none;
+  }
   .sf-gallery-dots {
     display: none;
   }
   .sf-gallery-thumbs {
-    display: flex;
+    display: none;
   }
 }
 .sf-zoom-dialog {
@@ -826,11 +949,13 @@ a {
   display: grid;
   gap: var(--space-6);
   align-content: start;
+  padding-inline: var(--space-4);
 }
 @media (min-width: 1024px) {
   .sf-buybox {
     position: sticky;
     top: calc(var(--header-height) + var(--space-6));
+    padding-inline: 0;
   }
 }
 .sf-buybox-name {
@@ -855,17 +980,23 @@ a {
   gap: var(--space-3);
 }
 .sf-sizes-legend {
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   padding: 0;
 }
 .sf-sizes-row {
   display: flex;
-  gap: var(--space-2);
+  gap: 0;
   flex-wrap: wrap;
 }
 .sf-size {
   display: inline-flex;
+}
+/* Flush squares sharing one 1px border. */
+.sf-size + .sf-size {
+  margin-left: calc(-1 * var(--border-width));
 }
 .sf-size-label {
   display: inline-flex;
@@ -887,15 +1018,25 @@ a {
 }
 .sf-size:hover .sf-size-label {
   border-color: var(--color-ink-muted);
+  position: relative;
+  z-index: 1;
 }
 .sf-size[data-selected] .sf-size-label {
   background: var(--color-ink);
   color: var(--color-ink-inverse);
   border-color: var(--color-ink);
+  position: relative;
+  z-index: 1;
 }
 .sf-size[data-sold-out] .sf-size-label {
-  color: var(--color-ink-muted);
-  background: var(--color-bg-subtle);
+  color: var(--color-ink-faint);
+  background: linear-gradient(
+    to top right,
+    transparent 49.6%,
+    var(--color-ink-faint) 49.6%,
+    var(--color-ink-faint) 50.4%,
+    transparent 50.4%
+  );
   cursor: not-allowed;
 }
 .sf-size input:focus-visible + .sf-size-label {
@@ -914,8 +1055,10 @@ a {
   gap: var(--space-4);
 }
 .sf-field-inline-label {
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
 }
 .sf-qty {
   display: inline-flex;
@@ -1332,9 +1475,11 @@ a {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+/* The QR always sits on a light plate — scannability beats the theme. */
 .sf-pay-qr {
+  background: var(--color-plate);
+  padding: var(--space-3);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 .sf-pay-facts {
   display: grid;
@@ -1608,6 +1753,66 @@ a {
 .sf-waitlist-form {
   display: grid;
   gap: var(--space-4);
+}
+
+/* ── lookbook — chrome-free vertical sequence ─────────────────────── */
+
+.sf-lookbook {
+  position: relative;
+  background: var(--color-bg);
+  min-height: 100svh;
+}
+.sf-lookbook-back {
+  position: fixed;
+  top: var(--space-4);
+  left: var(--space-4);
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  text-decoration: none;
+  color: var(--color-ink);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in oklch, var(--color-bg) 70%, transparent);
+}
+.sf-lookbook-seq {
+  display: grid;
+  gap: var(--space-1);
+}
+.sf-lookbook-figure {
+  margin: 0;
+  position: relative;
+}
+.sf-lookbook-image {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: var(--color-bg-subtle);
+}
+.sf-lookbook-caption {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-decoration: none;
+  color: var(--color-ink);
+  padding: var(--space-1) var(--space-2);
+  background: color-mix(in oklch, var(--color-bg) 70%, transparent);
+}
+.sf-lookbook-caption:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+.sf-lookbook-empty {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  color: var(--color-ink-muted);
 }
 
 .sf-btn-row {
