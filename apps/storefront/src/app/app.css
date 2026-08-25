@@ -27,9 +27,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root) {
-    animation-duration: var(--duration-fast);
-  }
+  /* Pure 300ms cross-fade — the UA default animation is a fade; never slide. */
+  ::view-transition-old(root),
   ::view-transition-new(root) {
     animation-duration: var(--duration-base);
   }
@@ -422,7 +421,8 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   display: flex;
   gap: var(--space-8);
   width: max-content;
-  animation: sf-marquee-scroll 28s linear infinite;
+  /* Very slow and constant; pauses on hover below. */
+  animation: sf-marquee-scroll 60s linear infinite;
 }
 .sf-marquee:hover .sf-marquee-track {
   animation-play-state: paused;
