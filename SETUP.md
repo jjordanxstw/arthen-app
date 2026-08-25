@@ -251,3 +251,7 @@ quota. Off by default; two values switch it on.
 | `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | §2 → GitHub secrets | ☐ |
 | `STOREFRONT_URL` / `ADMIN_URL` / `NEXT_PUBLIC_API_URL` / `VITE_API_URL` | your domains — §10/§11 | ☐ |
 | `RESERVATION_TTL_HOURS` | default 24 (wrangler var) | ☐ |
+
+Setup done? Before announcing the first drop, run the
+**[PRE-LAUNCH.md](PRE-LAUNCH.md)** checklist — admin lockdown, Turnstile,
+PromptPay identity hygiene, and a 20-minute rehearsal drill.
