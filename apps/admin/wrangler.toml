@@ -1,0 +1,27 @@
+# ARTHEN admin — static Vite SPA served by Workers Assets.
+
+name = "arthen-admin"
+compatibility_date = "2026-08-01"
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
+
+[observability]
+enabled = true
+
+[env.production]
+name = "arthen-admin"
+workers_dev = false
+
+# SETUP.md §10: admin.REPLACE_DOMAIN.com on your Cloudflare zone.
+routes = [
+  { pattern = "admin.REPLACE_DOMAIN.com", custom_domain = true },
+]
+
+[env.production.assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
+
+[env.production.observability]
+enabled = true
