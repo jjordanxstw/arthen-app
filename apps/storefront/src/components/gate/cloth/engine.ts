@@ -175,6 +175,32 @@ export class ClothEngine {
     this.lastMaxDelta = maxDelta
   }
 
+  /**
+   * Breeze: a smooth force field that varies across the sheet and through
+   * time, plus intermittent gusts, applied as small velocity impulses before
+   * a step. Two low-frequency sine bands beating against each other read as
+   * wind without any randomness (deterministic, allocation-free).
+   */
+  applyWind(timeSec: number, strength: number, gust: number): void {
+    if (strength === 0 && gust === 0) return
+    const { pos, pinned } = this
+    // Gust envelope: two incommensurate slow waves, clipped so gusts arrive
+    // in bursts a few seconds apart instead of a steady push.
+    const envelope = Math.max(0, Math.sin(timeSec * 0.31) + Math.sin(timeSec * 0.53) - 0.9)
+    for (let i = 0; i < this.pointCount; i += 1) {
+      if (pinned[i] !== PIN_NONE) continue
+      const ix = i * 2
+      const iy = ix + 1
+      const x = pos[ix] as number
+      const y = pos[iy] as number
+      const sway = Math.sin(timeSec * 0.9 + y * 0.006 + x * 0.004)
+      const ripple = Math.sin(timeSec * 1.7 + x * 0.011 - y * 0.004)
+      pos[ix] =
+        x + strength * (0.55 * sway + 0.35 * ripple) + gust * envelope * (0.6 + 0.4 * ripple)
+      pos[iy] = y + strength * 0.25 * Math.sin(timeSec * 1.3 + x * 0.009)
+    }
+  }
+
   /** Pull every unpinned point within dragRadius along the movement vector. */
   drag(x: number, y: number, dx: number, dy: number): void {
     const { dragRadius, dragForce, maxDisplacement } = this.params

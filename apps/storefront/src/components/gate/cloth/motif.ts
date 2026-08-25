@@ -39,6 +39,48 @@ export interface StitchBinding {
   readonly live: Uint8Array
 }
 
+export interface StitchTimeline {
+  readonly durationMs: number
+  readonly loop: boolean
+  readonly holdMs: number
+  readonly unravelMs: number
+  readonly pauseMs: number
+}
+
+export interface StitchPhase {
+  /** How many stitches are currently on the cloth. */
+  reveal: number
+  /** True while the needle is actively sewing (head stitch is advancing). */
+  sewing: boolean
+}
+
+/**
+ * Pure timeline for the self-stitching animation: sew in over durationMs,
+ * hold, unravel last-stitch-first, pause bare, then loop (or stay complete
+ * when loop is off). Driven only by elapsed time so it survives the render
+ * loop pausing off-screen.
+ */
+export function stitchPhaseAt(
+  elapsedMs: number,
+  count: number,
+  timeline: StitchTimeline,
+): StitchPhase {
+  if (count <= 0) return { reveal: 0, sewing: false }
+  const { durationMs, holdMs, unravelMs, pauseMs, loop } = timeline
+  const cycle = durationMs + holdMs + unravelMs + pauseMs
+  const t = loop ? ((elapsedMs % cycle) + cycle) % cycle : Math.min(elapsedMs, durationMs)
+  if (t < durationMs) {
+    const reveal = Math.min(count, Math.floor((count * t) / durationMs) + 1)
+    return { reveal, sewing: reveal < count }
+  }
+  if (!loop || t < durationMs + holdMs) return { reveal: count, sewing: false }
+  if (t < durationMs + holdMs + unravelMs) {
+    const undone = (t - durationMs - holdMs) / unravelMs
+    return { reveal: Math.max(0, Math.ceil(count * (1 - undone))), sewing: false }
+  }
+  return { reveal: 0, sewing: false }
+}
+
 /** Deterministic 0–1 noise, so a given stitch always looks the same. */
 function noise(n: number): number {
   const x = Math.sin(n * 127.1) * 43758.5453

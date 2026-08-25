@@ -59,8 +59,8 @@ export async function GateSection({ content }: { content: GateContent }) {
               d={d}
               fill="none"
               stroke="currentColor"
-              strokeWidth="5"
-              strokeDasharray="3 4"
+              strokeWidth="2.5"
+              strokeDasharray="2.5 3"
               strokeLinecap="round"
             />
           ))}

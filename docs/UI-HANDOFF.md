@@ -82,6 +82,20 @@ the twill diagonal reads across the sheet. The embroidery on top is **bound to
 the weave** — each stitch is pinned to a grid cell, not to the screen, so it
 stretches and skews with the fabric and disappears where the cloth is torn
 through. Swapping the artwork is a one-line change (`motif.paths` below).
+Default motif: the "arthen" wordmark in single-stroke cursive.
+
+Two things run on their own, no interaction needed:
+
+- **Self-stitching** — on arrival a needle sews the motif in stitch by stitch
+  (writing order, crossbar last), feed thread trailing off the top of the
+  sheet. By default it holds ~9s, unravels last-stitch-first like a pulled
+  thread, rests bare, and sews again (`stitchIn.loop: false` sews once and
+  keeps it).
+- **Breeze** — a drifting force field with occasional gusts keeps the sheet
+  swaying, so it never freezes. While the breeze is on, the render loop stays
+  alive whenever the gate is on screen (it still stops off-screen and in
+  hidden tabs); set `wind.strength`/`wind.gust` to 0 to restore the old
+  settle-and-sleep behaviour.
 
 Behaviour already wired in: the shop link is visible without scrolling; the
 site header hides until first scroll while a gate is present; the cloth is
@@ -108,6 +122,10 @@ appears once >40% of threads are torn. If bounce climbs, see RUNBOOK
 | `motif.stitchSpacing` | Gap between stitches along the path, px. Lower packs them denser and solider; higher reads as a running stitch. |
 | `motif.stitchLength` | Half-width of each satin bar, px — the weight of the embroidered stroke. |
 | `motif.jitter` | Hand-made irregularity. 0 is machine embroidery; 1 is very loose hand stitching. |
+| `stitchIn.durationMs` (4200) | How long the needle takes to sew the whole motif. |
+| `stitchIn.loop` / `holdMs` / `unravelMs` / `pauseMs` | The sew → hold → unravel → rest cycle. `loop: false` = sew once, stay forever. |
+| `wind.strength` (0.012) | Constant sway. 0 turns the breeze off (and lets the cloth settle + sleep again). |
+| `wind.gust` (0.05) | Strength of the occasional stronger pushes. |
 | `settleEpsilon` / `settleMs` | When the sheet counts as still, and how long before the loop sleeps. |
 | `fpsFloor` / `fpsWindowMs` | Mobile watchdog: below this FPS in the first window → static fallback. |
 | `resetAtTornRatio` (0.4) | Torn share that surfaces the reset control. |
@@ -159,7 +177,7 @@ participates in LCP.
 
 Storefront, at 375px and 1280px unless noted:
 
-- [ ] Home — gate first paint (panel + static grid with dashed motif), cloth after idle, embroidery mid-drag, torn through the motif + reset control, cloth rebuilt on reload
+- [ ] Home — gate first paint (panel + static grid with dashed motif), needle mid-sew with feed thread, wordmark complete, breeze swaying the sheet, embroidery mid-drag, torn through the motif + reset control
 - [ ] Home — full page below the gate (all section types), reveal mid-scroll
 - [ ] Home — marquee pinned under the header after scrolling out of the gate, and static under reduced-motion
 - [ ] Home — loading skeleton (throttle network)

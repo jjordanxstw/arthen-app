@@ -16,6 +16,7 @@ export interface ClothPalette {
   weft: string
   thread: string
   threadShadow: string
+  needle: string
 }
 
 /** Thread colours come from the token system, read once per (re)build. */
@@ -31,6 +32,7 @@ export function readPalette(canvas: HTMLCanvasElement): ClothPalette {
     weft: read("--cloth-weft"),
     thread: read("--cloth-thread"),
     threadShadow: read("--cloth-thread-shadow"),
+    needle: read("--color-ink"),
   }
 }
 
@@ -41,6 +43,8 @@ export function drawCloth(
   height: number,
   palette: ClothPalette,
   stitches?: StitchBinding,
+  /** How many stitches are on the cloth (self-stitching); default all. */
+  reveal?: number,
 ): void {
   ctx.clearRect(0, 0, width, height)
   ctx.lineCap = "round"
@@ -84,7 +88,9 @@ export function drawCloth(
   strokeWarp(true)
   strokeWarp(false)
 
-  if (stitches && stitches.count > 0) drawStitches(ctx, engine, stitches, palette)
+  if (stitches && stitches.count > 0) {
+    drawStitches(ctx, engine, stitches, palette, Math.min(reveal ?? stitches.count, stitches.count))
+  }
 }
 
 /**
@@ -96,6 +102,7 @@ function drawStitches(
   engine: ClothEngine,
   stitches: StitchBinding,
   palette: ClothPalette,
+  reveal: number,
 ): void {
   const { pos, cols, cellH, cellV, alive } = engine
   const { count, cell, weight, seam, half, tiltCos, tiltSin, xy, live } = stitches
@@ -132,10 +139,10 @@ function drawStitches(
 
   const bars = (offsetX: number, offsetY: number) => {
     ctx.beginPath()
-    for (let k = 0; k < count; k += 1) {
+    for (let k = 0; k < reveal; k += 1) {
       if (live[k] === 0) continue
       const prev = k > 0 && seam[k - 1] === 0 ? k - 1 : k
-      const next = k + 1 < count && seam[k] === 0 ? k + 1 : k
+      const next = k + 1 < reveal && seam[k] === 0 ? k + 1 : k
       if (prev === next) continue
       let dx = (xy[next * 2] as number) - (xy[prev * 2] as number)
       let dy = (xy[next * 2 + 1] as number) - (xy[prev * 2 + 1] as number)
@@ -164,4 +171,40 @@ function drawStitches(
   ctx.lineWidth = 2.1
   ctx.strokeStyle = palette.thread
   bars(0, 0)
+}
+
+/**
+ * The needle at the reveal head while the motif is being sewn: a bright bar
+ * angled into the cloth, with the feed thread running up and off the sheet.
+ * Positions come from the scratch buffer drawStitches just filled, so the
+ * needle rides the fabric like everything else.
+ */
+export function drawNeedle(
+  ctx: CanvasRenderingContext2D,
+  stitches: StitchBinding,
+  reveal: number,
+  palette: ClothPalette,
+): void {
+  const head = Math.min(reveal, stitches.count) - 1
+  if (head < 0) return
+  const x = stitches.xy[head * 2] as number
+  const y = stitches.xy[head * 2 + 1] as number
+
+  // Feed thread from above, slack curving off the top edge.
+  ctx.strokeStyle = palette.thread
+  ctx.globalAlpha = 0.45
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(x, y)
+  ctx.quadraticCurveTo(x + 26, y - 90, x + 44, -20)
+  ctx.stroke()
+  ctx.globalAlpha = 1
+
+  // The needle itself, leaning the way it sews.
+  ctx.strokeStyle = palette.needle
+  ctx.lineWidth = 2.2
+  ctx.beginPath()
+  ctx.moveTo(x + 4, y - 14)
+  ctx.lineTo(x, y + 1)
+  ctx.stroke()
 }
