@@ -4,42 +4,62 @@
  * Change a value, and the storefront and admin follow. No hardcoded colour,
  * spacing, radius, or font-size exists anywhere else (enforced by
  * scripts/check-tokens.mjs in `pnpm lint`).
+ *
+ * System: dark / technical / stark. Rules that keep it coherent:
+ *  - Radius is 0 everywhere except --radius-full for circular badges.
+ *  - --color-accent is white, not a hue — emphasis comes from contrast,
+ *    never colour. --color-danger/success are reserved for alerting.
+ *  - Base font size is smaller than conventional; that alone makes the
+ *    interface read as systematic.
  */
 :root {
-  /* canvas */
-  --color-bg: oklch(0.97 0.008 85); /* warm off-white */
-  --color-bg-subtle: oklch(0.94 0.01 85); /* product card bg */
-  --color-bg-inverse: oklch(0.18 0.005 85);
-  --color-surface: oklch(1 0 0);
+  /* ── canvas — true black, not dark grey ─────────────── */
+  --color-bg: oklch(0.08 0 0);
+  --color-bg-subtle: oklch(0.13 0 0); /* product cards */
+  --color-bg-elevated: oklch(0.17 0 0); /* drawers, modals */
+  --color-bg-inverse: oklch(0.97 0 0);
+  --color-surface: var(--color-bg-subtle);
 
-  /* ink */
-  --color-ink: oklch(0.2 0.005 85);
-  --color-ink-muted: oklch(0.5 0.005 85);
-  --color-ink-inverse: oklch(0.97 0.008 85);
+  /* ── ink — off-white, never pure white ──────────────── */
+  --color-ink: oklch(0.94 0 0);
+  --color-ink-muted: oklch(0.62 0 0);
+  --color-ink-faint: oklch(0.42 0 0);
+  --color-ink-inverse: oklch(0.08 0 0);
 
-  /* accent — deliberately restrained, one colour only */
-  --color-accent: oklch(0.45 0.12 40);
-  --color-border: oklch(0.88 0.008 85);
-  --color-success: oklch(0.55 0.12 150);
-  --color-danger: oklch(0.55 0.18 25);
+  /* ── borders — barely visible by design ─────────────── */
+  --color-border: oklch(0.22 0 0);
+  --color-border-strong: oklch(0.34 0 0);
 
-  /* type */
+  /* ── signal — one accent, reserved for alerting ─────── */
+  --color-accent: oklch(0.94 0 0); /* white IS the accent */
+  --color-danger: oklch(0.62 0.2 25);
+  --color-success: oklch(0.68 0.15 150);
+
+  /* ── type ───────────────────────────────────────────── */
   --font-sans: "Inter Variable", -apple-system, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --text-2xs: 0.6875rem; /* nav, labels, meta */
   --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem; /* smaller than default — reads technical */
   --text-lg: 1.125rem;
   --text-xl: 1.5rem;
-  --text-2xl: 2rem;
-  --text-3xl: 3rem;
-  --text-4xl: 4.5rem;
-  --tracking-tight: -0.02em;
-  --tracking-wide: 0.08em;
-  --leading-tight: 1.1;
-  --leading-normal: 1.6;
+  --text-2xl: 2.25rem;
+  --text-3xl: 3.5rem;
+  --text-4xl: 5.5rem;
 
-  /* space — 4px scale */
+  --tracking-tightest: -0.04em;
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.12em;
+  --tracking-widest: 0.24em;
+
+  --leading-none: 1;
+  --leading-tight: 1.15;
+  --leading-normal: 1.55;
+
+  /* ── space — 4px scale, generous breathing room ─────── */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -50,16 +70,25 @@
   --space-16: 4rem;
   --space-24: 6rem;
   --space-32: 8rem;
+  --space-48: 12rem;
+  --space-64: 16rem;
 
-  /* other */
+  /* ── geometry — sharp corners everywhere ────────────── */
   --radius-none: 0;
-  --radius-sm: 2px;
-  --radius-md: 4px;
+  --radius-sm: 0;
+  --radius-md: 0;
   --radius-full: 999px;
   --border-width: 1px;
-  --container-max: 1440px;
-  --duration-fast: 150ms;
-  --duration-base: 250ms;
+
+  /* ── treatment — designer-tunable ───────────────────── */
+  --image-contrast: 1.04;
+  --image-brightness: 0.96;
+  --grain-opacity: 0.035;
+
+  --container-max: 1600px;
+  --duration-fast: 120ms;
+  --duration-base: 300ms;
+  --duration-slow: 600ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* ── derived component tokens (built from the scale above) ─────────
@@ -68,14 +97,15 @@
   --control-height-sm: 2rem;
   --header-height: 3.75rem;
   --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-ink);
-  --shadow-soft: 0 1px 2px oklch(0.2 0.005 85 / 0.06), 0 8px 24px oklch(0.2 0.005 85 / 0.08);
-  --shadow-raised: 0 2px 6px oklch(0.2 0.005 85 / 0.08), 0 16px 48px oklch(0.2 0.005 85 / 0.16);
-  --backdrop: oklch(0.18 0.005 85 / 0.4);
-  --color-bg-hover: oklch(0.92 0.01 85);
-  --color-accent-hover: oklch(0.4 0.12 40);
-  --color-ink-inverse-hover: oklch(0.9 0.008 85);
-  --color-success-bg: oklch(0.93 0.04 150);
-  --color-danger-bg: oklch(0.94 0.05 25);
-  --color-warn: oklch(0.6 0.12 75);
-  --color-warn-bg: oklch(0.94 0.05 85);
+  --shadow-soft: 0 1px 2px oklch(0 0 0 / 0.5), 0 8px 24px oklch(0 0 0 / 0.45);
+  --shadow-raised: 0 2px 6px oklch(0 0 0 / 0.55), 0 16px 48px oklch(0 0 0 / 0.6);
+  --backdrop: oklch(0 0 0 / 0.65);
+  --color-bg-hover: var(--color-bg-elevated);
+  --color-accent-hover: oklch(0.85 0 0);
+  --color-ink-inverse-hover: oklch(0.25 0 0);
+  --color-success-bg: oklch(0.23 0.05 150);
+  --color-danger-bg: oklch(0.23 0.07 25);
+  --color-warn: oklch(0.78 0.13 85);
+  --color-warn-bg: oklch(0.24 0.06 85);
+  --color-plate: var(--color-bg-inverse); /* always-light plate: QR, payment slips */
 }
