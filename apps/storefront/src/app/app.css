@@ -904,10 +904,14 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   padding: 0;
   background: none;
   cursor: zoom-in;
+  /* Hard reservation: slides never resize as images stream in (CLS 0). */
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
 }
 .sf-gallery-slide img {
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
 }
 .sf-gallery-zoom-hint {
   position: absolute;

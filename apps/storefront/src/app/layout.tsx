@@ -41,11 +41,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           type="font/woff2"
           crossOrigin="anonymous"
         />
+        {/* Mono carries prices/sizes — mostly below the fold on phones, so
+            only desktop spends first-paint bandwidth preloading it. */}
         <link
           rel="preload"
           href="/fonts/jetbrains-mono-latin-wght-normal.woff2"
           as="font"
           type="font/woff2"
+          media="(min-width: 640px)"
           crossOrigin="anonymous"
         />
       </head>

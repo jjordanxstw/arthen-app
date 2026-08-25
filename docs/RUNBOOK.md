@@ -21,6 +21,21 @@ string (SETUP.md §5.2), `<DIRECT>` = the direct one (§5.3).
 3. Nothing obvious → check Sentry for a new exception spike; the first stack
    trace usually names the culprit.
 
+## Homepage gate hurting conversion
+
+The full-viewport gate (with the cloth effect) is a brand statement, not a
+funnel step. If analytics show homepage bounce above ~60% after a drop
+announcement, turn it off — no deploy needed:
+
+1. Admin → Homepage → the **Gate (intro panel)** section → toggle **Inactive**
+   (or Edit → set Effect to "None (static panel)" to keep the panel but drop
+   the physics).
+2. The storefront reflects it on the next request.
+
+Return visitors already skip the cloth automatically (per-tab seen flag), and
+reduced-motion / data-saver visitors never get it. The shop link inside the
+gate panel is always visible without scrolling.
+
 ## Customer paid but order shows unpaid
 
 Usually: they transferred but never uploaded the slip, or uploaded to an
