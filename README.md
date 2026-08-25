@@ -65,6 +65,7 @@ scripts/            setup, secret/token checks, media upload, create-admin
 ## Documents
 
 - [SETUP.md](SETUP.md) — click-by-click production setup, every `REPLACE_*`
+- [PRE-LAUNCH.md](PRE-LAUNCH.md) — security & readiness checklist before the first drop
 - [DEPLOY.md](DEPLOY.md) — deploys, safe migrations, rollback
 - [ARCHITECTURE.md](ARCHITECTURE.md) — the dependency rule and the seams
 - [UI-HANDOFF.md](UI-HANDOFF.md) — for the designer: what to touch, every state
