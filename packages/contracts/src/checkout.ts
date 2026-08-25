@@ -33,17 +33,28 @@ export const quoteResponseSchema = z.object({
 })
 export type QuoteResponse = z.infer<typeof quoteResponseSchema>
 
-export const checkoutRequestSchema = z.object({
-  items: z.array(checkoutItemSchema).min(1).max(20),
-  email: z.email().max(254),
-  phone: thaiPhoneSchema,
-  lineId: emptyToUndefined(z.string().max(100).optional()),
-  shippingAddress: thaiAddressSchema,
-  /** Optional fit info — helps size recommendations, never required. */
-  heightCm: z.number().int().min(80).max(250).optional(),
-  weightKg: z.number().int().min(25).max(250).optional(),
-  note: emptyToUndefined(z.string().max(500).optional()),
-})
+/** Hard cap on units per order — limits inventory-hold abuse (spammed unpaid
+ *  orders can tie up at most this much quota per attempt). */
+export const MAX_UNITS_PER_ORDER = 10
+
+export const checkoutRequestSchema = z
+  .object({
+    items: z.array(checkoutItemSchema).min(1).max(20),
+    email: z.email().max(254),
+    phone: thaiPhoneSchema,
+    lineId: emptyToUndefined(z.string().max(100).optional()),
+    shippingAddress: thaiAddressSchema,
+    /** Optional fit info — helps size recommendations, never required. */
+    heightCm: z.number().int().min(80).max(250).optional(),
+    weightKg: z.number().int().min(25).max(250).optional(),
+    note: emptyToUndefined(z.string().max(500).optional()),
+    /** Cloudflare Turnstile response — required when the shop enables it. */
+    turnstileToken: emptyToUndefined(z.string().max(4000).optional()),
+  })
+  .refine((value) => value.items.reduce((acc, item) => acc + item.qty, 0) <= MAX_UNITS_PER_ORDER, {
+    message: `At most ${MAX_UNITS_PER_ORDER} units per order`,
+    path: ["items"],
+  })
 export type CheckoutRequest = z.infer<typeof checkoutRequestSchema>
 
 /** Everything /pay/[orderNumber] needs. No PII beyond the order number. */
@@ -67,11 +78,25 @@ export type PaymentView = z.infer<typeof paymentViewSchema>
 
 export const checkoutResponseSchema = z.object({
   orderNumber: z.string(),
+  /**
+   * One-time capability token for the pay page. Order numbers are sequential
+   * by spec, so payment endpoints require this token (or the order email) —
+   * guessing a number alone reveals and permits nothing.
+   */
+  payToken: z.string(),
   payment: paymentViewSchema,
 })
 export type CheckoutResponse = z.infer<typeof checkoutResponseSchema>
 
-export const proofPresignRequestSchema = z.object({
+/** Proves the caller owns the order: the pay token from checkout/email link,
+ *  or the email used at checkout. */
+export const payAccessSchema = z.object({
+  token: emptyToUndefined(z.string().max(100).optional()),
+  email: emptyToUndefined(z.email().optional()),
+})
+export type PayAccess = z.infer<typeof payAccessSchema>
+
+export const proofPresignRequestSchema = payAccessSchema.extend({
   filename: z.string().min(1).max(200),
   mime: z.enum(["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"]),
   sizeBytes: z
@@ -89,7 +114,7 @@ export const presignResponseSchema = z.object({
 })
 export type PresignResponse = z.infer<typeof presignResponseSchema>
 
-export const proofSubmitSchema = z.object({
+export const proofSubmitSchema = payAccessSchema.extend({
   key: z.string().min(1),
   declaredAmountMinor: z.number().int().positive().optional(),
   paidAtDeclared: z.iso.datetime({ offset: true }).optional(),

@@ -118,7 +118,15 @@ describe.runIf(available)("POST /v1/checkout", () => {
     const { variantId } = await seedCatalog(api.db, { quota: 100 })
     let last: Response | null = null
     for (let i = 0; i < 6; i++) {
-      last = await post(checkoutBody(variantId, 1), "9.9.9.9")
+      // Unique identity per attempt so only the per-IP limiter can bind.
+      last = await post(
+        {
+          ...checkoutBody(variantId, 1),
+          email: `ip-spam-${i}@example.com`,
+          phone: `08999990${i}0`,
+        },
+        "9.9.9.9",
+      )
     }
     expect(last?.status).toBe(429)
     const body = (await last?.json()) as { error: { code: string } }
@@ -131,5 +139,86 @@ describe.runIf(available)("POST /v1/checkout", () => {
     bad.shippingAddress.postalCode = "12"
     const res = await post(bad, "5.5.5.5")
     expect(res.status).toBe(400)
+  })
+
+  it("caps total units per order (inventory-hold protection)", async () => {
+    const a = await seedCatalog(api.db, { quota: 50 })
+    const b = await seedCatalog(api.db, { quota: 50 })
+    const body = {
+      ...checkoutBody(a.variantId, 1),
+      email: "cap-test@example.com",
+      items: [
+        { variantId: a.variantId, qty: 10 },
+        { variantId: b.variantId, qty: 1 }, // 11 > MAX_UNITS_PER_ORDER
+      ],
+    }
+    const res = await post(body, "6.6.6.6")
+    expect(res.status).toBe(400)
+  })
+
+  it("limits open unpaid orders per customer identity to 3", async () => {
+    const { variantId } = await seedCatalog(api.db, { quota: 50 })
+    const body = {
+      ...checkoutBody(variantId, 1),
+      email: "hoarder@example.com",
+      phone: "0891111111",
+    }
+    for (const ip of ["7.7.7.1", "7.7.7.2", "7.7.7.3"]) {
+      const res = await post(body, ip)
+      expect(res.status).toBe(201)
+    }
+    // 4th open order — even from a fresh IP — is refused.
+    const fourth = await post(body, "7.7.7.4")
+    expect(fourth.status).toBe(429)
+    const parsed = (await fourth.json()) as { error: { code: string; message: string } }
+    expect(parsed.error.code).toBe("RATE_LIMITED")
+    expect(parsed.error.message).toMatch(/unpaid orders/)
+  })
+
+  it("payment endpoints require the pay token or the checkout email", async () => {
+    const { variantId } = await seedCatalog(api.db, { quota: 5 })
+    const res = await post(
+      { ...checkoutBody(variantId, 1), email: "payaccess@example.com", phone: "0892222222" },
+      "8.8.8.8",
+    )
+    expect(res.status).toBe(201)
+    const created = (await res.json()) as { orderNumber: string; payToken: string }
+    expect(created.payToken).toMatch(/^[a-f0-9]{32}$/)
+
+    // Bare order number (the enumeration case) reveals nothing.
+    const bare = await api.request(`/v1/checkout/${created.orderNumber}/payment`)
+    expect(bare.status).toBe(404)
+    const wrong = await api.request(
+      `/v1/checkout/${created.orderNumber}/payment?token=deadbeefdeadbeefdeadbeefdeadbeef`,
+    )
+    expect(wrong.status).toBe(404)
+
+    const byToken = await api.request(
+      `/v1/checkout/${created.orderNumber}/payment?token=${created.payToken}`,
+    )
+    expect(byToken.status).toBe(200)
+    const byEmail = await api.request(
+      `/v1/checkout/${created.orderNumber}/payment?email=payaccess@example.com`,
+    )
+    expect(byEmail.status).toBe(200)
+
+    // Proof endpoints are gated the same way.
+    const presignBare = await api.request(`/v1/checkout/${created.orderNumber}/proof/presign`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "cf-connecting-ip": "8.8.8.9" },
+      body: JSON.stringify({ filename: "slip.png", mime: "image/png", sizeBytes: 100 }),
+    })
+    expect(presignBare.status).toBe(404)
+    const presignAuthed = await api.request(`/v1/checkout/${created.orderNumber}/proof/presign`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "cf-connecting-ip": "8.8.8.9" },
+      body: JSON.stringify({
+        filename: "slip.png",
+        mime: "image/png",
+        sizeBytes: 100,
+        token: created.payToken,
+      }),
+    })
+    expect(presignAuthed.status).toBe(200)
   })
 })

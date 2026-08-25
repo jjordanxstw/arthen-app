@@ -8,6 +8,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { useCart } from "@/components/cart/CartProvider"
+import { TURNSTILE_ENABLED, TurnstileWidget } from "@/components/checkout/TurnstileWidget"
 import { EmptyState } from "@/components/shared/states"
 import { copy } from "@/copy"
 import { ApiError, requestQuote, submitCheckout } from "@/lib/client-api"
@@ -57,6 +58,7 @@ export default function CheckoutPage() {
   const [quote, setQuote] = useState<QuoteResponse | null>(null)
   const [submitState, setSubmitState] = useState<"idle" | "busy">("idle")
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
 
   const items = useMemo(
     () => cart.items.map((item) => ({ variantId: item.variantId, qty: item.qty })),
@@ -121,6 +123,7 @@ export default function CheckoutPage() {
       heightCm: form.heightCm ? Number(form.heightCm) : undefined,
       weightKg: form.weightKg ? Number(form.weightKg) : undefined,
       note: form.note,
+      turnstileToken: turnstileToken ?? undefined,
     })
     if (!payload.success) {
       setSubmitError(copy.checkout.errorGeneric)
@@ -131,16 +134,10 @@ export default function CheckoutPage() {
     setSubmitError(null)
     try {
       const response = await submitCheckout(payload.data)
-      try {
-        sessionStorage.setItem(
-          `arthen.payment.${response.orderNumber}`,
-          JSON.stringify(response.payment),
-        )
-      } catch {
-        // sessionStorage unavailable — the pay page fetches instead
-      }
       cart.clear()
-      router.push(`/pay/${response.orderNumber}`)
+      // The pay token authorizes the pay page; without it (or the email) a
+      // guessed order number opens nothing.
+      router.push(`/pay/${response.orderNumber}?t=${response.payToken}`)
     } catch (error) {
       setSubmitState("idle")
       if (error instanceof ApiError && error.code === "OUT_OF_STOCK") {
@@ -333,7 +330,13 @@ export default function CheckoutPage() {
             </p>
           ) : null}
 
-          <Button type="submit" className="sf-checkout-submit" loading={submitState === "busy"}>
+          <TurnstileWidget onToken={setTurnstileToken} />
+          <Button
+            type="submit"
+            className="sf-checkout-submit"
+            loading={submitState === "busy"}
+            disabled={TURNSTILE_ENABLED && !turnstileToken}
+          >
             {submitState === "busy" ? copy.checkout.placing : copy.checkout.placeOrder}
           </Button>
         </form>

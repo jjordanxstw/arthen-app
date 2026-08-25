@@ -151,6 +151,40 @@ fails CI, and unknown/invalid stored content is *skipped*, never a crash.
 | Discount codes | `orders.discount_minor` and `calculateOrderTotal({ discount })` are wired end to end; only the code-entry UI and a codes table are missing. |
 | Subscriptions / multi-warehouse / multi-currency | No plausible 3-year need. Money already carries a currency everywhere, so multi-currency starts from typed ground, not a refactor. |
 
+## Security model
+
+- **Client bundles carry no secrets** — enforced by `pnpm check:secrets` over
+  built output (env schemas live in the `@arthen/contracts/env` subpath so
+  even variable *names* stay out of browser code). The PromptPay ID exists
+  only server-side; QR payloads are generated per request. Note that the QR
+  itself necessarily reveals the registered PromptPay identity to the paying
+  customer — that is the protocol; SETUP.md §13a covers using a business
+  number or juristic tax-ID so it is never personal data.
+- **Payment pages are capability-gated.** Order numbers are sequential (spec
+  format), so `GET /v1/checkout/:number/payment` and the proof endpoints
+  additionally require the order's random `pay_token` (issued once at
+  checkout, embedded in email links) or the checkout email. Enumerating
+  numbers yields uniform 404s.
+- **Inventory-hold abuse** ("spam checkouts, let the countdown run") is
+  bounded four ways: ≤10 units per order, ≤3 open unpaid orders per email
+  *or* phone, 5 checkouts/10 min per IP (KV), and optional Cloudflare
+  Turnstile on checkout (SETUP.md §14) for scripted/distributed attacks.
+  Holds self-heal: the idempotent 5-minute cron releases everything unpaid
+  past its TTL (`RESERVATION_TTL_HOURS` — lower it during an attack).
+- **Admin surface**: Better Auth sessions (no self-signup, login rate-limited,
+  secure cross-subdomain cookies in prod), role guard on every route, JSON
+  bodies force CORS preflights, and every mutation lands in `admin_actions`.
+- **Headers everywhere**: API sets CSP/HSTS/nosniff/frame denial in
+  middleware; the storefront via `next.config.ts` `headers()`; the admin via
+  Workers Assets `public/_headers`.
+- **Injection**: Zod at every boundary; Drizzle parameterized queries only;
+  CSV exports defuse spreadsheet formula injection (leading `=+-@` gets an
+  apostrophe); admin markdown is HTML-stripped before rendering and link
+  schemes are whitelisted after (http/https/mailto/tel/relative).
+- **Accepted risks (documented, small)**: presigned PUTs don't bind file
+  size/type at the R2 layer (uploads are rate-limited and only admins view
+  proof keys); order lookup requires number+email rather than a token.
+
 ## Data-shape notes
 
 - **Money** is `{ amountMinor, currency }` in core/contracts and `*_minor int`
