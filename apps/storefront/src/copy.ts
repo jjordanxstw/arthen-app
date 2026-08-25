@@ -21,6 +21,10 @@ export const copy = {
     empty: "The lookbook is being reshot — check back soon.",
   },
 
+  gate: {
+    reset: "Reset cloth",
+  },
+
   home: {
     soldOut: "Sold out",
     viewProduct: "View product",

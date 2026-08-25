@@ -4,6 +4,7 @@ import { copy } from "@/copy"
 import { getSite } from "@/lib/site"
 import { ScrambleText } from "../fx/ScrambleText"
 import { NewsletterForm } from "../shared/NewsletterForm"
+import { ClothGate } from "./ClothGate"
 
 type GateContent = Extract<ResolvedHomeSection, { type: "gate" }>["content"]
 
@@ -41,6 +42,8 @@ export async function GateSection({ content }: { content: GateContent }) {
         </defs>
         <rect width="100%" height="100%" fill="url(#sf-gate-threads)" />
       </svg>
+
+      <ClothGate effect={content.effect} density={content.clothDensity} />
 
       <div className="sf-gate-panel">
         <p className="sf-gate-logo">

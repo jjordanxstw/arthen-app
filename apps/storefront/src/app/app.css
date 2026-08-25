@@ -694,6 +694,10 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 .sf-gate[data-cloth-live] .sf-gate-grid {
   display: none;
 }
+.sf-gate-cloth {
+  position: absolute;
+  inset: 0;
+}
 .sf-gate-canvas {
   position: absolute;
   inset: 0;
