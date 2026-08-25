@@ -41,6 +41,8 @@ const nextConfig: NextConfig = {
       },
     ]
   },
+  // No on-screen dev tools indicator; compile/runtime errors still surface.
+  devIndicators: false,
   // OpenNext consumes the standalone server build.
   output: "standalone",
   // Sharp backs Next's own optimizer, which we never use (custom Cloudflare

@@ -13,8 +13,8 @@
  *    interface read as systematic.
  */
 :root {
-  /* ── canvas — true black, not dark grey ─────────────── */
-  --color-bg: oklch(0.08 0 0);
+  /* ── canvas — pure black ────────────────────────────── */
+  --color-bg: oklch(0 0 0);
   --color-bg-subtle: oklch(0.13 0 0); /* product cards */
   --color-bg-elevated: oklch(0.17 0 0); /* drawers, modals */
   --color-bg-inverse: oklch(0.97 0 0);
@@ -24,7 +24,7 @@
   --color-ink: oklch(0.94 0 0);
   --color-ink-muted: oklch(0.62 0 0);
   --color-ink-faint: oklch(0.42 0 0);
-  --color-ink-inverse: oklch(0.08 0 0);
+  --color-ink-inverse: oklch(0 0 0);
 
   /* ── borders — barely visible by design ─────────────── */
   --color-border: oklch(0.22 0 0);
@@ -83,7 +83,6 @@
   /* ── treatment — designer-tunable ───────────────────── */
   --image-contrast: 1.04;
   --image-brightness: 0.96;
-  --grain-opacity: 0.035;
 
   --container-max: 1600px;
   --duration-fast: 120ms;
