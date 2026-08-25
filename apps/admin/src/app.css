@@ -3,6 +3,22 @@
  * this file leaves the admin functional, just unstyled.
  */
 
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 * {
   box-sizing: border-box;
 }
@@ -42,6 +58,7 @@ img {
 }
 .ad-num {
   text-align: right;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .ad-num[data-negative] {
@@ -97,8 +114,9 @@ img {
 }
 .ad-logo {
   font-size: var(--text-base);
-  font-weight: 600;
-  letter-spacing: var(--tracking-wide);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
 }
 .ad-nav {
   display: grid;
@@ -241,14 +259,15 @@ img {
   background: var(--color-warn-bg);
 }
 .ad-tile-label {
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   color: var(--color-ink-muted);
 }
 .ad-tile-value {
+  font-family: var(--font-mono);
   font-size: var(--text-2xl);
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .ad-tile-link {
@@ -279,6 +298,7 @@ img {
   font-weight: 500;
 }
 .ad-moq-pct {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-muted);
 }
@@ -300,6 +320,7 @@ img {
 }
 .ad-size-meters-value {
   white-space: nowrap;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-muted);
 }
@@ -316,6 +337,7 @@ img {
 }
 .ad-activity-time {
   color: var(--color-ink-muted);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   flex: none;
 }
@@ -361,10 +383,10 @@ img {
   top: 0;
   background: var(--color-bg-subtle);
   text-align: left;
-  font-weight: 500;
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-weight: 400;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   color: var(--color-ink-muted);
   z-index: 1;
 }
@@ -403,6 +425,7 @@ img {
   gap: var(--space-3);
 }
 .ad-pagination-info {
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--color-ink-muted);
   font-variant-numeric: tabular-nums;
@@ -607,10 +630,10 @@ img {
   border-top: var(--border-width) solid var(--color-border);
 }
 .ad-order-section h3 {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   color: var(--color-ink-muted);
 }
 .ad-order-items {
@@ -636,6 +659,7 @@ img {
 }
 .ad-order-totals dd {
   margin: 0;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .ad-order-totals-total {
@@ -683,6 +707,7 @@ img {
 }
 .ad-history-time {
   color: var(--color-ink-muted);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   flex: none;
 }
@@ -942,9 +967,9 @@ img {
   padding: var(--space-2) 0;
 }
 .ad-palette [cmdk-group-heading] {
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   color: var(--color-ink-muted);
   padding: var(--space-2) var(--space-3) var(--space-1);
 }
