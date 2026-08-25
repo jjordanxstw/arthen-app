@@ -677,7 +677,8 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   inset: 0;
   width: 100%;
   height: 100%;
-  color: var(--color-border);
+  /* Matches the live cloth so the canvas handoff is seamless. */
+  color: var(--cloth-warp);
   pointer-events: none;
 }
 /* Hidden once the live cloth canvas takes over (stage 8). */

@@ -84,12 +84,12 @@
   --image-contrast: 1.04;
   --image-brightness: 0.96;
 
-  /* ── gate cloth — denim threads + embroidery floss ────
-     Keep these dim: the sheet is a backdrop, never a blueprint. The warp
-     carries the indigo face, the weft stays well behind it. */
-  --cloth-warp: oklch(0.21 0.04 265); /* indigo, sunk into the weave */
-  --cloth-warp-float: oklch(0.31 0.06 265); /* the twill diagonal catches light */
-  --cloth-weft: oklch(0.19 0.01 85); /* undyed ecru, mostly hidden */
+  /* ── gate cloth — web threads + embroidery floss ──────
+     The weave is one flat grey-white by design (no two-tone, no fade).
+     Give warp/weft different values to bring back a denim twill look. */
+  --cloth-warp: oklch(0.42 0 0);
+  --cloth-warp-float: oklch(0.42 0 0);
+  --cloth-weft: oklch(0.42 0 0);
   --cloth-thread: oklch(0.82 0.11 80); /* embroidery floss */
   --cloth-thread-shadow: oklch(0.3 0.05 80); /* floss sitting proud of the cloth */
 
