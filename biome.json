@@ -16,6 +16,7 @@
       "!**/node_modules",
       "!**/dev-media",
       "!**/migrations/meta",
+      "!**/next-env.d.ts",
       "!**/routeTree.gen.ts",
       "!**/worker-configuration.d.ts"
     ]

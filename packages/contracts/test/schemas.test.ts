@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest"
-import {
-  apiEnvSchema,
-  checkoutRequestSchema,
-  homeSectionUpsertSchema,
-  parseEnv,
-  sizeChartSchema,
-} from "../src/index"
+import { apiEnvSchema, parseEnv } from "../src/env"
+import { checkoutRequestSchema, homeSectionUpsertSchema, sizeChartSchema } from "../src/index"
 
 describe("home section schemas", () => {
   it("accepts a valid hero section", () => {

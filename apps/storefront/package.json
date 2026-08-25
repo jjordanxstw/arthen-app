@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --port 3000",
-    "build": "opennextjs-cloudflare build",
-    "deploy": "opennextjs-cloudflare build && wrangler deploy --env production",
+    "build": "next build && node scripts/patch-standalone.mjs && opennextjs-cloudflare build --skipNextBuild",
+    "deploy": "pnpm build && wrangler deploy --env production",
     "typecheck": "tsc",
     "test": "echo \"storefront: covered by api/db/core tests + Lighthouse\" && exit 0"
   },

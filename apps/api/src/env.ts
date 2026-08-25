@@ -1,4 +1,4 @@
-import { type ApiEnv, apiEnvSchema, DEV_FALLBACKS, parseEnv } from "@arthen/contracts"
+import { type ApiEnv, apiEnvSchema, DEV_FALLBACKS, parseEnv } from "@arthen/contracts/env"
 import { createDb, type Db } from "@arthen/db"
 
 export interface Bindings {

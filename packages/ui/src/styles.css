@@ -189,6 +189,7 @@
   width: var(--space-4);
   height: var(--space-4);
 }
+/* biome-ignore lint/style/noDescendingSpecificity: focus-ring rules are deliberately grouped at the top of this file */
 .ui-checkbox-box {
   flex: none;
   display: inline-flex;
