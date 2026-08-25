@@ -50,6 +50,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <CartProvider>{children}</CartProvider>
+        <div className="sf-grain" aria-hidden="true" />
       </body>
     </html>
   )

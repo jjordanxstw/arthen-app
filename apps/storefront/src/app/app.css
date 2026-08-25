@@ -59,6 +59,32 @@ img {
   display: block;
 }
 
+/* Photography settles into the dark canvas via a tunable filter.
+   Deliberately NOT applied to the QR canvas, slip previews, or the DBD badge. */
+.sf-card-image,
+.sf-hero-image,
+.sf-banner-image,
+.sf-gallery-slide img,
+.sf-zoom-image,
+.sf-collection-hero-image,
+.sf-collection-image,
+.sf-cart-line-image,
+.sf-lookbook-image {
+  filter: contrast(var(--image-contrast)) brightness(var(--image-brightness));
+}
+
+/* Full-page grain — inline SVG noise, no image file. Sits under toasts (z 100)
+   and native-dialog top layers; pointer-transparent. */
+.sf-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
 h1,
 h2,
 h3 {
