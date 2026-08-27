@@ -23,18 +23,19 @@ string (SETUP.md §5.2), `<DIRECT>` = the direct one (§5.3).
 
 ## Homepage gate hurting conversion
 
-The full-viewport gate (with the cloth effect) is a brand statement, not a
+The full-viewport gate (with the dot-garden effect) is a brand statement, not a
 funnel step. If analytics show homepage bounce above ~60% after a drop
 announcement, turn it off — no deploy needed:
 
 1. Admin → Homepage → the **Gate (intro panel)** section → toggle **Inactive**
    (or Edit → set Effect to "None (static panel)" to keep the panel but drop
-   the physics).
+   the garden).
 2. The storefront reflects it on the next request.
 
-Reduced-motion and data-saver visitors never get the cloth, and weak mobile
-hardware falls back to a static grid automatically. The shop link inside the
-gate panel is always visible without scrolling.
+Data-saver visitors never get the garden at all, reduced-motion visitors get
+it drawn complete in a single frame, and weak mobile hardware freezes to that
+same still automatically. The shop link inside the gate panel is always
+visible without scrolling.
 
 ## Customer paid but order shows unpaid
 
