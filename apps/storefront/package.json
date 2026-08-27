@@ -8,7 +8,7 @@
     "build": "next build && node scripts/patch-standalone.mjs && opennextjs-cloudflare build --skipNextBuild",
     "deploy": "pnpm build && wrangler deploy --env production",
     "typecheck": "tsc",
-    "test": "echo \"storefront: covered by api/db/core tests + Lighthouse\" && exit 0"
+    "test": "vitest run"
   },
   "dependencies": {
     "@arthen/contracts": "workspace:*",
@@ -24,11 +24,13 @@
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@types/node": "^24",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.9",
     "@types/react-dom": "^19.2.3",
     "typescript": "^5.9.3",
+    "vitest": "^4.1.11",
     "wrangler": "^4.125.0"
   }
 }

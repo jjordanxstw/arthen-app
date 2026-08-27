@@ -11,7 +11,7 @@ const Svg = ({ size = 20, children, ...rest }: IconProps & { children: ReactNode
     height={size}
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.5"
+    strokeWidth="1"
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"

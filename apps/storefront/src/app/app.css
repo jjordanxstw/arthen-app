@@ -12,6 +12,14 @@
   src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
 }
 
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 /* ── view transitions (spec §11.6 — no animation library) ─────────── */
 
 @view-transition {
@@ -19,9 +27,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root) {
-    animation-duration: var(--duration-fast);
-  }
+  /* Pure 300ms cross-fade — the UA default animation is a fade; never slide. */
+  ::view-transition-old(root),
   ::view-transition-new(root) {
     animation-duration: var(--duration-base);
   }
@@ -52,12 +59,25 @@ img {
   display: block;
 }
 
+/* Photography settles into the dark canvas via a tunable filter.
+   Deliberately NOT applied to the QR canvas, slip previews, or the DBD badge. */
+.sf-card-image,
+.sf-hero-image,
+.sf-banner-image,
+.sf-gallery-slide img,
+.sf-collection-hero-image,
+.sf-collection-image,
+.sf-cart-line-image,
+.sf-lookbook-image {
+  filter: contrast(var(--image-contrast)) brightness(var(--image-brightness));
+}
+
 h1,
 h2,
 h3 {
   font-weight: 500;
-  letter-spacing: var(--tracking-tight);
-  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tightest);
+  line-height: var(--leading-none);
   margin: 0;
 }
 
@@ -208,11 +228,18 @@ a {
   top: 0;
   z-index: 50;
   background: transparent;
-  transition: background-color var(--duration-base) var(--ease-out);
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out),
+    visibility var(--duration-base) var(--ease-out);
+}
+/* A gate page owns the first viewport: chrome yields until the visitor scrolls. */
+body:has(.sf-gate) .sf-header:not([data-scrolled]) {
+  opacity: 0;
+  visibility: hidden;
 }
 .sf-header[data-scrolled] {
-  background: color-mix(in oklch, var(--color-bg) 88%, transparent);
-  backdrop-filter: blur(var(--space-2));
+  background: var(--color-bg);
   border-bottom: var(--border-width) solid var(--color-border);
 }
 .sf-header-inner {
@@ -222,9 +249,10 @@ a {
   height: var(--header-height);
 }
 .sf-logo {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  letter-spacing: var(--tracking-wide);
+  font-size: var(--text-base);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   text-decoration: none;
   margin-right: auto;
 }
@@ -236,11 +264,11 @@ a {
   translate: -50% 0;
 }
 .sf-nav-link {
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-size: var(--text-2xs);
+  font-weight: 400;
   text-decoration: none;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
 }
 .sf-nav-link:hover {
   color: var(--color-accent);
@@ -281,8 +309,10 @@ a {
   background: var(--color-accent);
   color: var(--color-ink-inverse);
   border-radius: var(--radius-full);
-  font-size: var(--text-xs);
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xs);
+  font-weight: 500;
 }
 
 .sf-mobile-menu {
@@ -299,6 +329,8 @@ a {
 }
 .sf-mobile-nav-link {
   font-size: var(--text-xl);
+  text-transform: lowercase;
+  letter-spacing: var(--tracking-tight);
   text-decoration: none;
   padding: var(--space-3) 0;
   border-bottom: var(--border-width) solid var(--color-border);
@@ -309,7 +341,6 @@ a {
 .sf-footer {
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-bg-subtle);
-  margin-top: var(--space-24);
 }
 .sf-footer-grid {
   display: grid;
@@ -322,9 +353,10 @@ a {
   }
 }
 .sf-footer-logo {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  letter-spacing: var(--tracking-wide);
+  font-size: var(--text-base);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
 }
 .sf-footer-tagline {
   color: var(--color-ink-muted);
@@ -351,10 +383,11 @@ a {
   color: var(--color-ink);
 }
 .sf-footer-heading {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  color: var(--color-ink-muted);
   margin-bottom: var(--space-2);
 }
 .sf-footer-contact {
@@ -388,19 +421,24 @@ a {
 /* ── home sections ────────────────────────────────────────────────── */
 
 .sf-marquee {
+  /* Pins directly under the header once scrolled past (e.g. out of the gate). */
+  position: sticky;
+  top: var(--header-height);
+  z-index: 40;
   overflow: hidden;
   background: var(--color-bg-inverse);
   color: var(--color-ink-inverse);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   padding-block: var(--space-2);
 }
 .sf-marquee-track {
   display: flex;
   gap: var(--space-8);
   width: max-content;
-  animation: sf-marquee-scroll 28s linear infinite;
+  /* Constant speed — deliberately independent of page scrolling. */
+  animation: sf-marquee-scroll 32s linear infinite;
 }
 .sf-marquee:hover .sf-marquee-track {
   animation-play-state: paused;
@@ -441,7 +479,7 @@ a {
   inset: 0;
   background: linear-gradient(
     to top,
-    color-mix(in oklch, var(--color-bg-inverse) 55%, transparent),
+    color-mix(in oklch, var(--color-bg) 55%, transparent),
     transparent 55%
   );
 }
@@ -451,7 +489,7 @@ a {
   gap: var(--space-4);
   justify-items: start;
   padding-block: var(--space-16);
-  color: var(--color-ink-inverse);
+  color: var(--color-ink);
 }
 .sf-hero-heading {
   font-size: var(--text-3xl);
@@ -596,7 +634,8 @@ a {
   font-size: var(--text-sm);
 }
 .sf-review-meta {
-  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
   color: var(--color-ink-muted);
 }
 
@@ -624,6 +663,84 @@ a {
   border-color: var(--color-ink-inverse);
 }
 
+/* ── gate — full-viewport intro panel ─────────────────────────────── */
+
+.sf-gate {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  /* The garden is drawn onto black; the section holds that ground itself so
+     there is never a flash of page background before the canvas arrives. */
+  background: var(--bloom-bg);
+}
+.sf-gate-field {
+  position: absolute;
+  inset: 0;
+}
+.sf-gate-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Purely decorative: the garden takes no input, so it takes no pointer. */
+  pointer-events: none;
+}
+.sf-gate-panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-8);
+  justify-items: center;
+  text-align: center;
+  padding: var(--space-8) var(--space-4);
+}
+.sf-gate-logo {
+  font-size: var(--text-xl);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+}
+.sf-gate-nav {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}
+.sf-gate-nav-link {
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  text-decoration: none;
+  color: var(--color-ink-muted);
+  padding: var(--space-1) var(--space-2);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+.sf-gate-nav-link:hover {
+  color: var(--color-ink);
+}
+/* A phone held sideways leaves very little height. Lay the nav out in a row
+   and tighten the stack, so the shop link still lands above the fold instead
+   of pushing the panel past it. */
+@media (max-height: 560px) {
+  .sf-gate-panel {
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+  .sf-gate-nav {
+    grid-auto-flow: column;
+    gap: var(--space-4);
+  }
+}
+.sf-gate-social {
+  display: flex;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sf-gate .sf-newsletter-form {
+  justify-content: center;
+}
 /* ── product grid + card ──────────────────────────────────────────── */
 
 .sf-product-grid {
@@ -632,12 +749,12 @@ a {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-4) var(--space-3);
+  /* Contact sheet: cells nearly touch; breathing room lives inside the card. */
+  gap: var(--space-1);
 }
 @media (min-width: 768px) {
   .sf-product-grid {
     grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-8) var(--space-4);
   }
 }
 @media (min-width: 1024px) {
@@ -652,7 +769,7 @@ a {
 
 .sf-card {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   text-decoration: none;
 }
 .sf-card-media {
@@ -678,10 +795,16 @@ a {
     opacity: 1;
   }
 }
-.sf-card-badge {
+.sf-card-soldout {
   position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklch, var(--color-bg) 55%, transparent);
+  color: var(--color-ink);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
 }
 .sf-card-placeholder {
   display: block;
@@ -691,6 +814,7 @@ a {
 .sf-card-info {
   display: grid;
   gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-6);
 }
 .sf-card-name {
   font-size: var(--text-sm);
@@ -699,7 +823,8 @@ a {
 .sf-card-price {
   display: flex;
   gap: var(--space-2);
-  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
   color: var(--color-ink-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -709,18 +834,29 @@ a {
 .sf-card[data-sold-out] .sf-card-image {
   opacity: 0.6;
 }
+@media (hover: hover) {
+  .sf-card:hover .sf-card-name {
+    text-decoration: underline;
+    text-underline-offset: var(--space-1);
+  }
+}
 
 /* ── product page ─────────────────────────────────────────────────── */
 
 .sf-product-layout {
   display: grid;
   gap: var(--space-8);
-  padding-block: var(--space-8);
+  padding-block: 0 var(--space-8);
 }
 @media (min-width: 1024px) {
   .sf-product-layout {
-    grid-template-columns: 7fr 5fr;
+    grid-template-columns: 6fr 4fr;
     gap: var(--space-16);
+    width: 100%;
+    max-width: var(--container-max);
+    margin-inline: auto;
+    padding-inline: var(--space-8);
+    padding-block: var(--space-8);
   }
 }
 
@@ -744,20 +880,14 @@ a {
 }
 .sf-gallery-slide {
   scroll-snap-align: start;
-  border: none;
-  padding: 0;
-  background: none;
-  cursor: zoom-in;
+  /* Hard reservation: slides never resize as images stream in (CLS 0). */
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
 }
 .sf-gallery-slide img {
   width: 100%;
-  height: auto;
-}
-.sf-gallery-zoom-hint {
-  position: absolute;
-  right: var(--space-3);
-  bottom: var(--space-3);
-  color: var(--color-ink-muted);
+  height: 100%;
+  object-fit: cover;
 }
 .sf-gallery-dots {
   display: flex;
@@ -773,47 +903,43 @@ a {
 .sf-gallery-dot[data-active] {
   background: var(--color-ink);
 }
-.sf-gallery-thumbs {
-  display: none;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.sf-gallery-thumb {
-  border: var(--border-width) solid transparent;
-  padding: 0;
-  background: var(--color-bg-subtle);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.sf-gallery-thumb[data-active] {
-  border-color: var(--color-ink);
-}
 @media (min-width: 1024px) {
+  /* Desktop: the gallery becomes a scrolling stack beside the sticky buybox. */
+  .sf-gallery-track {
+    grid-auto-flow: row;
+    grid-auto-columns: unset;
+    overflow-x: visible;
+    gap: var(--space-1);
+    background: none;
+  }
+  .sf-gallery-slide {
+    background: var(--color-bg-subtle);
+  }
   .sf-gallery-dots {
     display: none;
   }
-  .sf-gallery-thumbs {
-    display: flex;
-  }
-}
-.sf-zoom-dialog {
-  width: min(96vw, var(--container-max));
-}
-.sf-zoom-image {
-  width: 100%;
-  height: auto;
 }
 
 .sf-buybox {
   display: grid;
   gap: var(--space-6);
   align-content: start;
+  padding-inline: var(--space-4);
 }
 @media (min-width: 1024px) {
   .sf-buybox {
     position: sticky;
+    /* align-self keeps the grid from stretching this column to the full row
+       height — without it sticky has no slack and never pins. */
+    align-self: start;
     top: calc(var(--header-height) + var(--space-6));
+    max-height: calc(100svh - var(--header-height) - var(--space-12));
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding-inline: 0;
+  }
+  .sf-buybox::-webkit-scrollbar {
+    display: none;
   }
 }
 .sf-buybox-name {
@@ -825,7 +951,8 @@ a {
 .sf-buybox-price {
   display: flex;
   gap: var(--space-3);
-  font-size: var(--text-xl);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
 }
 
@@ -837,17 +964,23 @@ a {
   gap: var(--space-3);
 }
 .sf-sizes-legend {
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   padding: 0;
 }
 .sf-sizes-row {
   display: flex;
-  gap: var(--space-2);
+  gap: 0;
   flex-wrap: wrap;
 }
 .sf-size {
   display: inline-flex;
+}
+/* Flush squares sharing one 1px border. */
+.sf-size + .sf-size {
+  margin-left: calc(-1 * var(--border-width));
 }
 .sf-size-label {
   display: inline-flex;
@@ -858,8 +991,10 @@ a {
   padding-inline: var(--space-3);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition:
     border-color var(--duration-fast) var(--ease-out),
@@ -867,15 +1002,25 @@ a {
 }
 .sf-size:hover .sf-size-label {
   border-color: var(--color-ink-muted);
+  position: relative;
+  z-index: 1;
 }
 .sf-size[data-selected] .sf-size-label {
   background: var(--color-ink);
   color: var(--color-ink-inverse);
   border-color: var(--color-ink);
+  position: relative;
+  z-index: 1;
 }
 .sf-size[data-sold-out] .sf-size-label {
-  color: var(--color-ink-muted);
-  background: var(--color-bg-subtle);
+  color: var(--color-ink-faint);
+  background: linear-gradient(
+    to top right,
+    transparent 49.6%,
+    var(--color-ink-faint) 49.6%,
+    var(--color-ink-faint) 50.4%,
+    transparent 50.4%
+  );
   cursor: not-allowed;
 }
 .sf-size input:focus-visible + .sf-size-label {
@@ -883,7 +1028,9 @@ a {
 }
 .sf-size-low {
   color: var(--color-danger);
-  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .sf-buybox-qty {
@@ -892,8 +1039,10 @@ a {
   gap: var(--space-4);
 }
 .sf-field-inline-label {
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
 }
 .sf-qty {
   display: inline-flex;
@@ -922,6 +1071,7 @@ a {
 .sf-qty-value {
   min-width: var(--space-8);
   text-align: center;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
 }
@@ -943,7 +1093,10 @@ a {
   gap: var(--space-2);
 }
 .sf-moq-line {
-  font-weight: 500;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
   color: var(--color-ink);
 }
 .sf-moq-bar {
@@ -974,7 +1127,8 @@ a {
 .sf-table {
   border-collapse: collapse;
   width: 100%;
-  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 .sf-table th,
@@ -1068,10 +1222,10 @@ a {
   gap: var(--space-1);
 }
 .sf-filter-label {
-  font-size: var(--text-xs);
+  font-size: var(--text-2xs);
   color: var(--color-ink-muted);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
 }
 .sf-filter .ui-input {
   height: var(--control-height-sm);
@@ -1127,6 +1281,7 @@ a {
   font-size: var(--text-sm);
 }
 .sf-cart-line-price {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
 }
@@ -1157,7 +1312,9 @@ a {
   padding: 0;
   display: grid;
   gap: var(--space-2);
-  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--color-ink-muted);
 }
 .sf-summary-items li {
@@ -1178,6 +1335,7 @@ a {
 }
 .sf-summary-row dd {
   margin: 0;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -1207,7 +1365,9 @@ a {
 .sf-cart-subtotal {
   display: flex;
   justify-content: space-between;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 .sf-empty {
   display: grid;
@@ -1288,19 +1448,22 @@ a {
   border-radius: var(--radius-md);
 }
 .sf-pay-amount-label {
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   color: var(--color-ink-muted);
 }
 .sf-pay-amount {
+  font-family: var(--font-mono);
   font-size: var(--text-2xl);
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+/* The QR always sits on a light plate — scannability beats the theme. */
 .sf-pay-qr {
+  background: var(--color-plate);
+  padding: var(--space-3);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 .sf-pay-facts {
   display: grid;
@@ -1322,6 +1485,7 @@ a {
   font-weight: 500;
 }
 .sf-pay-fact-amount {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .sf-pay-amount-note {
@@ -1334,8 +1498,9 @@ a {
   color: var(--color-ink-muted);
 }
 .sf-pay-countdown-time {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-ink);
 }
 .sf-pay-countdown--expired {
@@ -1437,7 +1602,9 @@ a {
 }
 .sf-order-meta {
   color: var(--color-ink-muted);
-  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   margin-top: var(--space-1);
 }
 .sf-timeline {
@@ -1572,8 +1739,82 @@ a {
   gap: var(--space-4);
 }
 
+/* ── lookbook — chrome-free vertical sequence ─────────────────────── */
+
+.sf-lookbook {
+  position: relative;
+  background: var(--color-bg);
+  min-height: 100svh;
+}
+.sf-lookbook-back {
+  position: fixed;
+  top: var(--space-4);
+  left: var(--space-4);
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  text-decoration: none;
+  color: var(--color-ink);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in oklch, var(--color-bg) 70%, transparent);
+}
+.sf-lookbook-seq {
+  display: grid;
+  gap: var(--space-1);
+}
+.sf-lookbook-figure {
+  margin: 0;
+  position: relative;
+}
+.sf-lookbook-image {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: var(--color-bg-subtle);
+}
+.sf-lookbook-caption {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-decoration: none;
+  color: var(--color-ink);
+  padding: var(--space-1) var(--space-2);
+  background: color-mix(in oklch, var(--color-bg) 70%, transparent);
+}
+.sf-lookbook-caption:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+.sf-lookbook-empty {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  color: var(--color-ink-muted);
+}
+
 .sf-btn-row {
   display: flex;
   gap: var(--space-3);
   flex-wrap: wrap;
+}
+
+/* ── micro-interactions ───────────────────────────────────────────── */
+
+/* Scroll-linked reveal: armed only by JS on motion-ok devices; the default
+   (no JS, reduced motion) is fully visible content. */
+[data-reveal-armed] [data-section] {
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    translate var(--duration-base) var(--ease-out);
+}
+[data-reveal-armed] [data-section]:not([data-revealed]) {
+  opacity: 0;
+  translate: 0 var(--space-2);
 }

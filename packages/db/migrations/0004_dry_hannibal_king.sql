@@ -1,0 +1,1 @@
+ALTER TYPE "public"."home_section_type" ADD VALUE 'gate';

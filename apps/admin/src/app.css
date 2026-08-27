@@ -3,13 +3,31 @@
  * this file leaves the admin functional, just unstyled.
  */
 
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  background: var(--color-bg);
+  /* Long working sessions: one step off true black, panels one step above. */
+  background: var(--color-bg-subtle);
+  --color-surface: var(--color-bg-elevated);
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
@@ -42,6 +60,7 @@ img {
 }
 .ad-num {
   text-align: right;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .ad-num[data-negative] {
@@ -88,8 +107,9 @@ img {
   gap: var(--space-6);
   width: calc(var(--space-32) * 1.9);
   padding: var(--space-6) var(--space-4);
-  background: var(--color-bg-inverse);
-  color: var(--color-ink-inverse);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  border-right: var(--border-width) solid var(--color-border);
   position: sticky;
   top: 0;
   height: 100vh;
@@ -97,8 +117,9 @@ img {
 }
 .ad-logo {
   font-size: var(--text-base);
-  font-weight: 600;
-  letter-spacing: var(--tracking-wide);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
 }
 .ad-nav {
   display: grid;
@@ -110,17 +131,17 @@ img {
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
-  color: color-mix(in oklch, var(--color-ink-inverse) 72%, transparent);
+  color: var(--color-ink-muted);
   text-decoration: none;
   font-size: var(--text-sm);
 }
 .ad-nav-link:hover {
-  color: var(--color-ink-inverse);
-  background: color-mix(in oklch, var(--color-ink-inverse) 8%, transparent);
+  color: var(--color-ink);
+  background: color-mix(in oklch, var(--color-ink) 8%, transparent);
 }
 .ad-nav-link--active {
-  color: var(--color-ink-inverse);
-  background: color-mix(in oklch, var(--color-ink-inverse) 14%, transparent);
+  color: var(--color-ink);
+  background: color-mix(in oklch, var(--color-ink) 14%, transparent);
   font-weight: 500;
 }
 .ad-sidebar-footer {
@@ -130,11 +151,11 @@ img {
   justify-items: start;
 }
 .ad-sidebar-footer .ui-button {
-  color: var(--color-ink-inverse);
+  color: var(--color-ink);
 }
 .ad-user {
   font-size: var(--text-xs);
-  color: color-mix(in oklch, var(--color-ink-inverse) 60%, transparent);
+  color: var(--color-ink-faint);
   word-break: break-all;
 }
 
@@ -241,14 +262,15 @@ img {
   background: var(--color-warn-bg);
 }
 .ad-tile-label {
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   color: var(--color-ink-muted);
 }
 .ad-tile-value {
+  font-family: var(--font-mono);
   font-size: var(--text-2xl);
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .ad-tile-link {
@@ -279,6 +301,7 @@ img {
   font-weight: 500;
 }
 .ad-moq-pct {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-muted);
 }
@@ -300,6 +323,7 @@ img {
 }
 .ad-size-meters-value {
   white-space: nowrap;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-muted);
 }
@@ -316,6 +340,7 @@ img {
 }
 .ad-activity-time {
   color: var(--color-ink-muted);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   flex: none;
 }
@@ -359,12 +384,12 @@ img {
 .ad-table th {
   position: sticky;
   top: 0;
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-elevated);
   text-align: left;
-  font-weight: 500;
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-weight: 400;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   color: var(--color-ink-muted);
   z-index: 1;
 }
@@ -373,6 +398,9 @@ img {
   padding: var(--space-2) var(--space-3);
   border-bottom: var(--border-width) solid var(--color-border);
   vertical-align: middle;
+}
+.ad-table tbody tr:nth-child(even) {
+  background: color-mix(in oklch, var(--color-ink) 3%, transparent);
 }
 .ad-table th.ad-num {
   text-align: right;
@@ -403,6 +431,7 @@ img {
   gap: var(--space-3);
 }
 .ad-pagination-info {
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--color-ink-muted);
   font-variant-numeric: tabular-nums;
@@ -607,10 +636,10 @@ img {
   border-top: var(--border-width) solid var(--color-border);
 }
 .ad-order-section h3 {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   color: var(--color-ink-muted);
 }
 .ad-order-items {
@@ -636,6 +665,7 @@ img {
 }
 .ad-order-totals dd {
   margin: 0;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .ad-order-totals-total {
@@ -651,11 +681,12 @@ img {
 .ad-address {
   font-style: normal;
 }
+/* Slips are photographed receipts — they stay on a neutral light plate. */
 .ad-slip-thumb {
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
-  padding: 0;
-  background: var(--color-bg-subtle);
+  padding: var(--space-2);
+  background: var(--color-plate);
   cursor: zoom-in;
   width: calc(var(--space-32) * 1.2);
   overflow: hidden;
@@ -669,6 +700,8 @@ img {
 }
 .ad-slip-zoom img {
   width: 100%;
+  background: var(--color-plate);
+  padding: var(--space-2);
 }
 .ad-history {
   margin: 0;
@@ -683,6 +716,7 @@ img {
 }
 .ad-history-time {
   color: var(--color-ink-muted);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   flex: none;
 }
@@ -914,8 +948,8 @@ img {
   max-height: 60vh;
   width: min(92vw, calc(var(--space-32) * 4));
   top: 18vh;
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
+  background: var(--color-bg-elevated);
+  border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-raised);
   padding: var(--space-2);
@@ -942,9 +976,9 @@ img {
   padding: var(--space-2) 0;
 }
 .ad-palette [cmdk-group-heading] {
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
   color: var(--color-ink-muted);
   padding: var(--space-2) var(--space-3) var(--space-1);
 }
