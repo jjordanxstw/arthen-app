@@ -13,6 +13,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Secrets and vars live on the `prod` environment, not the repo root;
+    # without this the job cannot see them (GitHub scopes them per environment).
+    environment: prod
     timeout-minutes: 30
 
     services:
