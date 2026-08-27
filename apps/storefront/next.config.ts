@@ -14,7 +14,9 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob:${cdnOrigin ? ` ${cdnOrigin}` : ""}`,
-  `connect-src 'self' ${apiOrigin} https://challenges.cloudflare.com${isDev ? " ws:" : ""}`,
+  // Slip uploads presign against the R2 S3 endpoint and PUT to it straight
+  // from the browser (PayView), so the bucket host has to be reachable.
+  `connect-src 'self' ${apiOrigin} https://*.r2.cloudflarestorage.com https://challenges.cloudflare.com${isDev ? " ws:" : ""}`,
   "font-src 'self'",
   "frame-src https://challenges.cloudflare.com",
   "frame-ancestors 'none'",
