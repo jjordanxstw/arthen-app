@@ -6,6 +6,7 @@ import {
   faqContentSchema,
   faqItemViewSchema,
   featureRowContentSchema,
+  gateContentSchema,
   heroContentSchema,
   imageBannerContentSchema,
   newsletterContentSchema,
@@ -45,6 +46,7 @@ export const resolvedHomeSectionSchema = z.discriminatedUnion("type", [
     reviews: z.array(reviewViewSchema),
   }),
   z.object({ ...base, type: z.literal("newsletter"), content: newsletterContentSchema }),
+  z.object({ ...base, type: z.literal("gate"), content: gateContentSchema }),
 ])
 export type ResolvedHomeSection = z.infer<typeof resolvedHomeSectionSchema>
 

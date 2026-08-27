@@ -239,6 +239,7 @@ async function main(): Promise<void> {
   await db.insert(homeSections).values(
     (
       [
+        ["gate", homeContent.gate],
         ["marquee", {}],
         ["hero", homeContent.hero],
         [

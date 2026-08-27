@@ -5,10 +5,6 @@ import "./app.css"
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import { CartProvider } from "@/components/cart/CartProvider"
-import { Footer } from "@/components/chrome/Footer"
-import { Header } from "@/components/chrome/Header"
-import { PageTransition } from "@/components/PageTransition"
-import { copy } from "@/copy"
 import { SITE_URL } from "@/lib/env"
 import { getSite } from "@/lib/site"
 
@@ -29,8 +25,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
-  const site = await getSite()
+/**
+ * Root shell: fonts + cart context only. Page chrome (header/footer) lives in
+ * the (site) route group so chrome-free routes like /lookbook can opt out.
+ */
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
@@ -41,18 +40,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           type="font/woff2"
           crossOrigin="anonymous"
         />
+        {/* Mono carries prices/sizes — mostly below the fold on phones, so
+            only desktop spends first-paint bandwidth preloading it. */}
+        <link
+          rel="preload"
+          href="/fonts/jetbrains-mono-latin-wght-normal.woff2"
+          as="font"
+          type="font/woff2"
+          media="(min-width: 640px)"
+          crossOrigin="anonymous"
+        />
       </head>
       <body>
-        <CartProvider>
-          <a className="sf-skip-link" href="#main">
-            {copy.nav.skipToContent}
-          </a>
-          <Header site={site} />
-          <main id="main" className="sf-main">
-            <PageTransition>{children}</PageTransition>
-          </main>
-          <Footer site={site} />
-        </CartProvider>
+        <CartProvider>{children}</CartProvider>
       </body>
     </html>
   )

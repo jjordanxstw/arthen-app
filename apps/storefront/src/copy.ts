@@ -11,7 +11,14 @@ export const copy = {
     close: "Close menu",
     cart: "Cart",
     search: "Search",
+    lookbook: "Lookbook",
     skipToContent: "Skip to content",
+  },
+
+  lookbook: {
+    title: "Lookbook",
+    back: "Back",
+    empty: "The lookbook is being reshot — check back soon.",
   },
 
   home: {
@@ -50,8 +57,6 @@ export const copy = {
     moqProgress: (claimed: number, min: number) => `${claimed} of ${min} pieces reserved`,
     moqExplainer:
       "This drop goes into production once the minimum is reached. If it is not reached by the closing date, every order is refunded in full.",
-    galleryImageOf: (i: number, total: number) => `Image ${i} of ${total}`,
-    zoom: "Zoom image",
   },
 
   cart: {
@@ -252,6 +257,7 @@ export const copy = {
     breadcrumb: "Breadcrumb",
     pagination: "Pagination",
     mainNav: "Main navigation",
+    gateNav: "Gate navigation",
     footerNav: "Footer",
     announcement: "Announcements",
     rating: (n: number) => `${n} out of 5 stars`,

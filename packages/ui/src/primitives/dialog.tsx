@@ -61,7 +61,7 @@ function ModalBase({
               <path
                 d="M5 5l10 10M15 5L5 15"
                 stroke="currentColor"
-                strokeWidth="1.5"
+                strokeWidth="1"
                 strokeLinecap="round"
               />
             </svg>

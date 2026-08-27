@@ -53,6 +53,7 @@ export const homeSectionTypeEnum = pgEnum("home_section_type", [
   "faq",
   "reviews",
   "newsletter",
+  "gate",
 ])
 
 /** Homepage is fully composable from admin; content shape per type lives in contracts. */

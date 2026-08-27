@@ -1,28 +1,19 @@
 "use client"
 
 import type { ProductImageView } from "@arthen/contracts"
-import { Dialog, IconZoomIn } from "@arthen/ui"
 import Image from "next/image"
 import { useRef, useState } from "react"
-import { copy } from "@/copy"
 
 /**
- * Main image + thumbnail strip; on mobile the strip becomes a swipeable
- * scroll-snap row with dot indicators; click opens a zoom dialog.
+ * Mobile: swipeable scroll-snap row with dot indicators.
+ * Desktop: app.css turns the same track into a vertical stack, so every image
+ * is reachable by scrolling while the buy box stays sticky beside it.
  */
-export function Gallery({
-  images,
-  productName,
-}: {
-  images: ProductImageView[]
-  productName: string
-}) {
+export function Gallery({ images }: { images: ProductImageView[] }) {
   const [active, setActive] = useState(0)
-  const [zoomOpen, setZoomOpen] = useState(false)
   const trackRef = useRef<HTMLDivElement>(null)
-  const current = images[active]
 
-  if (images.length === 0 || !current) {
+  if (images.length === 0) {
     return <div className="sf-gallery sf-gallery--empty" aria-hidden="true" />
   }
 
@@ -35,16 +26,9 @@ export function Gallery({
 
   return (
     <div className="sf-gallery" data-hook="gallery">
-      {/* Mobile: swipeable track with dots */}
       <div className="sf-gallery-track" ref={trackRef} onScroll={onTrackScroll}>
         {images.map((image, index) => (
-          <button
-            key={image.key}
-            type="button"
-            className="sf-gallery-slide"
-            onClick={() => setZoomOpen(true)}
-            aria-label={`${copy.product.zoom} — ${copy.product.galleryImageOf(index + 1, images.length)}`}
-          >
+          <div className="sf-gallery-slide" key={image.key}>
             <Image
               src={image.key}
               alt={image.alt}
@@ -54,11 +38,8 @@ export function Gallery({
               priority={index === 0}
               loading={index === 0 ? undefined : "lazy"}
             />
-          </button>
+          </div>
         ))}
-        <span className="sf-gallery-zoom-hint" aria-hidden="true">
-          <IconZoomIn size={16} />
-        </span>
       </div>
 
       <div className="sf-gallery-dots" aria-hidden="true">
@@ -70,44 +51,6 @@ export function Gallery({
           />
         ))}
       </div>
-
-      {/* Desktop: thumbnail strip */}
-      <div className="sf-gallery-thumbs" role="tablist" aria-label={productName}>
-        {images.map((image, index) => (
-          <button
-            key={image.key}
-            type="button"
-            role="tab"
-            aria-selected={index === active}
-            aria-label={copy.product.galleryImageOf(index + 1, images.length)}
-            className="sf-gallery-thumb"
-            data-active={index === active || undefined}
-            onClick={() => {
-              setActive(index)
-              trackRef.current?.scrollTo({ left: index * trackRef.current.clientWidth })
-            }}
-          >
-            <Image src={image.key} alt="" width={96} height={120} sizes="96px" loading="lazy" />
-          </button>
-        ))}
-      </div>
-
-      <Dialog
-        open={zoomOpen}
-        onClose={() => setZoomOpen(false)}
-        title={current.alt}
-        hideTitle
-        className="sf-zoom-dialog"
-      >
-        <Image
-          src={current.key}
-          alt={current.alt}
-          width={current.width}
-          height={current.height}
-          sizes="92vw"
-          className="sf-zoom-image"
-        />
-      </Dialog>
     </div>
   )
 }

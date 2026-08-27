@@ -135,6 +135,7 @@ export async function resolveHomeSections(db: DbLike): Promise<ResolvedHomeSecti
       case "image_banner":
       case "feature_row":
       case "newsletter":
+      case "gate":
         resolved.push({ ...base, type, content: parsed.data } as ResolvedHomeSection)
         break
     }
