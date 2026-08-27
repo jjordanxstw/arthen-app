@@ -71,16 +71,34 @@ export const newsletterContentSchema = z.object({
   subheading: z.string().max(240).optional(),
 })
 
-/** Full-viewport intro panel; the section's isActive is the owner toggle. */
-export const gateContentSchema = z.object({
-  effect: z.enum(["cloth", "none"]).default("cloth"),
-  showSubscribe: z.boolean().default(true),
-  navItems: z
-    .array(z.string().min(1).max(40))
-    .max(8)
-    .default(["shop", "lookbook", "archive", "about", "contact"]),
-  clothDensity: z.enum(["auto", "low", "high"]).default("auto"),
-})
+/**
+ * Full-viewport intro panel; the section's isActive is the owner toggle.
+ * The gate used to run an interactive cloth, so rows seeded before the
+ * halftone garden carry `effect: "cloth"` and `clothDensity`. Those are
+ * migrated on read rather than in SQL — the content column is jsonb, and a
+ * section whose content fails to parse is silently dropped from the page.
+ */
+export const gateContentSchema = z.preprocess(
+  (raw) => {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return raw
+    const content: Record<string, unknown> = { ...(raw as Record<string, unknown>) }
+    if (content.effect === "cloth") content.effect = "bloom"
+    if (content.density === undefined && content.clothDensity !== undefined) {
+      content.density = content.clothDensity
+    }
+    delete content.clothDensity
+    return content
+  },
+  z.object({
+    effect: z.enum(["bloom", "none"]).default("bloom"),
+    showSubscribe: z.boolean().default(true),
+    navItems: z
+      .array(z.string().min(1).max(40))
+      .max(8)
+      .default(["shop", "lookbook", "archive", "about", "contact"]),
+    density: z.enum(["auto", "low", "high"]).default("auto"),
+  }),
+)
 
 export const HOME_SECTION_TYPES = [
   "hero",
