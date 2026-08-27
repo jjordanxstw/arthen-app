@@ -31,7 +31,7 @@ export function SettingsScreen() {
 
   if (settings.isPending) {
     return (
-      <div className="ad-screen" aria-busy="true">
+      <div className="adm-screen" aria-busy="true">
         <ScreenHeader title={copy.settings.title} />
         <Skeleton height="24rem" />
       </div>
@@ -39,7 +39,7 @@ export function SettingsScreen() {
   }
   if (settings.isError) {
     return (
-      <div className="ad-screen">
+      <div className="adm-screen">
         <ScreenHeader title={copy.settings.title} />
         <LoadError retry={() => settings.refetch()} />
       </div>
@@ -88,16 +88,16 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
     setForm({ ...form, socialLinks: { ...form.socialLinks, [key]: value || undefined } })
 
   return (
-    <div className="ad-screen" data-hook="settings">
+    <div className="adm-screen" data-hook="settings">
       <ScreenHeader title={copy.settings.title}>
         <Button loading={save.isPending} onClick={() => save.mutate()}>
           {copy.common.save}
         </Button>
       </ScreenHeader>
 
-      <div className="ad-editor-grid">
-        <section className="ad-panel ad-form">
-          <h2 className="ad-panel-title">{copy.settings.announcement}</h2>
+      <div className="adm-editor-grid">
+        <section className="adm-panel adm-form">
+          <h2 className="adm-panel-title">{copy.settings.announcement}</h2>
           <Field label={copy.settings.announcementItems}>
             {(props) => (
               <Textarea
@@ -122,8 +122,8 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
             onChange={(e) => setForm({ ...form, announcementActive: e.target.checked })}
           />
 
-          <h2 className="ad-panel-title">{copy.settings.brand}</h2>
-          <div className="ad-form-row">
+          <h2 className="adm-panel-title">{copy.settings.brand}</h2>
+          <div className="adm-form-row">
             <Field label={copy.settings.brandName} required>
               {(props) => (
                 <Input
@@ -144,8 +144,8 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
             </Field>
           </div>
 
-          <h2 className="ad-panel-title">{copy.settings.contact}</h2>
-          <div className="ad-form-row">
+          <h2 className="adm-panel-title">{copy.settings.contact}</h2>
+          <div className="adm-form-row">
             <Field label={copy.settings.email}>
               {(props) => (
                 <Input
@@ -188,8 +188,8 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
           </Field>
         </section>
 
-        <section className="ad-panel ad-form">
-          <h2 className="ad-panel-title">{copy.settings.social}</h2>
+        <section className="adm-panel adm-form">
+          <h2 className="adm-panel-title">{copy.settings.social}</h2>
           {(["instagram", "tiktok", "line", "facebook"] as const).map((network) => (
             <Field key={network} label={network}>
               {(props) => (
@@ -203,7 +203,7 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
             </Field>
           ))}
 
-          <h2 className="ad-panel-title">{copy.settings.seo}</h2>
+          <h2 className="adm-panel-title">{copy.settings.seo}</h2>
           <Field label={copy.settings.seoTitle}>
             {(props) => (
               <Input
@@ -235,8 +235,8 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
             )}
           </Field>
 
-          <h2 className="ad-panel-title">{copy.settings.dbd}</h2>
-          <div className="ad-form-row">
+          <h2 className="adm-panel-title">{copy.settings.dbd}</h2>
+          <div className="adm-form-row">
             <Field label={copy.settings.dbdKey}>
               {(props) => (
                 <Input

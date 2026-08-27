@@ -9,9 +9,9 @@ export function LoginScreen() {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle")
 
   return (
-    <div className="ad-login">
+    <div className="adm-login">
       <form
-        className="ad-login-card"
+        className="adm-login-card"
         onSubmit={async (event) => {
           event.preventDefault()
           setState("busy")
@@ -20,9 +20,9 @@ export function LoginScreen() {
           // Success re-renders the shell via useSession.
         }}
       >
-        <h1 className="ad-login-title">{copy.appName}</h1>
+        <h1 className="adm-login-title">{copy.appName}</h1>
         {state === "failed" ? (
-          <p className="ad-form-error" role="alert">
+          <p className="adm-form-error" role="alert">
             {copy.login.failed}
           </p>
         ) : null}

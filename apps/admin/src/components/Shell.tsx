@@ -27,7 +27,7 @@ export function Shell() {
 
   if (session.isPending) {
     return (
-      <div className="ad-boot" aria-busy="true">
+      <div className="adm-boot" aria-busy="true">
         <Skeleton width="18rem" height="2rem" />
         <Skeleton width="24rem" height="12rem" />
       </div>
@@ -37,33 +37,33 @@ export function Shell() {
   if (!session.data) return <LoginScreen />
 
   return (
-    <div className="ad-shell">
-      <aside className="ad-sidebar">
-        <p className="ad-logo">{copy.appName}</p>
-        <nav className="ad-nav" aria-label={copy.appName}>
+    <div className="adm-shell">
+      <aside className="adm-sidebar">
+        <p className="adm-logo">{copy.appName}</p>
+        <nav className="adm-nav" aria-label={copy.appName}>
           {NAV.map((item) => (
             <Link
               key={item.to}
               to={item.to}
-              className="ad-nav-link"
-              activeProps={{ className: "ad-nav-link ad-nav-link--active" }}
+              className="adm-nav-link"
+              activeProps={{ className: "adm-nav-link adm-nav-link--active" }}
               activeOptions={{ exact: item.to === "/" }}
             >
               {item.label}
             </Link>
           ))}
         </nav>
-        <div className="ad-sidebar-footer">
-          <a href={STOREFRONT_URL} target="_blank" rel="noreferrer" className="ad-nav-link">
+        <div className="adm-sidebar-footer">
+          <a href={STOREFRONT_URL} target="_blank" rel="noreferrer" className="adm-nav-link">
             <IconExternal size={14} /> {copy.nav.viewStorefront}
           </a>
-          <p className="ad-user">{session.data.user.email}</p>
+          <p className="adm-user">{session.data.user.email}</p>
           <Button variant="ghost" size="sm" onClick={() => signOut()}>
             <IconLogout size={14} /> {copy.nav.signOut}
           </Button>
         </div>
       </aside>
-      <main className="ad-main">
+      <main className="adm-main">
         <Outlet />
       </main>
       <CommandPalette />

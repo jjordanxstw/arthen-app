@@ -62,7 +62,7 @@ export function MediaScreen() {
   }
 
   return (
-    <div className="ad-screen" data-hook="media">
+    <div className="adm-screen" data-hook="media">
       <ScreenHeader title={copy.media.title}>
         <Button size="sm" loading={uploading} onClick={() => fileRef.current?.click()}>
           {uploading ? copy.media.uploading : copy.media.upload}
@@ -85,7 +85,7 @@ export function MediaScreen() {
         placeholder={copy.common.search}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="ad-media-search"
+        className="adm-media-search"
       />
 
       {media.isPending ? (
@@ -93,14 +93,14 @@ export function MediaScreen() {
       ) : media.isError ? (
         <LoadError retry={() => media.refetch()} />
       ) : media.data.items.length === 0 ? (
-        <p className="ad-muted">{copy.common.emptyTable}</p>
+        <p className="adm-muted">{copy.common.emptyTable}</p>
       ) : (
-        <ul className="ad-media-grid">
+        <ul className="adm-media-grid">
           {media.data.items.map((row) => (
             <li key={row.id}>
-              <button type="button" className="ad-media-cell" onClick={() => setSelected(row)}>
+              <button type="button" className="adm-media-cell" onClick={() => setSelected(row)}>
                 <img src={mediaUrl(row.r2Key)} alt={row.alt ?? row.filename} loading="lazy" />
-                <span className="ad-media-cell-name">{row.filename}</span>
+                <span className="adm-media-cell-name">{row.filename}</span>
               </button>
             </li>
           ))}
@@ -150,12 +150,16 @@ function MediaDetailDialog({
   })
 
   return (
-    <Dialog open onClose={onClose} title={row.filename} className="ad-wide-dialog">
-      <div className="ad-media-detail">
-        <img src={mediaUrl(row.r2Key)} alt={row.alt ?? row.filename} className="ad-media-preview" />
-        <div className="ad-form">
-          <p className="ad-muted">
-            {copy.media.key}: <code className="ad-mono">{row.r2Key}</code>{" "}
+    <Dialog open onClose={onClose} title={row.filename} className="adm-wide-dialog">
+      <div className="adm-media-detail">
+        <img
+          src={mediaUrl(row.r2Key)}
+          alt={row.alt ?? row.filename}
+          className="adm-media-preview"
+        />
+        <div className="adm-form">
+          <p className="adm-muted">
+            {copy.media.key}: <code className="adm-mono">{row.r2Key}</code>{" "}
             <Button
               size="sm"
               variant="ghost"
@@ -167,7 +171,7 @@ function MediaDetailDialog({
               {copy.common.copyKey}
             </Button>
           </p>
-          <p className="ad-muted">
+          <p className="adm-muted">
             {copy.media.dimensions}:{" "}
             {row.width && row.height ? `${row.width}×${row.height}` : copy.common.none} · {row.mime}
           </p>
@@ -175,20 +179,20 @@ function MediaDetailDialog({
             {(props) => <Input {...props} value={alt} onChange={(e) => setAlt(e.target.value)} />}
           </Field>
           <div>
-            <p className="ad-panel-title">{copy.media.usage}</p>
+            <p className="adm-panel-title">{copy.media.usage}</p>
             {usage.isPending ? (
               <Skeleton height="2rem" />
             ) : usage.data && usage.data.usage.length > 0 ? (
-              <ul className="ad-usage-list">
+              <ul className="adm-usage-list">
                 {usage.data.usage.map((entry) => (
                   <li key={entry}>{entry}</li>
                 ))}
               </ul>
             ) : (
-              <p className="ad-muted">{copy.media.usageNone}</p>
+              <p className="adm-muted">{copy.media.usageNone}</p>
             )}
           </div>
-          <div className="ad-btn-row">
+          <div className="adm-btn-row">
             <Button loading={saveAlt.isPending} onClick={() => saveAlt.mutate()}>
               {copy.common.save}
             </Button>

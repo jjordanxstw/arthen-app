@@ -49,7 +49,7 @@ export function PagesScreen() {
     selectedId === "new" ? null : (pages.data?.items.find((p) => p.id === selectedId) ?? null)
 
   return (
-    <div className="ad-screen" data-hook="pages">
+    <div className="adm-screen" data-hook="pages">
       <ScreenHeader title={copy.pages.title}>
         <Button size="sm" onClick={() => setSelectedId("new")}>
           {copy.pages.newPage}
@@ -61,13 +61,13 @@ export function PagesScreen() {
       ) : pages.isError ? (
         <LoadError retry={() => pages.refetch()} />
       ) : (
-        <div className="ad-pages-layout">
-          <ul className="ad-page-list">
+        <div className="adm-pages-layout">
+          <ul className="adm-page-list">
             {pages.data.items.map((page) => (
               <li key={page.id}>
                 <button
                   type="button"
-                  className="ad-page-list-item"
+                  className="adm-page-list-item"
                   data-selected={page.id === selectedId || undefined}
                   onClick={() => setSelectedId(page.id)}
                 >
@@ -88,7 +88,7 @@ export function PagesScreen() {
               onDelete={selected ? () => remove.mutate(selected.id) : undefined}
             />
           ) : (
-            <p className="ad-muted">{copy.common.emptyTable}</p>
+            <p className="adm-muted">{copy.common.emptyTable}</p>
           )}
         </div>
       )}
@@ -163,8 +163,8 @@ function PageEditor({
     })
 
   return (
-    <div className="ad-page-editor">
-      <div className="ad-form-row">
+    <div className="adm-page-editor">
+      <div className="adm-form-row">
         <Field label={copy.pages.pageTitle} required>
           {(props) => (
             <Input
@@ -185,7 +185,7 @@ function PageEditor({
         </Field>
       </div>
 
-      <div className="ad-editor-toolbar">
+      <div className="adm-editor-toolbar">
         <Checkbox
           label={copy.pages.publishToggle}
           checked={form.isPublished}
@@ -201,31 +201,31 @@ function PageEditor({
             href={`${STOREFRONT_URL}/pages/${page.slug}`}
             target="_blank"
             rel="noreferrer"
-            className="ad-text-link"
+            className="adm-text-link"
           >
             <IconExternal size={13} /> {copy.pages.openOnSite}
           </a>
         ) : null}
       </div>
 
-      <div className="ad-markdown-split" data-preview={showPreview || undefined}>
+      <div className="adm-markdown-split" data-preview={showPreview || undefined}>
         <Textarea
           aria-label={copy.pages.body}
           value={form.body}
           rows={22}
           onChange={(e) => setForm({ ...form, body: e.target.value })}
-          className="ad-markdown-input"
+          className="adm-markdown-input"
         />
         {showPreview ? (
           <div
-            className="ad-markdown-preview ad-prose"
+            className="adm-markdown-preview adm-prose"
             // biome-ignore lint/security/noDangerouslySetInnerHtml: marked over HTML-stripped input, same as storefront
             dangerouslySetInnerHTML={{ __html: previewHtml }}
           />
         ) : null}
       </div>
 
-      <div className="ad-btn-row">
+      <div className="adm-btn-row">
         <Button loading={save.isPending} onClick={() => save.mutate()}>
           {copy.common.save}
         </Button>

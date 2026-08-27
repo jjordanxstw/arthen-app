@@ -33,7 +33,7 @@ export function WaitlistScreen() {
   })
 
   return (
-    <div className="ad-screen" data-hook="waitlist">
+    <div className="adm-screen" data-hook="waitlist">
       <ScreenHeader title={copy.waitlist.title}>
         <Button
           size="sm"
@@ -50,25 +50,25 @@ export function WaitlistScreen() {
         <LoadError retry={() => waitlist.refetch()} />
       ) : (
         <>
-          <section className="ad-panel" aria-label={copy.waitlist.distribution}>
-            <h2 className="ad-panel-title">{copy.waitlist.distribution}</h2>
+          <section className="adm-panel" aria-label={copy.waitlist.distribution}>
+            <h2 className="adm-panel-title">{copy.waitlist.distribution}</h2>
             {/* Single-hue magnitude bars; identity from row labels, values direct-labeled. */}
-            <table className="ad-size-meters">
+            <table className="adm-size-meters">
               <tbody>
                 {waitlist.data.distribution.map((bucket) => {
                   const max = Math.max(...waitlist.data.distribution.map((b) => b.count), 1)
                   const percent = Math.round((bucket.count / max) * 100)
                   return (
                     <tr key={bucket.size ?? "none"}>
-                      <th scope="row" className="ad-size-meters-label">
+                      <th scope="row" className="adm-size-meters-label">
                         {bucket.size ?? copy.common.none}
                       </th>
-                      <td className="ad-size-meters-bar">
-                        <div className="ad-meter">
-                          <span className="ad-meter-fill" style={{ width: `${percent}%` }} />
+                      <td className="adm-size-meters-bar">
+                        <div className="adm-meter">
+                          <span className="adm-meter-fill" style={{ width: `${percent}%` }} />
                         </div>
                       </td>
-                      <td className="ad-size-meters-value">{bucket.count}</td>
+                      <td className="adm-size-meters-value">{bucket.count}</td>
                     </tr>
                   )
                 })}
@@ -76,8 +76,8 @@ export function WaitlistScreen() {
             </table>
           </section>
 
-          <div className="ad-table-wrap">
-            <table className="ad-table">
+          <div className="adm-table-wrap">
+            <table className="adm-table">
               <thead>
                 <tr>
                   <th scope="col">{copy.waitlist.email}</th>
@@ -93,11 +93,11 @@ export function WaitlistScreen() {
                   <tr key={row.id}>
                     <td>{row.email}</td>
                     <td>{row.interestedSize ?? copy.common.none}</td>
-                    <td className="ad-muted">
+                    <td className="adm-muted">
                       {row.heightCm ?? "—"} cm / {row.weightKg ?? "—"} kg
                     </td>
-                    <td className="ad-muted">{row.lineId ?? copy.common.none}</td>
-                    <td className="ad-muted">{row.source ?? copy.common.none}</td>
+                    <td className="adm-muted">{row.lineId ?? copy.common.none}</td>
+                    <td className="adm-muted">{row.source ?? copy.common.none}</td>
                     <td>{formatDateTime(row.createdAt)}</td>
                   </tr>
                 ))}

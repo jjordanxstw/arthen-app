@@ -63,7 +63,7 @@ export function ReviewsScreen() {
   })
 
   return (
-    <div className="ad-screen" data-hook="reviews">
+    <div className="adm-screen" data-hook="reviews">
       <ScreenHeader title={copy.reviews.title}>
         <Button size="sm" onClick={() => setEditing("new")}>
           {copy.reviews.newReview}
@@ -75,26 +75,26 @@ export function ReviewsScreen() {
       ) : reviews.isError ? (
         <LoadError retry={() => reviews.refetch()} />
       ) : (
-        <ul className="ad-cards">
+        <ul className="adm-cards">
           {reviews.data.items.map((review) => (
-            <li key={review.id} className="ad-card">
+            <li key={review.id} className="adm-card">
               <div>
-                <p className="ad-card-title">
+                <p className="adm-card-title">
                   {"★".repeat(review.rating)}
                   {"☆".repeat(5 - review.rating)} {review.title ?? ""}
                 </p>
-                <p className="ad-muted ad-clamp">{review.body}</p>
-                <p className="ad-muted">
+                <p className="adm-muted adm-clamp">{review.body}</p>
+                <p className="adm-muted">
                   {review.authorName} · {formatDate(review.reviewedAt)}
                 </p>
               </div>
-              <div className="ad-badge-col">
+              <div className="adm-badge-col">
                 {review.isFeatured ? <Badge tone="warn">{copy.common.featured}</Badge> : null}
                 <Badge tone={review.isPublished ? "success" : "neutral"}>
                   {review.isPublished ? copy.common.published : copy.common.draft}
                 </Badge>
               </div>
-              <div className="ad-btn-row">
+              <div className="adm-btn-row">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -186,8 +186,8 @@ function ReviewDialog({
 
   return (
     <Dialog open onClose={onClose} title={review ? copy.common.edit : copy.reviews.newReview}>
-      <div className="ad-form">
-        <div className="ad-form-row">
+      <div className="adm-form">
+        <div className="adm-form-row">
           <Field label={copy.reviews.author} required>
             {(props) => (
               <Input
@@ -234,7 +234,7 @@ function ReviewDialog({
             />
           )}
         </Field>
-        <div className="ad-form-row">
+        <div className="adm-form-row">
           <Field label={copy.reviews.reviewedAt}>
             {(props) => (
               <Input
@@ -245,7 +245,7 @@ function ReviewDialog({
               />
             )}
           </Field>
-          <div className="ad-check-col">
+          <div className="adm-check-col">
             <Checkbox
               label={copy.common.featured}
               checked={form.isFeatured}
@@ -258,7 +258,7 @@ function ReviewDialog({
             />
           </div>
         </div>
-        <div className="ad-btn-row">
+        <div className="adm-btn-row">
           <Button
             disabled={!form.authorName.trim() || !form.body.trim()}
             loading={save.isPending}

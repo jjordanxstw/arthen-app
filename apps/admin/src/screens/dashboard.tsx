@@ -16,9 +16,9 @@ export function DashboardScreen() {
 
   if (stats.isPending) {
     return (
-      <div className="ad-screen" aria-busy="true">
+      <div className="adm-screen" aria-busy="true">
         <ScreenHeader title={copy.dashboard.title} />
-        <div className="ad-tiles">
+        <div className="adm-tiles">
           {["a", "b", "c"].map((k) => (
             <Skeleton key={k} height="6rem" />
           ))}
@@ -29,7 +29,7 @@ export function DashboardScreen() {
   }
   if (stats.isError) {
     return (
-      <div className="ad-screen">
+      <div className="adm-screen">
         <ScreenHeader title={copy.dashboard.title} />
         <LoadError retry={() => stats.refetch()} />
       </div>
@@ -43,26 +43,26 @@ export function DashboardScreen() {
       : null
 
   return (
-    <div className="ad-screen" data-hook="dashboard">
+    <div className="adm-screen" data-hook="dashboard">
       <ScreenHeader title={copy.dashboard.title} />
 
-      <div className="ad-tiles">
-        <div className="ad-tile">
-          <p className="ad-tile-label">{copy.dashboard.todayOrders}</p>
-          <p className="ad-tile-value">{data.todayOrders}</p>
+      <div className="adm-tiles">
+        <div className="adm-tile">
+          <p className="adm-tile-label">{copy.dashboard.todayOrders}</p>
+          <p className="adm-tile-value">{data.todayOrders}</p>
         </div>
-        <div className="ad-tile">
-          <p className="ad-tile-label">{copy.dashboard.revenue}</p>
-          <p className="ad-tile-value">{price(data.revenueThisDrop)}</p>
+        <div className="adm-tile">
+          <p className="adm-tile-label">{copy.dashboard.revenue}</p>
+          <p className="adm-tile-value">{price(data.revenueThisDrop)}</p>
         </div>
-        <div className="ad-tile" data-alert={data.proofsPending > 0 || undefined}>
-          <p className="ad-tile-label">{copy.dashboard.proofsPending}</p>
-          <p className="ad-tile-value">{data.proofsPending}</p>
+        <div className="adm-tile" data-alert={data.proofsPending > 0 || undefined}>
+          <p className="adm-tile-label">{copy.dashboard.proofsPending}</p>
+          <p className="adm-tile-value">{data.proofsPending}</p>
           {data.proofsPending > 0 ? (
             <Link
               to="/orders"
               search={{ page: 1, status: "payment_submitted" }}
-              className="ad-tile-link"
+              className="adm-tile-link"
             >
               {copy.dashboard.reviewNow} →
             </Link>
@@ -70,46 +70,46 @@ export function DashboardScreen() {
         </div>
       </div>
 
-      <section className="ad-panel" aria-label={copy.dashboard.claimedPerSize}>
-        <h2 className="ad-panel-title">{copy.dashboard.claimedPerSize}</h2>
+      <section className="adm-panel" aria-label={copy.dashboard.claimedPerSize}>
+        <h2 className="adm-panel-title">{copy.dashboard.claimedPerSize}</h2>
         {moqPercent !== null && data.moq.minQuantity ? (
-          <div className="ad-moq">
-            <div className="ad-moq-head">
+          <div className="adm-moq">
+            <div className="adm-moq-head">
               <span>{copy.dashboard.moqProgress(data.moq.totalClaimed, data.moq.minQuantity)}</span>
-              <span className="ad-moq-pct">{moqPercent}%</span>
+              <span className="adm-moq-pct">{moqPercent}%</span>
             </div>
             <div
-              className="ad-meter"
+              className="adm-meter"
               role="progressbar"
               aria-valuenow={data.moq.totalClaimed}
               aria-valuemin={0}
               aria-valuemax={data.moq.minQuantity}
             >
-              <span className="ad-meter-fill" style={{ width: `${moqPercent}%` }} />
+              <span className="adm-meter-fill" style={{ width: `${moqPercent}%` }} />
             </div>
           </div>
         ) : (
-          <p className="ad-muted">{copy.dashboard.noMoq}</p>
+          <p className="adm-muted">{copy.dashboard.noMoq}</p>
         )}
 
         {/* Single-hue magnitude meters: identity comes from the row label,
             value is direct-labeled — no legend, no per-size hues. */}
-        <table className="ad-size-meters">
+        <table className="adm-size-meters">
           <tbody>
             {data.claimedPerSize.map((row) => {
               const max = row.quota ?? Math.max(row.claimed, 1)
               const percent = Math.min(100, Math.round((row.claimed / Math.max(max, 1)) * 100))
               return (
                 <tr key={`${row.productName}-${row.size}`}>
-                  <th scope="row" className="ad-size-meters-label">
+                  <th scope="row" className="adm-size-meters-label">
                     {row.size}
                   </th>
-                  <td className="ad-size-meters-bar">
-                    <div className="ad-meter">
-                      <span className="ad-meter-fill" style={{ width: `${percent}%` }} />
+                  <td className="adm-size-meters-bar">
+                    <div className="adm-meter">
+                      <span className="adm-meter-fill" style={{ width: `${percent}%` }} />
                     </div>
                   </td>
-                  <td className="ad-size-meters-value">
+                  <td className="adm-size-meters-value">
                     {row.claimed}
                     {row.quota !== null ? ` / ${row.quota}` : ""}
                   </td>
@@ -120,12 +120,12 @@ export function DashboardScreen() {
         </table>
       </section>
 
-      <section className="ad-panel" aria-label={copy.dashboard.recent}>
-        <h2 className="ad-panel-title">{copy.dashboard.recent}</h2>
-        <ul className="ad-activity">
+      <section className="adm-panel" aria-label={copy.dashboard.recent}>
+        <h2 className="adm-panel-title">{copy.dashboard.recent}</h2>
+        <ul className="adm-activity">
           {data.recentActivity.map((entry) => (
             <li key={`${entry.at}-${entry.label}`}>
-              <span className="ad-activity-time">{formatDateTime(entry.at)}</span>
+              <span className="adm-activity-time">{formatDateTime(entry.at)}</span>
               <span>{entry.label}</span>
             </li>
           ))}

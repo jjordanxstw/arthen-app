@@ -24,16 +24,16 @@ import { copy } from "@/copy"
 
 export function ScreenHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <header className="ad-screen-header">
-      <h1 className="ad-screen-title">{title}</h1>
-      {children ? <div className="ad-screen-actions">{children}</div> : null}
+    <header className="adm-screen-header">
+      <h1 className="adm-screen-title">{title}</h1>
+      {children ? <div className="adm-screen-actions">{children}</div> : null}
     </header>
   )
 }
 
 export function LoadError({ retry }: { retry: () => void }) {
   return (
-    <div className="ad-load-error" role="alert">
+    <div className="adm-load-error" role="alert">
       <p>{copy.common.loadError}</p>
       <Button variant="secondary" size="sm" onClick={retry}>
         {copy.common.retry}
@@ -67,9 +67,9 @@ export function ConfirmButton({
         {label}
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)} title={title}>
-        <div className="ad-confirm">
+        <div className="adm-confirm">
           <p>{body}</p>
-          <div className="ad-btn-row">
+          <div className="adm-btn-row">
             <Button
               variant="danger"
               loading={busy}
@@ -120,7 +120,7 @@ export function SortableList<T extends { id: string }>({
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-        <ul className="ad-sortable">
+        <ul className="adm-sortable">
           {items.map((item) => (
             <SortableRow key={item.id} id={item.id}>
               {renderItem(item)}
@@ -140,19 +140,19 @@ function SortableRow({ id, children }: { id: string; children: ReactNode }) {
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className="ad-sortable-row"
+      className="adm-sortable-row"
       data-dragging={isDragging || undefined}
     >
       <button
         type="button"
-        className="ad-drag-handle"
+        className="adm-drag-handle"
         aria-label={copy.common.dragHint}
         {...attributes}
         {...listeners}
       >
         <IconGrip size={16} />
       </button>
-      <div className="ad-sortable-content">{children}</div>
+      <div className="adm-sortable-content">{children}</div>
     </li>
   )
 }
@@ -173,11 +173,11 @@ export function Pagination({
   const pages = Math.max(1, Math.ceil(total / pageSize))
   if (pages <= 1) return null
   return (
-    <nav className="ad-pagination" aria-label={copy.common.page}>
+    <nav className="adm-pagination" aria-label={copy.common.page}>
       <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
         {copy.common.prev}
       </Button>
-      <span className="ad-pagination-info">
+      <span className="adm-pagination-info">
         {copy.common.page} {page} {copy.common.of} {pages}
       </span>
       <Button variant="ghost" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
