@@ -33,9 +33,9 @@ crons = ["*/5 * * * *", "0 19 * * *", "0 20 * * *"]
 name = "arthen-api"
 workers_dev = false
 
-# SETUP.md §10: add api.REPLACE_DOMAIN.com to your Cloudflare zone first.
+# SETUP.md §10: add api.arthencloth.com to your Cloudflare zone first.
 routes = [
-  { pattern = "api.REPLACE_DOMAIN.com", custom_domain = true },
+  { pattern = "api.arthencloth.com", custom_domain = true },
 ]
 
 [env.production.observability]
@@ -44,10 +44,10 @@ enabled = true
 [env.production.vars]
 ENVIRONMENT = "production"
 # Non-secret operational vars (secrets go in via `wrangler secret put`, SETUP.md §11):
-BETTER_AUTH_URL = "https://api.REPLACE_DOMAIN.com"
-STOREFRONT_URL = "https://REPLACE_DOMAIN.com"
-ADMIN_URL = "https://admin.REPLACE_DOMAIN.com"
-CDN_BASE_URL = "https://cdn.REPLACE_DOMAIN.com"
+BETTER_AUTH_URL = "https://api.arthencloth.com"
+STOREFRONT_URL = "https://arthencloth.com"
+ADMIN_URL = "https://admin.arthencloth.com"
+CDN_BASE_URL = "https://cdn.arthencloth.com"
 R2_BUCKET = "brand-assets"
 RESERVATION_TTL_HOURS = "24"
 

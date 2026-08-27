@@ -14,9 +14,9 @@ enabled = true
 name = "arthen-admin"
 workers_dev = false
 
-# SETUP.md §10: admin.REPLACE_DOMAIN.com on your Cloudflare zone.
+# SETUP.md §10: admin.arthencloth.com on your Cloudflare zone.
 routes = [
-  { pattern = "admin.REPLACE_DOMAIN.com", custom_domain = true },
+  { pattern = "admin.arthencloth.com", custom_domain = true },
 ]
 
 [env.production.assets]
