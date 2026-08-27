@@ -207,7 +207,7 @@ export function ProductEditorScreen() {
 
   if (!isNew && existing.isPending) {
     return (
-      <div className="ad-screen" aria-busy="true">
+      <div className="adm-screen" aria-busy="true">
         <Skeleton width="20rem" height="2rem" />
         <Skeleton height="24rem" />
       </div>
@@ -215,7 +215,7 @@ export function ProductEditorScreen() {
   }
   if (!isNew && existing.isError) {
     return (
-      <div className="ad-screen">
+      <div className="adm-screen">
         <LoadError retry={() => existing.refetch()} />
       </div>
     )
@@ -225,21 +225,21 @@ export function ProductEditorScreen() {
     setForm((current) => ({ ...current, [key]: value }))
 
   return (
-    <div className="ad-screen" data-hook="product-editor">
+    <div className="adm-screen" data-hook="product-editor">
       <ScreenHeader title={isNew ? copy.products.newProduct : form.name || copy.products.title}>
         <Button loading={save.isPending} onClick={() => save.mutate()}>
           {copy.common.save}
         </Button>
       </ScreenHeader>
 
-      <div className="ad-editor-grid">
-        <section className="ad-panel ad-form">
+      <div className="adm-editor-grid">
+        <section className="adm-panel adm-form">
           <Field label={copy.products.name} required>
             {(props) => (
               <Input {...props} value={form.name} onChange={(e) => set("name", e.target.value)} />
             )}
           </Field>
-          <div className="ad-form-row">
+          <div className="adm-form-row">
             <Field label={copy.products.slug} required>
               {(props) => (
                 <Input {...props} value={form.slug} onChange={(e) => set("slug", e.target.value)} />
@@ -288,7 +288,7 @@ export function ProductEditorScreen() {
               />
             )}
           </Field>
-          <div className="ad-form-row">
+          <div className="adm-form-row">
             <Field label={copy.products.material}>
               {(props) => (
                 <Textarea
@@ -312,8 +312,8 @@ export function ProductEditorScreen() {
           </div>
         </section>
 
-        <section className="ad-panel ad-form">
-          <div className="ad-form-row">
+        <section className="adm-panel adm-form">
+          <div className="adm-form-row">
             <Field label={copy.products.sellingMode}>
               {(props) => (
                 <Select
@@ -332,7 +332,7 @@ export function ProductEditorScreen() {
               onChange={(e) => set("isFeatured", e.target.checked)}
             />
           </div>
-          <div className="ad-form-row">
+          <div className="adm-form-row">
             <Field label={copy.products.price} required>
               {(props) => (
                 <Input
@@ -366,7 +366,7 @@ export function ProductEditorScreen() {
           </div>
           {form.sellingMode === "preorder" ? (
             <>
-              <div className="ad-form-row">
+              <div className="adm-form-row">
                 <Field label={copy.products.preorderOpens}>
                   {(props) => (
                     <Input
@@ -388,7 +388,7 @@ export function ProductEditorScreen() {
                   )}
                 </Field>
               </div>
-              <div className="ad-form-row">
+              <div className="adm-form-row">
                 <Field label={copy.products.estimatedShip}>
                   {(props) => (
                     <Input
@@ -435,7 +435,7 @@ export function ProductEditorScreen() {
       </div>
 
       {isNew ? (
-        <p className="ad-muted">{copy.products.saveFirst}</p>
+        <p className="adm-muted">{copy.products.saveFirst}</p>
       ) : (
         <>
           <VariantsPanel productId={productId} variants={existing.data?.variants ?? []} />
@@ -492,15 +492,15 @@ function VariantsPanel({ productId, variants }: { productId: string; variants: V
   })
 
   return (
-    <section className="ad-panel" data-hook="variant-matrix">
-      <div className="ad-panel-head">
-        <h2 className="ad-panel-title">{copy.products.variants}</h2>
+    <section className="adm-panel" data-hook="variant-matrix">
+      <div className="adm-panel-head">
+        <h2 className="adm-panel-title">{copy.products.variants}</h2>
         <Button size="sm" variant="secondary" onClick={() => addRow.mutate()}>
           {copy.products.addVariant}
         </Button>
       </div>
-      <div className="ad-table-wrap">
-        <table className="ad-table ad-table--editable">
+      <div className="adm-table-wrap">
+        <table className="adm-table adm-table--editable">
           <thead>
             <tr>
               <th scope="col">{copy.products.sku}</th>
@@ -508,11 +508,11 @@ function VariantsPanel({ productId, variants }: { productId: string; variants: V
               <th scope="col">{copy.products.color}</th>
               <th scope="col">{copy.products.variantPrice}</th>
               <th scope="col">{copy.products.quota}</th>
-              <th scope="col" className="ad-num">
+              <th scope="col" className="adm-num">
                 {copy.products.claimed}
               </th>
               <th scope="col">{copy.products.stock}</th>
-              <th scope="col" className="ad-num">
+              <th scope="col" className="adm-num">
                 {copy.products.reserved}
               </th>
               <th scope="col">{copy.common.active}</th>
@@ -580,7 +580,7 @@ function VariantEditableRow({
           }
         />
       </td>
-      <td className="ad-num">{row.claimed}</td>
+      <td className="adm-num">{row.claimed}</td>
       <td>
         <Input
           inputMode="numeric"
@@ -588,7 +588,7 @@ function VariantEditableRow({
           onChange={(e) => setRow({ ...row, stock: Number(e.target.value) || 0 })}
         />
       </td>
-      <td className="ad-num">{row.reserved}</td>
+      <td className="adm-num">{row.reserved}</td>
       <td>
         <Checkbox
           label=""
@@ -597,7 +597,7 @@ function VariantEditableRow({
         />
       </td>
       <td>
-        <div className="ad-btn-row">
+        <div className="adm-btn-row">
           <Button size="sm" disabled={!dirty} onClick={() => onSave(row)}>
             {copy.inventory.saveRow}
           </Button>
@@ -661,9 +661,9 @@ function ImagesPanel({ productId, images }: { productId: string; images: ImageRo
   }
 
   return (
-    <section className="ad-panel" data-hook="image-manager">
-      <div className="ad-panel-head">
-        <h2 className="ad-panel-title">{copy.products.images}</h2>
+    <section className="adm-panel" data-hook="image-manager">
+      <div className="adm-panel-head">
+        <h2 className="adm-panel-title">{copy.products.images}</h2>
         <Button size="sm" variant="secondary" onClick={() => setPickerOpen(true)}>
           {copy.products.addImage}
         </Button>
@@ -675,7 +675,7 @@ function ImagesPanel({ productId, images }: { productId: string; images: ImageRo
           commit(ids.map((id) => byId.get(id)).filter((r): r is ImageRow => Boolean(r)))
         }}
         renderItem={(image) => (
-          <div className="ad-image-row">
+          <div className="adm-image-row">
             <img src={mediaUrl(image.r2Key)} alt="" width={48} height={60} />
             <Input
               value={image.alt}
@@ -732,9 +732,9 @@ function SizeChartPanel({
 
   if (!chart) {
     return (
-      <section className="ad-panel" data-hook="size-chart-builder">
-        <div className="ad-panel-head">
-          <h2 className="ad-panel-title">{copy.products.sizeChart}</h2>
+      <section className="adm-panel" data-hook="size-chart-builder">
+        <div className="adm-panel-head">
+          <h2 className="adm-panel-title">{copy.products.sizeChart}</h2>
           <Button size="sm" variant="secondary" onClick={start}>
             {copy.common.add}
           </Button>
@@ -761,10 +761,10 @@ function SizeChartPanel({
     })
 
   return (
-    <section className="ad-panel" data-hook="size-chart-builder">
-      <div className="ad-panel-head">
-        <h2 className="ad-panel-title">{copy.products.sizeChart}</h2>
-        <div className="ad-btn-row">
+    <section className="adm-panel" data-hook="size-chart-builder">
+      <div className="adm-panel-head">
+        <h2 className="adm-panel-title">{copy.products.sizeChart}</h2>
+        <div className="adm-btn-row">
           <Button size="sm" variant="secondary" onClick={addColumn}>
             {copy.products.addColumn}
           </Button>
@@ -776,8 +776,8 @@ function SizeChartPanel({
           </Button>
         </div>
       </div>
-      <div className="ad-table-wrap">
-        <table className="ad-table ad-table--editable">
+      <div className="adm-table-wrap">
+        <table className="adm-table adm-table--editable">
           <thead>
             <tr>
               {chart.columns.map((column, index) => (

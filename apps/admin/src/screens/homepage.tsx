@@ -102,7 +102,7 @@ export function HomepageScreen() {
   })
 
   return (
-    <div className="ad-screen" data-hook="homepage-builder">
+    <div className="adm-screen" data-hook="homepage-builder">
       <ScreenHeader title={copy.homepage.title}>
         <a
           href={STOREFRONT_URL}
@@ -113,9 +113,9 @@ export function HomepageScreen() {
           <IconExternal size={14} /> {copy.homepage.preview}
         </a>
       </ScreenHeader>
-      <p className="ad-muted">{copy.homepage.intro}</p>
+      <p className="adm-muted">{copy.homepage.intro}</p>
 
-      <div className="ad-add-section">
+      <div className="adm-add-section">
         <Select value={addType} onChange={(e) => setAddType(e.target.value as HomeSectionType)}>
           <option value="">{copy.homepage.addSection}…</option>
           {TYPES.map((type) => (
@@ -138,17 +138,17 @@ export function HomepageScreen() {
           items={sections.data.items}
           onReorder={(ids) => reorder.mutate(ids)}
           renderItem={(section) => (
-            <div className="ad-section-row">
-              <div className="ad-section-info">
-                <span className="ad-section-type">
+            <div className="adm-section-row">
+              <div className="adm-section-info">
+                <span className="adm-section-type">
                   {copy.homepage.sectionTypes[section.type] ?? section.type}
                 </span>
-                <span className="ad-muted">{summarize(section)}</span>
+                <span className="adm-muted">{summarize(section)}</span>
               </div>
               <Badge tone={section.isActive ? "success" : "neutral"}>
                 {section.isActive ? copy.common.active : copy.common.inactive}
               </Badge>
-              <div className="ad-btn-row">
+              <div className="adm-btn-row">
                 <Button size="sm" variant="secondary" onClick={() => setEditing(section)}>
                   {copy.common.edit}
                 </Button>
@@ -263,9 +263,9 @@ function SectionDialog({
       open
       onClose={onClose}
       title={copy.homepage.editSection(copy.homepage.sectionTypes[section.type] ?? section.type)}
-      className="ad-wide-dialog"
+      className="adm-wide-dialog"
     >
-      <div className="ad-form">
+      <div className="adm-form">
         {section.type === "hero" ? (
           <>
             <Field label={f.imageKey} required>
@@ -275,7 +275,7 @@ function SectionDialog({
             <Field label={f.subheading}>
               {(props) => <Input {...props} {...text("subheading")} />}
             </Field>
-            <div className="ad-form-row">
+            <div className="adm-form-row">
               <Field label={f.ctaLabel}>
                 {(props) => <Input {...props} {...text("ctaLabel")} />}
               </Field>
@@ -310,7 +310,7 @@ function SectionDialog({
         {section.type === "product_grid" ? (
           <>
             <Field label={f.title}>{(props) => <Input {...props} {...text("title")} />}</Field>
-            <div className="ad-form-row">
+            <div className="adm-form-row">
               <Field label={f.collectionSlug}>
                 {(props) => <Input {...props} {...text("collectionSlug")} />}
               </Field>
@@ -358,7 +358,7 @@ function SectionDialog({
                 />
               )}
             </Field>
-            <div className="ad-form-row">
+            <div className="adm-form-row">
               <Field label={f.ctaLabel}>
                 {(props) => <Input {...props} {...text("ctaLabel")} />}
               </Field>
@@ -410,7 +410,7 @@ function SectionDialog({
         {section.type === "reviews" ? (
           <>
             <Field label={f.title}>{(props) => <Input {...props} {...text("title")} />}</Field>
-            <div className="ad-form-row">
+            <div className="adm-form-row">
               <Checkbox
                 label={f.featuredOnly}
                 checked={(content.featuredOnly as boolean | undefined) ?? true}
@@ -441,7 +441,7 @@ function SectionDialog({
 
         {section.type === "gate" ? (
           <>
-            <div className="ad-form-row">
+            <div className="adm-form-row">
               <Field label={f.gateEffect}>
                 {(props) => (
                   <Select
@@ -509,12 +509,12 @@ function SectionDialog({
         />
 
         {validationError ? (
-          <p className="ad-form-error" role="alert">
+          <p className="adm-form-error" role="alert">
             {validationError}
           </p>
         ) : null}
 
-        <div className="ad-btn-row">
+        <div className="adm-btn-row">
           <Button loading={save.isPending} onClick={submit}>
             {copy.common.save}
           </Button>
@@ -536,11 +536,11 @@ function FeatureItemsEditor({
 }) {
   const f = copy.homepage.fields
   return (
-    <fieldset className="ad-fieldset">
+    <fieldset className="adm-fieldset">
       <legend>{f.featureItems}</legend>
       {items.map((item, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: positional editor rows
-        <div className="ad-feature-item-row" key={index}>
+        <div className="adm-feature-item-row" key={index}>
           <Select
             value={item.icon}
             aria-label={f.icon}

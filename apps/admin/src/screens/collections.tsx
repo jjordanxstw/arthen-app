@@ -41,7 +41,7 @@ export function CollectionsScreen() {
   })
 
   return (
-    <div className="ad-screen" data-hook="collections">
+    <div className="adm-screen" data-hook="collections">
       <ScreenHeader title={copy.collections.title}>
         <Button size="sm" onClick={() => setEditing("new")}>
           {copy.collections.newCollection}
@@ -53,19 +53,19 @@ export function CollectionsScreen() {
       ) : collections.isError ? (
         <LoadError retry={() => collections.refetch()} />
       ) : collections.data.items.length === 0 ? (
-        <p className="ad-muted">{copy.common.emptyTable}</p>
+        <p className="adm-muted">{copy.common.emptyTable}</p>
       ) : (
-        <ul className="ad-cards">
+        <ul className="adm-cards">
           {collections.data.items.map((row) => (
-            <li key={row.collection.id} className="ad-card">
+            <li key={row.collection.id} className="adm-card">
               <div>
-                <p className="ad-card-title">{row.collection.name}</p>
-                <p className="ad-muted">
+                <p className="adm-card-title">{row.collection.name}</p>
+                <p className="adm-muted">
                   /{row.collection.slug} · {row.productIds.length} products ·{" "}
                   {row.collection.isActive ? copy.common.active : copy.common.inactive}
                 </p>
               </div>
-              <div className="ad-btn-row">
+              <div className="adm-btn-row">
                 <Button size="sm" variant="secondary" onClick={() => setEditing(row)}>
                   {copy.common.edit}
                 </Button>
@@ -149,10 +149,10 @@ function CollectionDialog({
       open
       onClose={onClose}
       title={row ? copy.common.edit : copy.collections.newCollection}
-      className="ad-wide-dialog"
+      className="adm-wide-dialog"
     >
-      <div className="ad-form">
-        <div className="ad-form-row">
+      <div className="adm-form">
+        <div className="adm-form-row">
           <Field label={copy.collections.name} required>
             {(props) => (
               <Input
@@ -182,7 +182,7 @@ function CollectionDialog({
             />
           )}
         </Field>
-        <div className="ad-form-row">
+        <div className="adm-form-row">
           <Field label={copy.collections.hero}>
             {(props) => (
               <Input
@@ -199,14 +199,14 @@ function CollectionDialog({
           />
         </div>
 
-        <fieldset className="ad-fieldset">
+        <fieldset className="adm-fieldset">
           <legend>{copy.collections.products}</legend>
-          <p className="ad-muted">{copy.collections.assignHint}</p>
+          <p className="adm-muted">{copy.collections.assignHint}</p>
           <SortableList
             items={selected.map((id) => ({ id }))}
             onReorder={setSelected}
             renderItem={({ id }) => (
-              <div className="ad-assign-row">
+              <div className="adm-assign-row">
                 <span>{productById.get(id)?.name ?? id}</span>
                 <Button
                   size="sm"
@@ -228,7 +228,7 @@ function CollectionDialog({
           ))}
         </fieldset>
 
-        <div className="ad-btn-row">
+        <div className="adm-btn-row">
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {copy.common.save}
           </Button>

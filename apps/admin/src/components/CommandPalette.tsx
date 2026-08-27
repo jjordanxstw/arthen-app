@@ -55,16 +55,16 @@ export function CommandPalette() {
       open={open}
       onOpenChange={setOpen}
       label={copy.nav.palette}
-      className="ad-palette"
+      className="adm-palette"
     >
       <Command.Input
         value={query}
         onValueChange={setQuery}
         placeholder={copy.nav.palette}
-        className="ad-palette-input"
+        className="adm-palette-input"
       />
-      <Command.List className="ad-palette-list">
-        <Command.Empty className="ad-palette-empty">{copy.common.emptyTable}</Command.Empty>
+      <Command.List className="adm-palette-list">
+        <Command.Empty className="adm-palette-empty">{copy.common.emptyTable}</Command.Empty>
         <Command.Group heading="Screens">
           {NAV.map((item) => (
             <Command.Item key={item.to} onSelect={() => go(item.to)} value={`screen ${item.label}`}>

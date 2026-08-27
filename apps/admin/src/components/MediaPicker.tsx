@@ -39,8 +39,8 @@ export function MediaPicker({
   const media = useMediaList(q)
 
   return (
-    <Dialog open={open} onClose={onClose} title={copy.media.title} className="ad-media-picker">
-      <div className="ad-form">
+    <Dialog open={open} onClose={onClose} title={copy.media.title} className="adm-media-picker">
+      <div className="adm-form">
         <Input
           type="search"
           placeholder={copy.common.search}
@@ -50,21 +50,21 @@ export function MediaPicker({
         {media.isPending ? (
           <Skeleton height="12rem" />
         ) : media.isError ? (
-          <p className="ad-form-error">{copy.common.loadError}</p>
+          <p className="adm-form-error">{copy.common.loadError}</p>
         ) : (
-          <ul className="ad-media-grid ad-media-grid--picker">
+          <ul className="adm-media-grid adm-media-grid--picker">
             {media.data.items.map((row) => (
               <li key={row.id}>
                 <button
                   type="button"
-                  className="ad-media-cell"
+                  className="adm-media-cell"
                   onClick={() => {
                     onPick(row)
                     onClose()
                   }}
                 >
                   <img src={mediaUrl(row.r2Key)} alt={row.alt ?? row.filename} loading="lazy" />
-                  <span className="ad-media-cell-name">{row.filename}</span>
+                  <span className="adm-media-cell-name">{row.filename}</span>
                 </button>
               </li>
             ))}

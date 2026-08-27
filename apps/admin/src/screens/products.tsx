@@ -71,7 +71,7 @@ export function ProductsScreen() {
   })
 
   return (
-    <div className="ad-screen" data-hook="products">
+    <div className="adm-screen" data-hook="products">
       <ScreenHeader title={copy.products.title}>
         <Link
           to="/products/$productId"
@@ -87,33 +87,33 @@ export function ProductsScreen() {
       ) : products.isError ? (
         <LoadError retry={() => products.refetch()} />
       ) : products.data.items.length === 0 ? (
-        <p className="ad-muted">{copy.common.emptyTable}</p>
+        <p className="adm-muted">{copy.common.emptyTable}</p>
       ) : (
         <SortableList
           items={products.data.items.map((row) => ({ ...row, id: row.product.id }))}
           onReorder={(ids) => reorder.mutate(ids)}
           renderItem={(row) => (
-            <div className="ad-product-row">
+            <div className="adm-product-row">
               {row.images[0] ? (
                 <img
                   src={mediaUrl(row.images[0].r2Key)}
                   alt=""
-                  className="ad-product-thumb"
+                  className="adm-product-thumb"
                   width={48}
                   height={60}
                 />
               ) : (
-                <span className="ad-product-thumb ad-product-thumb--empty" />
+                <span className="adm-product-thumb adm-product-thumb--empty" />
               )}
-              <div className="ad-product-info">
+              <div className="adm-product-info">
                 <Link
                   to="/products/$productId"
                   params={{ productId: row.product.id }}
-                  className="ad-product-name"
+                  className="adm-product-name"
                 >
                   {row.product.name}
                 </Link>
-                <p className="ad-muted">
+                <p className="adm-muted">
                   {priceMinor(row.product.priceMinor, row.product.currency)} ·{" "}
                   {row.product.sellingMode === "preorder"
                     ? copy.products.preorder
@@ -132,7 +132,7 @@ export function ProductsScreen() {
               >
                 {row.product.status}
               </Badge>
-              <div className="ad-btn-row">
+              <div className="adm-btn-row">
                 <Button
                   size="sm"
                   variant="secondary"

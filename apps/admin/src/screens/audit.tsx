@@ -29,7 +29,7 @@ export function AuditScreen() {
   })
 
   return (
-    <div className="ad-screen" data-hook="audit">
+    <div className="adm-screen" data-hook="audit">
       <ScreenHeader title={copy.audit.title} />
       {audit.isPending ? (
         <Skeleton height="16rem" />
@@ -37,8 +37,8 @@ export function AuditScreen() {
         <LoadError retry={() => audit.refetch()} />
       ) : (
         <>
-          <div className="ad-table-wrap">
-            <table className="ad-table">
+          <div className="adm-table-wrap">
+            <table className="adm-table">
               <thead>
                 <tr>
                   <th scope="col">{copy.audit.when}</th>
@@ -53,23 +53,23 @@ export function AuditScreen() {
                   <tr key={row.id}>
                     <td>{formatDateTime(row.createdAt)}</td>
                     <td>{row.actorEmail}</td>
-                    <td className="ad-mono">{row.action}</td>
-                    <td className="ad-muted">
+                    <td className="adm-mono">{row.action}</td>
+                    <td className="adm-muted">
                       {row.entityType}
                       {row.entityId ? ` ${row.entityId.slice(0, 8)}` : ""}
                     </td>
                     <td>
                       {row.before || row.after ? (
-                        <details className="ad-diff">
+                        <details className="adm-diff">
                           <summary>{copy.audit.diff}</summary>
-                          <div className="ad-diff-panes">
+                          <div className="adm-diff-panes">
                             {row.before ? (
-                              <pre className="ad-diff-before">
+                              <pre className="adm-diff-before">
                                 {JSON.stringify(row.before, null, 2)}
                               </pre>
                             ) : null}
                             {row.after ? (
-                              <pre className="ad-diff-after">
+                              <pre className="adm-diff-after">
                                 {JSON.stringify(row.after, null, 2)}
                               </pre>
                             ) : null}

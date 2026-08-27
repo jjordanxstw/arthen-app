@@ -47,7 +47,7 @@ export function FaqScreen() {
   })
 
   return (
-    <div className="ad-screen" data-hook="faq">
+    <div className="adm-screen" data-hook="faq">
       <ScreenHeader title={copy.faq.title}>
         <Button size="sm" onClick={() => setEditing("new")}>
           {copy.faq.newItem}
@@ -63,15 +63,15 @@ export function FaqScreen() {
           items={faq.data.items}
           onReorder={(ids) => reorder.mutate(ids)}
           renderItem={(item) => (
-            <div className="ad-faq-row">
+            <div className="adm-faq-row">
               <div>
-                <p className="ad-card-title">{item.question}</p>
-                <p className="ad-muted ad-clamp">{item.answer}</p>
+                <p className="adm-card-title">{item.question}</p>
+                <p className="adm-muted adm-clamp">{item.answer}</p>
               </div>
               <Badge tone={item.isActive ? "success" : "neutral"}>
                 {item.isActive ? copy.common.active : copy.common.inactive}
               </Badge>
-              <div className="ad-btn-row">
+              <div className="adm-btn-row">
                 <Button size="sm" variant="secondary" onClick={() => setEditing(item)}>
                   {copy.common.edit}
                 </Button>
@@ -137,7 +137,7 @@ function FaqDialog({
 
   return (
     <Dialog open onClose={onClose} title={item ? copy.common.edit : copy.faq.newItem}>
-      <div className="ad-form">
+      <div className="adm-form">
         <Field label={copy.faq.question} required>
           {(props) => (
             <Input {...props} value={question} onChange={(e) => setQuestion(e.target.value)} />
@@ -153,7 +153,7 @@ function FaqDialog({
             />
           )}
         </Field>
-        <div className="ad-btn-row">
+        <div className="adm-btn-row">
           <Button
             disabled={!question.trim() || !answer.trim()}
             loading={save.isPending}

@@ -67,7 +67,7 @@ export function InventoryScreen() {
   })
 
   return (
-    <div className="ad-screen" data-hook="inventory">
+    <div className="adm-screen" data-hook="inventory">
       <ScreenHeader title={copy.inventory.title} />
 
       {variants.isPending ? (
@@ -75,19 +75,19 @@ export function InventoryScreen() {
       ) : variants.isError ? (
         <LoadError retry={() => variants.refetch()} />
       ) : (
-        <div className="ad-table-wrap">
-          <table className="ad-table ad-table--editable">
+        <div className="adm-table-wrap">
+          <table className="adm-table adm-table--editable">
             <thead>
               <tr>
                 <th scope="col">{copy.inventory.product}</th>
                 <th scope="col">{copy.products.sku}</th>
                 <th scope="col">{copy.products.size}</th>
                 <th scope="col">{copy.products.quota}</th>
-                <th scope="col" className="ad-num">
+                <th scope="col" className="adm-num">
                   {copy.products.claimed}
                 </th>
                 <th scope="col">{copy.products.stock}</th>
-                <th scope="col" className="ad-num">
+                <th scope="col" className="adm-num">
                   {copy.products.reserved}
                 </th>
                 <th scope="col">{copy.common.actions}</th>
@@ -107,21 +107,21 @@ export function InventoryScreen() {
         </div>
       )}
 
-      <section className="ad-panel">
-        <h2 className="ad-panel-title">{copy.inventory.movements}</h2>
+      <section className="adm-panel">
+        <h2 className="adm-panel-title">{copy.inventory.movements}</h2>
         {movements.isPending ? (
           <Skeleton height="10rem" />
         ) : movements.isError ? (
           <LoadError retry={() => movements.refetch()} />
         ) : (
           <>
-            <div className="ad-table-wrap">
-              <table className="ad-table">
+            <div className="adm-table-wrap">
+              <table className="adm-table">
                 <thead>
                   <tr>
                     <th scope="col">{copy.inventory.when}</th>
                     <th scope="col">{copy.inventory.product}</th>
-                    <th scope="col" className="ad-num">
+                    <th scope="col" className="adm-num">
                       {copy.inventory.change}
                     </th>
                     <th scope="col">{copy.inventory.mode}</th>
@@ -136,12 +136,12 @@ export function InventoryScreen() {
                       <td>
                         {movement.productName} · {movement.size}
                       </td>
-                      <td className="ad-num" data-negative={movement.delta < 0 || undefined}>
+                      <td className="adm-num" data-negative={movement.delta < 0 || undefined}>
                         {movement.delta > 0 ? `+${movement.delta}` : movement.delta}
                       </td>
                       <td>{movement.mode}</td>
                       <td>{movement.reason}</td>
-                      <td className="ad-muted">
+                      <td className="adm-muted">
                         {movement.refType ?? copy.common.none}
                         {movement.note ? ` — ${movement.note}` : ""}
                       </td>
@@ -196,7 +196,7 @@ function InventoryRow({
   return (
     <tr data-dirty={dirty || undefined}>
       <td>{variant.productName}</td>
-      <td className="ad-mono">{variant.sku}</td>
+      <td className="adm-mono">{variant.sku}</td>
       <td>{variant.size}</td>
       <td>
         <Input
@@ -206,7 +206,7 @@ function InventoryRow({
           onChange={(e) => setQuota(e.target.value.replace(/\D/g, ""))}
         />
       </td>
-      <td className="ad-num">{variant.claimed}</td>
+      <td className="adm-num">{variant.claimed}</td>
       <td>
         <Input
           inputMode="numeric"
@@ -214,9 +214,9 @@ function InventoryRow({
           onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))}
         />
       </td>
-      <td className="ad-num">{variant.reserved}</td>
+      <td className="adm-num">{variant.reserved}</td>
       <td>
-        <div className="ad-btn-row">
+        <div className="adm-btn-row">
           <Button
             size="sm"
             disabled={!dirty}
@@ -267,7 +267,7 @@ function AdjustDialog({
 
   return (
     <Dialog open onClose={onClose} title={`${copy.inventory.adjustTitle} — ${variant.sku}`}>
-      <div className="ad-form">
+      <div className="adm-form">
         <Field label={copy.inventory.mode}>
           {(props) => (
             <Select
@@ -306,7 +306,7 @@ function AdjustDialog({
             <Textarea {...props} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           )}
         </Field>
-        <div className="ad-btn-row">
+        <div className="adm-btn-row">
           <Button
             disabled={!delta || Number(delta) === 0}
             loading={adjust.isPending}

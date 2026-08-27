@@ -69,7 +69,7 @@ export function OrdersScreen() {
   })
 
   return (
-    <div className="ad-screen" data-hook="orders">
+    <div className="adm-screen" data-hook="orders">
       <ScreenHeader title={copy.orders.title}>
         <Button
           variant="secondary"
@@ -80,8 +80,8 @@ export function OrdersScreen() {
         </Button>
       </ScreenHeader>
 
-      <form className="ad-filters" onSubmit={(e) => e.preventDefault()}>
-        <div className="ad-filter">
+      <form className="adm-filters" onSubmit={(e) => e.preventDefault()}>
+        <div className="adm-filter">
           <label htmlFor="orders-status">{copy.orders.status}</label>
           <Select
             id="orders-status"
@@ -96,7 +96,7 @@ export function OrdersScreen() {
             ))}
           </Select>
         </div>
-        <div className="ad-filter">
+        <div className="adm-filter">
           <label htmlFor="orders-from">{copy.orders.from}</label>
           <Input
             id="orders-from"
@@ -105,7 +105,7 @@ export function OrdersScreen() {
             onChange={(e) => setSearch({ from: e.target.value || undefined })}
           />
         </div>
-        <div className="ad-filter">
+        <div className="adm-filter">
           <label htmlFor="orders-to">{copy.orders.to}</label>
           <Input
             id="orders-to"
@@ -114,7 +114,7 @@ export function OrdersScreen() {
             onChange={(e) => setSearch({ to: e.target.value || undefined })}
           />
         </div>
-        <div className="ad-filter ad-filter--grow">
+        <div className="adm-filter adm-filter--grow">
           <label htmlFor="orders-q">{copy.common.search}</label>
           <Input
             id="orders-q"
@@ -135,17 +135,17 @@ export function OrdersScreen() {
         <LoadError retry={() => orders.refetch()} />
       ) : (
         <>
-          <div className="ad-table-wrap">
-            <table className="ad-table">
+          <div className="adm-table-wrap">
+            <table className="adm-table">
               <thead>
                 <tr>
                   <th scope="col">{copy.orders.number}</th>
                   <th scope="col">{copy.orders.status}</th>
                   <th scope="col">{copy.orders.customer}</th>
-                  <th scope="col" className="ad-num">
+                  <th scope="col" className="adm-num">
                     {copy.orders.items}
                   </th>
-                  <th scope="col" className="ad-num">
+                  <th scope="col" className="adm-num">
                     {copy.orders.total}
                   </th>
                   <th scope="col">{copy.orders.proof}</th>
@@ -155,7 +155,7 @@ export function OrdersScreen() {
               <tbody>
                 {orders.data.items.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="ad-empty-cell">
+                    <td colSpan={7} className="adm-empty-cell">
                       {copy.common.emptyTable}
                     </td>
                   </tr>
@@ -163,7 +163,7 @@ export function OrdersScreen() {
                   orders.data.items.map((order) => (
                     <tr
                       key={order.id}
-                      className="ad-row-click"
+                      className="adm-row-click"
                       tabIndex={0}
                       onClick={() => navigate({ search: (c) => ({ ...c, selected: order.id }) })}
                       onKeyDown={(e) => {
@@ -172,15 +172,15 @@ export function OrdersScreen() {
                         }
                       }}
                     >
-                      <td className="ad-mono">{order.orderNumber}</td>
+                      <td className="adm-mono">{order.orderNumber}</td>
                       <td>
                         <Badge tone={statusTone(order.status)}>
                           {copy.orders.statusLabel[order.status]}
                         </Badge>
                       </td>
                       <td>{order.email}</td>
-                      <td className="ad-num">{order.itemCount}</td>
-                      <td className="ad-num">{price(order.total)}</td>
+                      <td className="adm-num">{order.itemCount}</td>
+                      <td className="adm-num">{price(order.total)}</td>
                       <td>
                         {order.proofStatus ? (
                           <Badge
@@ -238,7 +238,7 @@ function OrderDetailDrawer({ orderId, onClose }: { orderId: string; onClose: () 
   }
 
   return (
-    <Drawer open onClose={onClose} title={copy.orders.detail} className="ad-order-drawer">
+    <Drawer open onClose={onClose} title={copy.orders.detail} className="adm-order-drawer">
       {order.isPending ? (
         <Skeleton height="24rem" />
       ) : order.isError ? (
@@ -252,29 +252,29 @@ function OrderDetailDrawer({ orderId, onClose }: { orderId: string; onClose: () 
 
 function OrderDetailBody({ order, onChanged }: { order: AdminOrderDetail; onChanged: () => void }) {
   return (
-    <div className="ad-order-detail">
-      <header className="ad-order-head">
+    <div className="adm-order-detail">
+      <header className="adm-order-head">
         <div>
-          <p className="ad-order-number">{order.orderNumber}</p>
-          <p className="ad-muted">{formatDateTime(order.createdAt)}</p>
+          <p className="adm-order-number">{order.orderNumber}</p>
+          <p className="adm-muted">{formatDateTime(order.createdAt)}</p>
         </div>
         <Badge tone={statusTone(order.status)}>{copy.orders.statusLabel[order.status]}</Badge>
       </header>
 
-      <section className="ad-order-section">
+      <section className="adm-order-section">
         <h3>{copy.orders.items}</h3>
-        <ul className="ad-order-items">
+        <ul className="adm-order-items">
           {order.items.map((item) => (
             <li key={`${item.sku}-${item.size}`}>
               <span>
                 {item.productName} · {item.size}
                 {item.color ? ` · ${item.color}` : ""} ×{item.qty}
               </span>
-              <span className="ad-num">{price(item.unitPrice)}</span>
+              <span className="adm-num">{price(item.unitPrice)}</span>
             </li>
           ))}
         </ul>
-        <dl className="ad-order-totals">
+        <dl className="adm-order-totals">
           <div>
             <dt>Subtotal</dt>
             <dd>{price(order.subtotal)}</dd>
@@ -283,7 +283,7 @@ function OrderDetailBody({ order, onChanged }: { order: AdminOrderDetail; onChan
             <dt>Shipping</dt>
             <dd>{price(order.shipping)}</dd>
           </div>
-          <div className="ad-order-totals-total">
+          <div className="adm-order-totals-total">
             <dt>Total</dt>
             <dd>{price(order.total)}</dd>
           </div>
@@ -294,28 +294,28 @@ function OrderDetailBody({ order, onChanged }: { order: AdminOrderDetail; onChan
       <TransitionSection order={order} onChanged={onChanged} />
       {order.status === "packing" ? <ShipSection order={order} onChanged={onChanged} /> : null}
 
-      <section className="ad-order-section">
+      <section className="adm-order-section">
         <h3>{copy.orders.contact}</h3>
-        <p className="ad-muted">
+        <p className="adm-muted">
           {order.email} · {order.phone}
           {order.lineId ? ` · LINE ${order.lineId}` : ""}
         </p>
         {order.customerHeightCm || order.customerWeightKg ? (
-          <p className="ad-muted">
+          <p className="adm-muted">
             {copy.orders.fitInfo}: {order.customerHeightCm ?? "—"} cm /{" "}
             {order.customerWeightKg ?? "—"} kg
           </p>
         ) : null}
         {order.note ? (
-          <p className="ad-order-note">
+          <p className="adm-order-note">
             {copy.orders.customerNote}: “{order.note}”
           </p>
         ) : null}
       </section>
 
-      <section className="ad-order-section">
+      <section className="adm-order-section">
         <h3>{copy.orders.shippingAddress}</h3>
-        <address className="ad-muted ad-address">
+        <address className="adm-muted adm-address">
           {order.shippingAddress.recipient}
           <br />
           {order.shippingAddress.line1}
@@ -335,12 +335,12 @@ function OrderDetailBody({ order, onChanged }: { order: AdminOrderDetail; onChan
 
       <NoteSection order={order} onChanged={onChanged} />
 
-      <section className="ad-order-section">
+      <section className="adm-order-section">
         <h3>{copy.orders.history}</h3>
-        <ol className="ad-history">
+        <ol className="adm-history">
           {order.history.map((event) => (
             <li key={`${event.at}-${event.label}`}>
-              <span className="ad-history-time">{formatDateTime(event.at)}</span>
+              <span className="adm-history-time">{formatDateTime(event.at)}</span>
               <span>{event.label}</span>
             </li>
           ))}
@@ -382,15 +382,15 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
 
   if (!order.payment) return null
   return (
-    <section className="ad-order-section" data-hook="proof">
+    <section className="adm-order-section" data-hook="proof">
       <h3>{copy.orders.slipViewer}</h3>
-      <p className="ad-muted">
+      <p className="adm-muted">
         {copy.orders.payment}: {order.payment.provider} · {price(order.payment.amount)} ·{" "}
         {order.payment.status}
       </p>
       {order.proof ? (
         <>
-          <p className="ad-muted">
+          <p className="adm-muted">
             {copy.orders.proofStatus[order.proof.status]}
             {order.proof.declaredAmount
               ? ` · ${copy.orders.declared} ${price(order.proof.declaredAmount)}`
@@ -400,7 +400,7 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
           {proofUrl.data ? (
             <button
               type="button"
-              className="ad-slip-thumb"
+              className="adm-slip-thumb"
               onClick={() => setZoomOpen(true)}
               title={copy.orders.slipZoom}
             >
@@ -410,7 +410,7 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
             <Skeleton height="10rem" width="8rem" />
           )}
           {order.proof.status === "pending" ? (
-            <div className="ad-btn-row">
+            <div className="adm-btn-row">
               <Button size="sm" loading={approve.isPending} onClick={() => approve.mutate()}>
                 {copy.orders.approve}
               </Button>
@@ -423,12 +423,12 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
             open={zoomOpen}
             onClose={() => setZoomOpen(false)}
             title={copy.orders.slipViewer}
-            className="ad-slip-zoom"
+            className="adm-slip-zoom"
           >
             {proofUrl.data ? <img src={proofUrl.data.url} alt={copy.orders.slipViewer} /> : null}
           </Dialog>
           <Dialog open={rejectOpen} onClose={() => setRejectOpen(false)} title={copy.orders.reject}>
-            <div className="ad-form">
+            <div className="adm-form">
               <Field label={copy.orders.rejectReason} required>
                 {(props) => (
                   <Textarea
@@ -451,7 +451,7 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
           </Dialog>
         </>
       ) : (
-        <p className="ad-muted">{copy.orders.noProof}</p>
+        <p className="adm-muted">{copy.orders.noProof}</p>
       )}
     </section>
   )
@@ -479,9 +479,9 @@ function TransitionSection({
   )
   if (targets.length === 0) return null
   return (
-    <section className="ad-order-section" data-hook="transitions">
+    <section className="adm-order-section" data-hook="transitions">
       <h3>{copy.orders.transition}</h3>
-      <div className="ad-btn-row">
+      <div className="adm-btn-row">
         {targets.map((status) => (
           <Button
             key={status}
@@ -518,9 +518,9 @@ function ShipSection({ order, onChanged }: { order: AdminOrderDetail; onChanged:
   })
 
   return (
-    <section className="ad-order-section" data-hook="ship">
+    <section className="adm-order-section" data-hook="ship">
       <h3>{copy.orders.ship}</h3>
-      <div className="ad-form">
+      <div className="adm-form">
         <Field label={copy.orders.carrier} required>
           {(props) => (
             <Input {...props} value={carrier} onChange={(e) => setCarrier(e.target.value)} />
@@ -568,9 +568,9 @@ function NoteSection({ order, onChanged }: { order: AdminOrderDetail; onChanged:
     onError: (error) => toast(error.message, "error"),
   })
   return (
-    <section className="ad-order-section">
+    <section className="adm-order-section">
       <h3>{copy.orders.adminNote}</h3>
-      <div className="ad-form">
+      <div className="adm-form">
         <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         <Button
           size="sm"
