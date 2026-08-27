@@ -54,12 +54,12 @@ RESERVATION_TTL_HOURS = "24"
 # SETUP.md §6: Dashboard → Storage & Databases → Hyperdrive → your config id.
 [[env.production.hyperdrive]]
 binding = "HYPERDRIVE"
-id = "REPLACE_HYPERDRIVE_ID"
+id = "07c331f5227a43039b740f89248775b2"
 
 # SETUP.md §5: Dashboard → Storage & Databases → KV → namespace id.
 [[env.production.kv_namespaces]]
 binding = "KV"
-id = "REPLACE_KV_NAMESPACE_ID"
+id = "38c1b2bd1cff4de1a52fff8d2e0ae593"
 
 [[env.production.r2_buckets]]
 binding = "R2"
