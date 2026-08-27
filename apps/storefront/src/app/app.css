@@ -671,25 +671,11 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   display: grid;
   place-items: center;
   overflow: hidden;
+  /* The garden is drawn onto black; the section holds that ground itself so
+     there is never a flash of page background before the canvas arrives. */
+  background: var(--bloom-bg);
 }
-.sf-gate-grid {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  /* Matches the live cloth so the canvas handoff is seamless. */
-  color: var(--cloth-warp);
-  pointer-events: none;
-}
-/* Hidden once the live cloth canvas takes over (stage 8). */
-.sf-gate[data-cloth-live] .sf-gate-grid {
-  display: none;
-}
-.sf-gate-motif {
-  color: var(--cloth-thread);
-  overflow: visible;
-}
-.sf-gate-cloth {
+.sf-gate-field {
   position: absolute;
   inset: 0;
 }
@@ -698,7 +684,8 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   inset: 0;
   width: 100%;
   height: 100%;
-  touch-action: none;
+  /* Purely decorative: the garden takes no input, so it takes no pointer. */
+  pointer-events: none;
 }
 .sf-gate-panel {
   position: relative;
@@ -708,14 +695,6 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   justify-items: center;
   text-align: center;
   padding: var(--space-8) var(--space-4);
-  /* Drags pass through to the cloth; interactive children re-enable below. */
-  pointer-events: none;
-}
-.sf-gate-panel a,
-.sf-gate-panel form,
-.sf-gate-panel button,
-.sf-gate-panel input {
-  pointer-events: auto;
 }
 .sf-gate-logo {
   font-size: var(--text-xl);
@@ -740,6 +719,19 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 .sf-gate-nav-link:hover {
   color: var(--color-ink);
 }
+/* A phone held sideways leaves very little height. Lay the nav out in a row
+   and tighten the stack, so the shop link still lands above the fold instead
+   of pushing the panel past it. */
+@media (max-height: 560px) {
+  .sf-gate-panel {
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+  .sf-gate-nav {
+    grid-auto-flow: column;
+    gap: var(--space-4);
+  }
+}
 .sf-gate-social {
   display: flex;
   gap: var(--space-4);
@@ -749,13 +741,6 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 .sf-gate .sf-newsletter-form {
   justify-content: center;
 }
-.sf-gate-reset {
-  position: absolute;
-  right: var(--space-4);
-  bottom: var(--space-4);
-  z-index: 1;
-}
-
 /* ── product grid + card ──────────────────────────────────────────── */
 
 .sf-product-grid {
