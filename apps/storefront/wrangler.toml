@@ -22,8 +22,8 @@ workers_dev = false
 
 # SETUP.md §10: apex + www on your Cloudflare zone.
 routes = [
-  { pattern = "REPLACE_DOMAIN.com", custom_domain = true },
-  { pattern = "www.REPLACE_DOMAIN.com", custom_domain = true },
+  { pattern = "arthencloth.com", custom_domain = true },
+  { pattern = "www.arthencloth.com", custom_domain = true },
 ]
 
 [env.production.assets]
@@ -35,9 +35,9 @@ enabled = true
 
 [env.production.vars]
 ENVIRONMENT = "production"
-NEXT_PUBLIC_API_URL = "https://api.REPLACE_DOMAIN.com"
-NEXT_PUBLIC_CDN_BASE_URL = "https://cdn.REPLACE_DOMAIN.com"
-STOREFRONT_URL = "https://REPLACE_DOMAIN.com"
+NEXT_PUBLIC_API_URL = "https://api.arthencloth.com"
+NEXT_PUBLIC_CDN_BASE_URL = "https://cdn.arthencloth.com"
+STOREFRONT_URL = "https://arthencloth.com"
 # Optional anti-bot checkout (SETUP.md §14). NEXT_PUBLIC_* is inlined at build
 # time, so set it in the build environment (CI variable) rather than here.
 # NEXT_PUBLIC_TURNSTILE_SITE_KEY = "REPLACE_TURNSTILE_SITE_KEY"
