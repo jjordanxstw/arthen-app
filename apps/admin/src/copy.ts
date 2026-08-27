@@ -260,9 +260,9 @@ export const copy = {
       featuredOnly: "Featured reviews only",
       question: "FAQ entries shown",
       gateEffect: "Effect",
-      gateEffectCloth: "Interactive cloth",
+      gateEffectBloom: "Halftone flower field",
       gateEffectNone: "None (static panel)",
-      gateDensity: "Cloth density",
+      gateDensity: "Dot density",
       gateNavItems: "Nav items (one per row)",
       gateNavItemsHint:
         "Known items link automatically: shop, lookbook, archive, about, contact. Anything else links to /pages/<item>.",

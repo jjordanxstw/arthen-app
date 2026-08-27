@@ -3,8 +3,7 @@ import Link from "next/link"
 import { copy } from "@/copy"
 import { getSite } from "@/lib/site"
 import { NewsletterForm } from "../shared/NewsletterForm"
-import { ClothGate } from "./ClothGate"
-import { clothConfig } from "./cloth/config"
+import { BloomGate } from "./BloomGate"
 
 type GateContent = Extract<ResolvedHomeSection, { type: "gate" }>["content"]
 
@@ -26,48 +25,15 @@ const SOCIAL_LABELS: Record<string, string> = {
 
 /**
  * Full-viewport intro panel (spec stage 3.2). Server-rendered so the logo and
- * the shop link paint first and stay the LCP; the cloth canvas (stage 8)
- * mounts later behind it. The inline SVG thread grid doubles as the
- * reduced-motion / saveData / low-power fallback for the cloth effect.
+ * the shop link paint first and stay the LCP; the halftone garden (stage 8)
+ * draws itself in behind them afterwards. Its fallback is the bare black
+ * canvas the section already is — under saveData nothing else ever arrives.
  */
 export async function GateSection({ content }: { content: GateContent }) {
   const site = await getSite()
   return (
     <section className="sf-gate" data-section="gate">
-      <svg className="sf-gate-grid" aria-hidden="true" focusable="false">
-        <defs>
-          <pattern id="sf-gate-threads" width="28" height="28" patternUnits="userSpaceOnUse">
-            <path d="M28 0H0v28" fill="none" stroke="currentColor" strokeWidth="1" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#sf-gate-threads)" />
-        {/* Same motif the cloth stitches, dashed to read as thread. */}
-        <svg
-          className="sf-gate-motif"
-          aria-hidden="true"
-          focusable="false"
-          x={`${(clothConfig.motif.center[0] - clothConfig.motif.scale / 2) * 100}%`}
-          y={`${(clothConfig.motif.center[1] - clothConfig.motif.scale / 2) * 100}%`}
-          width={`${clothConfig.motif.scale * 100}%`}
-          height={`${clothConfig.motif.scale * 100}%`}
-          viewBox="0 0 100 100"
-          preserveAspectRatio="xMidYMid meet"
-        >
-          {clothConfig.motif.paths.map((d) => (
-            <path
-              key={d}
-              d={d}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeDasharray="2.5 3"
-              strokeLinecap="round"
-            />
-          ))}
-        </svg>
-      </svg>
-
-      <ClothGate effect={content.effect} density={content.clothDensity} />
+      <BloomGate effect={content.effect} density={content.density} />
 
       <div className="sf-gate-panel">
         <p className="sf-gate-logo">{site.brandName}</p>

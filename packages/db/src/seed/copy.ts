@@ -101,14 +101,14 @@ export const collection = {
 }
 
 export const homeContent = {
-  // Full-viewport intro panel, first thing on the page. `effect: "cloth"`
-  // arms the interactive canvas; the storefront degrades to the static SVG
-  // thread grid on its own under reduced-motion / saveData / low FPS.
+  // Full-viewport intro panel, first thing on the page. `effect: "bloom"`
+  // arms the halftone garden; the storefront drops to bare black on its own
+  // under saveData, and draws the garden in one frame under reduced motion.
   gate: {
-    effect: "cloth",
+    effect: "bloom",
     showSubscribe: true,
     navItems: ["shop", "lookbook", "archive", "about", "contact"],
-    clothDensity: "auto",
+    density: "auto",
   },
   hero: {
     imageKey: "content/hero-01.svg",
