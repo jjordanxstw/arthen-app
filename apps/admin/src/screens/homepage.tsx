@@ -446,10 +446,10 @@ function SectionDialog({
                 {(props) => (
                   <Select
                     {...props}
-                    value={(content.effect as string | undefined) ?? "cloth"}
+                    value={(content.effect as string | undefined) ?? "bloom"}
                     onChange={(e) => setContent({ ...content, effect: e.target.value })}
                   >
-                    <option value="cloth">{f.gateEffectCloth}</option>
+                    <option value="bloom">{f.gateEffectBloom}</option>
                     <option value="none">{f.gateEffectNone}</option>
                   </Select>
                 )}
@@ -458,8 +458,8 @@ function SectionDialog({
                 {(props) => (
                   <Select
                     {...props}
-                    value={(content.clothDensity as string | undefined) ?? "auto"}
-                    onChange={(e) => setContent({ ...content, clothDensity: e.target.value })}
+                    value={(content.density as string | undefined) ?? "auto"}
+                    onChange={(e) => setContent({ ...content, density: e.target.value })}
                   >
                     <option value="auto">auto</option>
                     <option value="low">low</option>
