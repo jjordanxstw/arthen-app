@@ -63,13 +63,13 @@ jobs:
           DATABASE_URL_PROD: ${{ secrets.DATABASE_URL_PROD }}
 
       - name: Deploy API
-        run: pnpm --filter @arthen/api deploy
+        run: pnpm --filter @arthen/api run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy storefront
-        run: pnpm --filter @arthen/storefront deploy
+        run: pnpm --filter @arthen/storefront run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -79,7 +79,7 @@ jobs:
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
 
       - name: Deploy admin
-        run: pnpm --filter @arthen/admin deploy
+        run: pnpm --filter @arthen/admin run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
