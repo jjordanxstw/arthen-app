@@ -101,6 +101,15 @@ export const collection = {
 }
 
 export const homeContent = {
+  // Full-viewport intro panel, first thing on the page. `effect: "cloth"`
+  // arms the interactive canvas; the storefront degrades to the static SVG
+  // thread grid on its own under reduced-motion / saveData / low FPS.
+  gate: {
+    effect: "cloth",
+    showSubscribe: true,
+    navItems: ["shop", "lookbook", "archive", "about", "contact"],
+    clothDensity: "auto",
+  },
   hero: {
     imageKey: "content/hero-01.svg",
     heading: "Drop 01 — the Varuna Pants",
