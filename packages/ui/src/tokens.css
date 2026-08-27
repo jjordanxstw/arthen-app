@@ -84,14 +84,13 @@
   --image-contrast: 1.04;
   --image-brightness: 0.96;
 
-  /* ── gate cloth — web threads + embroidery floss ──────
-     The weave is one flat grey-white by design (no two-tone, no fade).
-     Give warp/weft different values to bring back a denim twill look. */
-  --cloth-warp: oklch(0.42 0 0);
-  --cloth-warp-float: oklch(0.42 0 0);
-  --cloth-weft: oklch(0.42 0 0);
-  --cloth-thread: oklch(0.82 0.11 80); /* embroidery floss */
-  --cloth-thread-shadow: oklch(0.3 0.05 80); /* floss sitting proud of the cloth */
+  /* ── gate bloom — halftone garden on black ────────────
+     The dots are one flat off-white: the flowers are drawn in dot SIZE, not
+     in colour, so anything but a single ink breaks the halftone read. --glow
+     is the star a dot flares into on hover — keep it at or above --dot. */
+  --bloom-bg: oklch(0 0 0); /* pure black, no exceptions */
+  --bloom-dot: oklch(0.93 0 0);
+  --bloom-glow: oklch(1 0 0); /* a dot at the top of its twinkle */
 
   --container-max: 1600px;
   --duration-fast: 120ms;
