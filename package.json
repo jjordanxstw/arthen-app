@@ -20,7 +20,7 @@
     "db:studio": "pnpm --filter @arthen/db studio",
     "setup": "node scripts/setup.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
-    "deploy": "pnpm --filter @arthen/api deploy && pnpm --filter @arthen/storefront deploy && pnpm --filter @arthen/admin deploy"
+    "deploy": "pnpm --filter @arthen/api run deploy && pnpm --filter @arthen/storefront run deploy && pnpm --filter @arthen/admin run deploy"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.8",
