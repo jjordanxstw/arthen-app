@@ -9,11 +9,20 @@
 .ui-input,
 .ui-accordion-trigger,
 .ui-modal-close,
-.ui-checkbox-input {
+.ui-checkbox-input,
+.ui-listbox-trigger {
   font-family: var(--font-sans);
 }
 
-:where(.ui-button, .ui-input, .ui-select, .ui-accordion-trigger, .ui-modal-close, a):focus-visible,
+:where(
+  .ui-button,
+  .ui-input,
+  .ui-select,
+  .ui-accordion-trigger,
+  .ui-modal-close,
+  .ui-listbox-trigger,
+  a
+):focus-visible,
 .ui-checkbox-input:focus-visible + .ui-checkbox-box {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -26,7 +35,9 @@
   .ui-modal,
   .ui-accordion-chevron,
   .ui-toast,
-  .ui-skeleton {
+  .ui-skeleton,
+  .ui-listbox-trigger,
+  .ui-listbox-chevron {
     /* biome-ignore lint/complexity/noImportantStyles: reduced-motion must beat every transition */
     transition: none !important;
     /* biome-ignore lint/complexity/noImportantStyles: reduced-motion must beat every animation */
@@ -171,6 +182,88 @@
   translate: 0 -50%;
   pointer-events: none;
   color: var(--color-ink-muted);
+}
+/* Belt-and-braces for native popups on engines that ignore color-scheme. */
+.ui-select option {
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+/* ── Listbox (hand-rolled select-only combobox, APG pattern) ──────── */
+
+.ui-listbox {
+  position: relative;
+  display: block;
+}
+.ui-listbox-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  background: transparent;
+  color: var(--color-ink);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.ui-listbox-trigger:hover:not(:disabled) {
+  border-color: var(--color-ink-muted);
+}
+.ui-listbox-trigger:disabled {
+  background: var(--color-bg-subtle);
+  cursor: not-allowed;
+}
+.ui-listbox-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-listbox-chevron {
+  flex: none;
+  color: var(--color-ink-muted);
+  transition: rotate var(--duration-fast) var(--ease-out);
+}
+.ui-listbox-trigger[aria-expanded="true"] .ui-listbox-chevron {
+  rotate: 180deg;
+}
+.ui-listbox-popup {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  margin: 0;
+  margin-top: calc(var(--space-1) / 2);
+  padding: var(--space-1) 0;
+  list-style: none;
+  background: var(--color-bg-elevated);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-raised);
+  max-height: calc(var(--control-height) * 6);
+  overflow-y: auto;
+}
+.ui-listbox-option {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.ui-listbox-option[data-active] {
+  background: var(--color-bg-hover);
+}
+.ui-listbox-option[aria-selected="true"] {
+  background: var(--color-ink);
+  color: var(--color-ink-inverse);
 }
 
 /* ── Checkbox ─────────────────────────────────────────────────────── */

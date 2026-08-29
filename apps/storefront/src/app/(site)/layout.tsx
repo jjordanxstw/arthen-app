@@ -1,6 +1,8 @@
 import type { ReactNode } from "react"
 import { Footer } from "@/components/chrome/Footer"
 import { Header } from "@/components/chrome/Header"
+import { GrainOverlay } from "@/components/fx/GrainOverlay"
+import { SmoothScroll } from "@/components/fx/SmoothScroll"
 import { PageTransition } from "@/components/PageTransition"
 import { copy } from "@/copy"
 import { getSite } from "@/lib/site"
@@ -18,6 +20,8 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         <PageTransition>{children}</PageTransition>
       </main>
       <Footer site={site} />
+      <SmoothScroll />
+      <GrainOverlay />
     </>
   )
 }

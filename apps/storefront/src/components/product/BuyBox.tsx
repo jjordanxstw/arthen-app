@@ -74,7 +74,7 @@ export function BuyBox({ product }: { product: ProductDetail }) {
   }
 
   return (
-    <div className="sf-buybox" data-hook="buybox">
+    <div className="sf-buybox" data-hook="buybox" data-lenis-prevent>
       <h1 className="sf-buybox-name">{product.name}</h1>
       {product.subtitle ? <p className="sf-buybox-subtitle">{product.subtitle}</p> : null}
       <p className="sf-buybox-price">

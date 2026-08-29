@@ -12,12 +12,26 @@
   src: url("/fonts/geist-pixel-latin-400-normal.woff2") format("woff2");
 }
 
+@font-face {
+  font-family: "Geist Mono Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 :root {
   /* Storefront-only override — the shared tokens (packages/ui/tokens.css)
-     still point admin at Inter/JetBrains Mono. Geist Pixel ships one weight,
-     so block synthetic bold — a faux-bolded pixel font just looks blurry. */
-  --font-sans: "Geist Pixel", -apple-system, system-ui, sans-serif;
-  --font-mono: "Geist Pixel", ui-monospace, monospace;
+     still point admin at Inter/JetBrains Mono. Two voices:
+     display = Geist Pixel (single weight 400 — the brand speaking: headings,
+     nav, micro-labels, oversized numerals); body = Geist Mono Variable
+     (real 100–900 axis — paragraphs, forms, prices, data). Sans and mono
+     collapse into the same body face on purpose: the whole site is terminal.
+     Geist Pixel ships one weight, so block synthetic bold — a faux-bolded
+     pixel font just looks blurry. */
+  --font-display: "Geist Pixel", "Geist Mono Variable", ui-monospace, monospace;
+  --font-sans: "Geist Mono Variable", ui-monospace, monospace;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
   font-synthesis-weight: none;
 }
 
@@ -33,6 +47,19 @@
   ::view-transition-new(root) {
     animation-duration: var(--duration-base);
   }
+}
+
+/* ── site-wide fx layers ──────────────────────────────────────────── */
+
+/* Static film grain — one tiled texture, one composite layer, no animation. */
+.sf-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  pointer-events: none;
+  background-image: url("/textures/grain-96.png");
+  background-repeat: repeat;
+  opacity: var(--grain-opacity);
 }
 
 /* ── base ─────────────────────────────────────────────────────────── */
@@ -52,8 +79,6 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-normal);
-  /* ELSH is Geist Pixel's own axis (0 = crisp square pixels, no shading). */
-  font-variation-settings: "ELSH" 0;
 }
 
 img {
@@ -78,7 +103,10 @@ img {
 h1,
 h2,
 h3 {
-  font-weight: 500;
+  /* Headings speak in the display voice. Geist Pixel has exactly one
+     weight — hierarchy comes from size, tracking, and ink, never boldness. */
+  font-family: var(--font-display);
+  font-weight: 400;
   letter-spacing: var(--tracking-tightest);
   line-height: var(--leading-none);
   margin: 0;
@@ -202,8 +230,57 @@ a {
   }
 }
 
+/* ── fx primitives ────────────────────────────────────────────────── */
+
+/* Single-flower canvas (StippleVignette) — the host box gives it a size. */
+.sf-vignette {
+  pointer-events: none;
+}
+.sf-vignette-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Dithered photograph: the shader sits over the real image and gets out of
+   the way — reveal fades it off after a beat, hover brings it under the
+   cursor only. Reduced motion never mounts the shader at all. */
+.sf-dither {
+  position: relative;
+  display: block;
+}
+.sf-dither-shader {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sf-dither[data-treatment="reveal"] .sf-dither-shader {
+  opacity: 1;
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+.sf-dither[data-treatment="reveal"][data-resolved] .sf-dither-shader {
+  opacity: 0;
+}
+.sf-dither[data-treatment="hover"] .sf-dither-shader {
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+@media (hover: hover) {
+  .sf-dither[data-treatment="hover"]:hover .sf-dither-shader {
+    opacity: 1;
+  }
+}
+
 /* ── states ───────────────────────────────────────────────────────── */
 
+/* One frame, four voices — every state opens with a lowercase mono code
+   line, like a record in the archive reporting its own condition.
+   empty    a dashed outline with nothing kept inside it
+   error    a danger-edged terminal report with a retry
+   success  confirmation, not celebration
+   notfound no box at all — an oversized pixel code over a wilting record */
 .sf-state {
   display: grid;
   gap: var(--space-4);
@@ -216,12 +293,52 @@ a {
 }
 .sf-state--error {
   border-color: var(--color-danger);
+  background: transparent;
 }
 .sf-state--success {
   border-color: var(--color-success);
 }
 .sf-state--empty {
+  border-style: dashed;
+  background: transparent;
   color: var(--color-ink-muted);
+}
+.sf-state-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  color: var(--color-ink-faint);
+}
+.sf-state--error .sf-state-code {
+  color: var(--color-danger);
+}
+
+.sf-state--notfound {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding-block: var(--space-16);
+  max-width: none;
+  min-height: 60svh;
+  align-content: center;
+}
+.sf-state--notfound .sf-vignette {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+}
+.sf-notfound-code {
+  font-family: var(--font-display);
+  font-size: min(var(--text-5xl), 22vw);
+  line-height: var(--leading-none);
+  letter-spacing: var(--tracking-tightest);
+  position: relative;
+}
+.sf-state--notfound h1,
+.sf-state--notfound p,
+.sf-state--notfound a {
+  position: relative;
 }
 
 /* ── header ───────────────────────────────────────────────────────── */
@@ -1230,9 +1347,13 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   letter-spacing: var(--tracking-widest);
   text-transform: lowercase;
 }
-.sf-filter .ui-input {
+.sf-filter .ui-input,
+.sf-filter .ui-listbox-trigger {
   height: var(--control-height-sm);
   font-size: var(--text-sm);
+}
+.sf-filter .ui-listbox {
+  min-width: calc(var(--space-32) + var(--space-4));
 }
 
 /* ── cart / summary ───────────────────────────────────────────────── */
@@ -1811,13 +1932,43 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 /* ── micro-interactions ───────────────────────────────────────────── */
 
 /* Scroll-linked reveal: armed only by JS on motion-ok devices; the default
-   (no JS, reduced motion) is fully visible content. */
-[data-reveal-armed] [data-section] {
+   (no JS, reduced motion) is fully visible content. [data-section] is the
+   home page's grid; [data-reveal] opts any element in on any page. */
+[data-reveal-armed] [data-section],
+[data-reveal-armed] [data-reveal] {
   transition:
     opacity var(--duration-base) var(--ease-out),
     translate var(--duration-base) var(--ease-out);
 }
-[data-reveal-armed] [data-section]:not([data-revealed]) {
+[data-reveal-armed] [data-section]:not([data-revealed]),
+[data-reveal-armed] [data-reveal]:not([data-revealed]) {
   opacity: 0;
   translate: 0 var(--space-2);
+}
+/* Staggered children: a revealed parent releases its rows one beat apart. */
+[data-reveal-armed] [data-reveal-stagger] > * {
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    translate var(--duration-base) var(--ease-out);
+  transition-delay: calc(var(--duration-fast) * var(--reveal-index, 0) / 2);
+}
+[data-reveal-armed] [data-reveal-stagger]:not([data-revealed]) > * {
+  opacity: 0;
+  translate: 0 var(--space-2);
+}
+
+/* Lenis smooth scroll (window mode) — recommended structural rules only. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  /* biome-ignore lint/complexity/noImportantStyles: Lenis owns the scroll loop — native smooth scrolling underneath it double-animates */
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
 }
