@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic"
 import Image, { type ImageProps } from "next/image"
-import { useEffect, useRef, useState } from "react"
+import { Component, type ReactNode, useEffect, useRef, useState } from "react"
 import { hasSaveData, prefersReducedMotion, useIdleArmed } from "./motion-guards"
 
 const ImageDithering = dynamic(
@@ -28,10 +28,38 @@ const ImageDithering = dynamic(
  * closed to the plain photograph.
  */
 let shaderSlotTaken = false
+let webglSupport: boolean | null = null
+
+/** paper-shaders THROWS without WebGL — probe before ever mounting one. */
+export function supportsWebGL(): boolean {
+  if (webglSupport !== null) return webglSupport
+  try {
+    const canvas = document.createElement("canvas")
+    webglSupport = Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"))
+  } catch {
+    webglSupport = false
+  }
+  return webglSupport
+}
+
+/**
+ * Last line of defence: a shader that still manages to throw (driver bugs,
+ * lost contexts) disappears instead of taking the page's error boundary —
+ * the plain photograph underneath always stands.
+ */
+export class ShaderBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
 
 /** The page's single WebGL slot — shared with every other shader surface. */
 export function acquireShaderSlot(): boolean {
-  if (shaderSlotTaken) return false
+  if (shaderSlotTaken || !supportsWebGL()) return false
   shaderSlotTaken = true
   return true
 }
@@ -145,15 +173,17 @@ export function DitheredImage({
     >
       <Image {...imageProps} />
       {element ? (
-        <ImageDithering
-          className="sf-dither-shader"
-          image={element}
-          fit="cover"
-          type="4x4"
-          size={2}
-          colorSteps={3}
-          originalColors
-        />
+        <ShaderBoundary>
+          <ImageDithering
+            className="sf-dither-shader"
+            image={element}
+            fit="cover"
+            type="4x4"
+            size={2}
+            colorSteps={3}
+            originalColors
+          />
+        </ShaderBoundary>
       ) : null}
     </span>
   )

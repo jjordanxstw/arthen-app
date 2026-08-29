@@ -43,7 +43,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) setItems(JSON.parse(raw) as CartItem[])
+      if (raw) {
+        const parsed = JSON.parse(raw) as CartItem[]
+        // Valid JSON that is not an array is still corrupt storage.
+        if (Array.isArray(parsed)) setItems(parsed)
+      }
     } catch {
       // corrupt storage — start clean
     }
