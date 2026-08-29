@@ -26,7 +26,8 @@ export function RevealObserver({ children }: { children: ReactNode }) {
       if (target.hasAttribute("data-reveal-stagger")) {
         let index = 0
         for (const child of target.children) {
-          ;(child as HTMLElement).style.setProperty("--reveal-index", String(index))
+          // Capped so a long grid's tail never waits seconds to appear.
+          ;(child as HTMLElement).style.setProperty("--reveal-index", String(Math.min(index, 10)))
           index += 1
         }
       }

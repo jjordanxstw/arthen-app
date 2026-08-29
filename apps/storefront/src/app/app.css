@@ -369,6 +369,7 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   height: var(--header-height);
 }
 .sf-logo {
+  font-family: var(--font-display);
   font-size: var(--text-base);
   font-weight: 400;
   letter-spacing: var(--tracking-widest);
@@ -384,6 +385,7 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   translate: -50% 0;
 }
 .sf-nav-link {
+  font-family: var(--font-display);
   font-size: var(--text-2xs);
   font-weight: 400;
   text-decoration: none;
@@ -473,6 +475,7 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   }
 }
 .sf-footer-logo {
+  font-family: var(--font-display);
   font-size: var(--text-base);
   font-weight: 400;
   letter-spacing: var(--tracking-widest);
@@ -503,6 +506,7 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   color: var(--color-ink);
 }
 .sf-footer-heading {
+  font-family: var(--font-display);
   font-size: var(--text-2xs);
   font-weight: 400;
   letter-spacing: var(--tracking-widest);
@@ -517,6 +521,19 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   font-size: var(--text-sm);
   color: var(--color-ink-muted);
   margin-top: var(--space-4);
+}
+/* The archive signs off: the wordmark at landscape scale, faint, pixel. */
+.sf-footer-wordmark {
+  font-family: var(--font-display);
+  font-size: min(var(--text-5xl), 14vw);
+  line-height: var(--leading-none);
+  letter-spacing: var(--tracking-tightest);
+  text-transform: lowercase;
+  color: var(--color-ink-faint);
+  padding-block: var(--space-8) var(--space-4);
+  overflow: hidden;
+  white-space: nowrap;
+  user-select: none;
 }
 .sf-footer-bottom {
   display: flex;
@@ -926,6 +943,19 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   letter-spacing: var(--tracking-widest);
   text-transform: lowercase;
 }
+.sf-card-index {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  padding: 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+  background: color-mix(in oklch, var(--color-bg) 70%, transparent);
+}
 .sf-card-placeholder {
   display: block;
   width: 100%;
@@ -1061,6 +1091,20 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   .sf-buybox::-webkit-scrollbar {
     display: none;
   }
+}
+/* The specimen sheet's letterhead: record number and status, then the name. */
+.sf-spec-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: lowercase;
+  color: var(--color-ink-faint);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 .sf-buybox-name {
   font-size: var(--text-2xl);
@@ -1222,14 +1266,20 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 .sf-moq-bar {
   height: var(--space-2);
   background: var(--color-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-none);
   overflow: hidden;
 }
 .sf-moq-fill {
   display: block;
   height: 100%;
-  background: var(--color-accent);
-  border-radius: var(--radius-full);
+  /* Discrete pixel blocks, not a smooth fill — progress counted in units. */
+  background: repeating-linear-gradient(
+    to right,
+    var(--color-accent) 0,
+    var(--color-accent) calc(var(--space-2) - var(--border-width)),
+    var(--color-bg) calc(var(--space-2) - var(--border-width)),
+    var(--color-bg) var(--space-2)
+  );
   transition: width var(--duration-base) var(--ease-out);
 }
 .sf-moq-explainer {
@@ -1272,61 +1322,136 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 /* ── collections ──────────────────────────────────────────────────── */
 
 .sf-collection-hero {
+  /* The box is reserved before the image arrives — the hero must never
+     push the page down as it loads (CLS debt, handoff §Performance). */
+  aspect-ratio: 20 / 9;
   max-height: 55vh;
   overflow: hidden;
 }
 .sf-collection-hero-image {
   width: 100%;
+  height: 100%;
   object-fit: cover;
 }
 .sf-collection-header {
   display: grid;
   gap: var(--space-3);
 }
+.sf-drawer-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  color: var(--color-ink-faint);
+}
 .sf-collection-description {
   color: var(--color-ink-muted);
   max-width: 60ch;
 }
-.sf-collection-list {
+/* ── archive index — every collection as a record row ─────────────── */
+
+.sf-archive-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.sf-archive-count {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  color: var(--color-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.sf-archive-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
 }
-@media (min-width: 768px) {
-  .sf-collection-list {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-.sf-collection-card {
-  position: relative;
+.sf-archive-row {
   display: grid;
-  min-height: calc(var(--space-32) * 2);
-  align-items: end;
-  background: var(--color-bg-subtle);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: var(--space-4);
+  row-gap: var(--space-2);
+  padding-block: var(--space-6);
+  border-bottom: var(--border-width) solid var(--color-border);
   text-decoration: none;
+  color: var(--color-ink);
 }
-.sf-collection-image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+.sf-archive-index {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-ink-faint);
+  font-variant-numeric: tabular-nums;
+  align-self: start;
+  padding-top: var(--space-2);
+}
+.sf-archive-name {
+  font-family: var(--font-display);
+  font-size: min(var(--text-4xl), 9vw);
+  line-height: var(--leading-none);
+  letter-spacing: var(--tracking-tightest);
+  overflow-wrap: anywhere;
+  transition: translate var(--duration-base) var(--ease-out);
+}
+.sf-archive-row:hover .sf-archive-name,
+.sf-archive-row:focus-visible .sf-archive-name {
+  translate: var(--space-2) 0;
+}
+.sf-archive-meta {
+  grid-column: 2 / -1;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-ink-muted);
+  max-width: 60ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-archive-thumb {
+  width: calc(var(--space-16) + var(--space-4));
+  height: auto;
+  aspect-ratio: 4 / 5;
   object-fit: cover;
+  filter: contrast(var(--image-contrast)) brightness(var(--image-brightness));
 }
-.sf-collection-name {
-  position: relative;
-  padding: var(--space-4) var(--space-6);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  background: linear-gradient(
-    to top,
-    color-mix(in oklch, var(--color-bg) 85%, transparent),
-    transparent
-  );
-  width: 100%;
+
+/* The fixed preview plate — hover-capable desktops only. The shader inside
+   is the page's single WebGL spend; phones never pay for it. */
+.sf-archive-preview {
+  display: none;
+}
+@media (hover: hover) and (min-width: 1024px) {
+  .sf-archive-thumb {
+    display: none;
+  }
+  .sf-archive-preview {
+    display: block;
+    position: fixed;
+    right: var(--space-8);
+    top: 50%;
+    translate: 0 -50%;
+    width: min(var(--space-64) + var(--space-32), 28vw);
+    aspect-ratio: 4 / 5;
+    pointer-events: none;
+    z-index: 40;
+    background: var(--color-bg-subtle);
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--ease-out);
+    overflow: hidden;
+  }
+  .sf-archive-preview[data-active] {
+    opacity: 1;
+  }
+  .sf-archive-preview-image {
+    object-fit: cover;
+    filter: contrast(var(--image-contrast)) brightness(var(--image-brightness));
+  }
 }
 
 .sf-filterbar {
@@ -1379,13 +1504,26 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   display: grid;
   gap: var(--space-4);
 }
+/* Manifest lines: numbered rows over dashed rules — a packing slip, not a
+   shopping basket. The drawer and the order page reuse these rows without
+   the number column, so only the cart page widens the grid. */
 .sf-cart-line {
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: var(--space-4);
   align-items: start;
   padding-bottom: var(--space-4);
-  border-bottom: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) dashed var(--color-border);
+}
+.sf-cart-lines--page .sf-cart-line {
+  grid-template-columns: auto auto 1fr auto;
+}
+.sf-cart-line-num {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-ink-faint);
+  font-variant-numeric: tabular-nums;
+  padding-top: var(--space-1);
 }
 .sf-cart-line-image {
   background: var(--color-bg-subtle);
@@ -1415,20 +1553,23 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   justify-items: end;
 }
 
+/* The manifest total block: no card, no fill — a receipt ruled off from the
+   page with one strong line, everything tabular underneath. */
 .sf-summary {
   display: grid;
   gap: var(--space-4);
-  padding: var(--space-6);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
+  padding-top: var(--space-6);
+  border-top: var(--border-width) solid var(--color-border-strong);
 }
 .sf-summary--sticky {
   position: sticky;
   top: calc(var(--header-height) + var(--space-4));
 }
 .sf-summary-title {
-  font-size: var(--text-lg);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  letter-spacing: var(--tracking-wide);
+  text-transform: lowercase;
 }
 .sf-summary-items {
   list-style: none;
@@ -1502,9 +1643,13 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 
 /* ── checkout ─────────────────────────────────────────────────────── */
 
+/* The transmission: three numbered blocks filed in order. The numbering is
+   a CSS counter — markup stays untouched, and so does the page's 98–100
+   Lighthouse score (no JS was added here; keep it that way). */
 .sf-checkout-form {
   display: grid;
   gap: var(--space-8);
+  counter-reset: transmission;
 }
 .sf-fieldset {
   border: none;
@@ -1514,10 +1659,25 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   gap: var(--space-4);
 }
 .sf-fieldset-legend {
-  font-size: var(--text-lg);
-  font-weight: 500;
-  padding: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  width: 100%;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  letter-spacing: var(--tracking-wide);
+  text-transform: lowercase;
+  padding: 0 0 var(--space-2);
   margin-bottom: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.sf-fieldset-legend::before {
+  counter-increment: transmission;
+  content: "0" counter(transmission) " //";
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  color: var(--color-ink-faint);
 }
 .sf-fieldset-hint {
   color: var(--color-ink-muted);
@@ -1529,7 +1689,8 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   color: var(--color-ink-muted);
   max-width: 60ch;
   padding: var(--space-4);
-  background: var(--color-bg-subtle);
+  background: transparent;
+  border: var(--border-width) dashed var(--color-border-strong);
   border-radius: var(--radius-md);
 }
 .sf-checkout-submit {
@@ -1621,10 +1782,13 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }
+/* The deadline is the loudest thing on the page: pixel numerals at display
+   size. Everything else on /pay stays calm. */
 .sf-pay-countdown-time {
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  line-height: var(--leading-none);
   color: var(--color-ink);
 }
 .sf-pay-countdown--expired {
@@ -1755,29 +1919,33 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
     text-align: center;
   }
 }
+/* Growth markers: the same plant at six ages, drawn in ink. Unreached
+   stages are faint outlines of what is still to come; the current stage
+   stands on a brighter baseline. No hue anywhere — state is contrast. */
 .sf-timeline-marker {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--space-6);
-  height: var(--space-6);
-  border-radius: var(--radius-full);
-  border: var(--border-width) solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-ink-inverse);
+  width: var(--space-8);
+  height: var(--space-8);
+  color: var(--color-ink-faint);
   flex: none;
 }
 .sf-timeline-step[data-reached] .sf-timeline-marker {
-  background: var(--color-success);
-  border-color: var(--color-success);
+  color: var(--color-ink);
+}
+.sf-timeline-step[data-current] .sf-timeline-marker {
+  border-bottom: var(--border-width) solid var(--color-ink);
 }
 .sf-timeline-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: lowercase;
+  color: var(--color-ink-faint);
 }
 .sf-timeline-step[data-reached] .sf-timeline-label {
   color: var(--color-ink);
-  font-weight: 500;
 }
 .sf-order-production {
   padding: var(--space-4);
@@ -1816,14 +1984,63 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 
 /* ── search / prose / misc ────────────────────────────────────────── */
 
+/* The command line: a bare prompt over one hairline. Focus is carried by
+   the row's border stepping up to full ink — the input itself is chromeless. */
 .sf-search-form {
+  display: block;
+}
+.sf-terminal-row {
   display: flex;
-  gap: var(--space-2);
-  max-width: calc(var(--container-max) / 3);
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border-strong);
+  padding-block: var(--space-3);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.sf-terminal-row:focus-within {
+  border-color: var(--color-ink);
+}
+.sf-terminal-prompt {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: var(--leading-none);
+  color: var(--color-ink-muted);
+}
+.sf-terminal-input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  padding: 0;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+}
+.sf-terminal-input::placeholder {
+  color: var(--color-ink-faint);
+}
+.sf-terminal-run {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: var(--space-2);
+  color: var(--color-ink-muted);
+  font-family: var(--font-display);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+}
+.sf-terminal-run:hover,
+.sf-terminal-run:focus-visible {
+  color: var(--color-ink);
 }
 .sf-search-count {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
   color: var(--color-ink-muted);
-  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .sf-prose {

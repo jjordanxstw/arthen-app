@@ -4,10 +4,21 @@ import type { SiteView } from "@arthen/contracts"
 import { IconCart, IconMenu, IconSearch, VisuallyHidden } from "@arthen/ui"
 import Link from "next/link"
 import { useEffect, useState } from "react"
+import { useScramble } from "@/components/fx/useScramble"
 import { copy } from "@/copy"
 import { CartDrawer } from "../cart/CartDrawer"
 import { useCart } from "../cart/CartProvider"
 import { MobileMenu } from "./MobileMenu"
+
+/** A nav link that dissolves into glyph noise under the pointer. */
+function NavLink({ href, label }: { href: string; label: string }) {
+  const ref = useScramble<HTMLAnchorElement>(label, "hover")
+  return (
+    <Link ref={ref} href={href} className="sf-nav-link">
+      {label}
+    </Link>
+  )
+}
 
 export function Header({ site }: { site: SiteView }) {
   const cart = useCart()
@@ -40,9 +51,7 @@ export function Header({ site }: { site: SiteView }) {
 
           <nav className="sf-nav" aria-label={copy.a11y.mainNav}>
             {site.nav.map((item) => (
-              <Link key={item.href} href={item.href} className="sf-nav-link">
-                {item.label}
-              </Link>
+              <NavLink key={item.href} href={item.href} label={item.label} />
             ))}
           </nav>
 

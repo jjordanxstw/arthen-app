@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Image from "next/image"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
+import { RevealObserver } from "@/components/fx/RevealObserver"
 import { ProductGrid } from "@/components/product/ProductGrid"
 import { FilterBar } from "@/components/shared/FilterBar"
 import { EmptyState } from "@/components/shared/states"
@@ -59,10 +60,16 @@ export default async function CollectionPage({ params, searchParams }: Props) {
 
       <div className="sf-container sf-page">
         <header className="sf-collection-header">
+          <p className="sf-drawer-label">
+            {copy.collections.drawerLabel(collection ? collection.slug : "all")}
+          </p>
           <h1 className="sf-page-title">{collection ? collection.name : copy.collections.all}</h1>
           {collection?.description ? (
             <p className="sf-collection-description">{collection.description}</p>
           ) : null}
+          <p className="sf-archive-count">
+            {copy.collections.specimenCount(products.items.length)}
+          </p>
         </header>
 
         <Suspense fallback={null}>
@@ -72,7 +79,9 @@ export default async function CollectionPage({ params, searchParams }: Props) {
         {products.items.length === 0 ? (
           <EmptyState title={copy.collections.empty} cta={copy.errors.backHome} href="/" />
         ) : (
-          <ProductGrid products={products.items} priorityCount={2} />
+          <RevealObserver>
+            <ProductGrid products={products.items} priorityCount={2} />
+          </RevealObserver>
         )}
       </div>
     </div>

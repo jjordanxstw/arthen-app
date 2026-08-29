@@ -29,6 +29,37 @@ const ImageDithering = dynamic(
  */
 let shaderSlotTaken = false
 
+/** The page's single WebGL slot — shared with every other shader surface. */
+export function acquireShaderSlot(): boolean {
+  if (shaderSlotTaken) return false
+  shaderSlotTaken = true
+  return true
+}
+export function releaseShaderSlot(): void {
+  shaderSlotTaken = false
+}
+
+/**
+ * Taint test: resolves an image the GPU is allowed to read, or rejects.
+ * A canvas that cannot read the pixels throws on getImageData, and WebGL
+ * would refuse the texture for the same reason.
+ */
+export function loadShaderImage(src: string): Promise<HTMLImageElement> {
+  const probe = new window.Image()
+  probe.crossOrigin = "anonymous"
+  probe.src = src
+  return probe.decode().then(() => {
+    const scratch = document.createElement("canvas")
+    scratch.width = 1
+    scratch.height = 1
+    const ctx = scratch.getContext("2d")
+    if (!ctx) throw new Error("no 2d context")
+    ctx.drawImage(probe, 0, 0, 1, 1)
+    ctx.getImageData(0, 0, 1, 1)
+    return probe
+  })
+}
+
 export type DitherTreatment = "reveal" | "hover"
 
 export function DitheredImage({
@@ -58,23 +89,9 @@ export function DitheredImage({
       if (!entries[0]?.isIntersecting) return
       observer.disconnect()
 
-      const probe = new window.Image()
-      probe.crossOrigin = "anonymous"
-      probe.src = img.currentSrc || img.src
-      probe
-        .decode()
-        .then(() => {
-          if (disposed || shaderSlotTaken) return
-          // Taint test: a canvas that cannot read the pixels throws here,
-          // and WebGL would refuse the texture for the same reason.
-          const scratch = document.createElement("canvas")
-          scratch.width = 1
-          scratch.height = 1
-          const ctx = scratch.getContext("2d")
-          if (!ctx) return
-          ctx.drawImage(probe, 0, 0, 1, 1)
-          ctx.getImageData(0, 0, 1, 1)
-          shaderSlotTaken = true
+      loadShaderImage(img.currentSrc || img.src)
+        .then((probe) => {
+          if (disposed || !acquireShaderSlot()) return
           holdsSlot.current = true
           setElement(probe)
         })

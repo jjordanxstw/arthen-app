@@ -66,6 +66,10 @@ export function Footer({ site }: { site: SiteView }) {
         </div>
       </div>
 
+      <div className="sf-container sf-footer-wordmark" aria-hidden="true">
+        {site.brandName}
+      </div>
+
       <div className="sf-container sf-footer-bottom">
         <p>
           © {year} {site.brandName}. {copy.footer.rights}
