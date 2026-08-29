@@ -9,9 +9,17 @@
  *
  * Colour comes from the token system; the spark sprite is built as a white
  * luminance mask and tinted through it, so the flare follows the theme.
+ *
+ * Every dot carries its own ink (`field.ink`), so a bloom is a mosaic rather
+ * than a flat plate. Neighbouring dots rarely share a colour, so nothing can
+ * be batched as a contiguous run — instead each pass buckets the dots it is
+ * about to draw by ink and lays one path per ink. That is a fill per palette
+ * entry, a fixed cost, rather than the fill per dot the naive version would
+ * cost; and the passes are small to begin with (the settled image lives in
+ * the layer, so only the pop, erase and twinkle edges are ever redrawn).
  */
 
-import type { bloomConfig } from "./config"
+import { BLOOM_INKS, type bloomConfig } from "./config"
 import type { DotField } from "./stipple"
 
 const TAU = Math.PI * 2
@@ -20,6 +28,8 @@ export interface BloomPalette {
   bg: string
   dot: string
   glow: string
+  /** One resolved colour per `BLOOM_INKS` entry, same order. */
+  inks: string[]
 }
 
 export function readPalette(canvas: HTMLCanvasElement): BloomPalette {
@@ -28,7 +38,42 @@ export function readPalette(canvas: HTMLCanvasElement): BloomPalette {
     const value = styles.getPropertyValue(name).trim()
     return value === "" ? styles.color : value
   }
-  return { bg: read("--bloom-bg"), dot: read("--bloom-dot"), glow: read("--bloom-glow") }
+  return {
+    bg: read("--bloom-bg"),
+    dot: read("--bloom-dot"),
+    glow: read("--bloom-glow"),
+    inks: BLOOM_INKS.map(read),
+  }
+}
+
+/** The ink one dot prints in, falling back to the flat default if unset. */
+function inkOf(palette: BloomPalette, ink: number): string {
+  return palette.inks[ink] || palette.dot
+}
+
+/**
+ * Buckets dots [from, to) by ink and hands each group to `cb` — one fill per
+ * colour present, whatever order the dots themselves are in.
+ *
+ * The buckets are rebuilt per call rather than cached: these ranges are the
+ * moving edges of the animation, a few hundred dots at most, and a cache
+ * keyed on a range that changes every frame would cost more than it saves.
+ */
+function forEachInk(
+  field: DotField,
+  from: number,
+  to: number,
+  cb: (dots: number[], ink: number) => void,
+): void {
+  if (to <= from) return
+  const groups = new Map<number, number[]>()
+  for (let k = from; k < to; k += 1) {
+    const ink = field.ink[k] as number
+    const bucket = groups.get(ink)
+    if (bucket) bucket.push(k)
+    else groups.set(ink, [k])
+  }
+  for (const [ink, dots] of groups) cb(dots, ink)
 }
 
 /**
@@ -81,7 +126,7 @@ function pop(t: number): number {
   return eased * (1 + 0.45 * Math.sin(Math.PI * t))
 }
 
-/** Writes dots [from, to) into the permanent layer — one path, one fill. */
+/** Writes dots [from, to) into the permanent layer — one path per flower's ink. */
 export function stamp(
   layer: CanvasRenderingContext2D,
   field: DotField,
@@ -89,17 +134,18 @@ export function stamp(
   to: number,
   palette: BloomPalette,
 ): void {
-  if (to <= from) return
-  layer.fillStyle = palette.dot
-  layer.beginPath()
-  for (let k = from; k < to; k += 1) {
-    const x = field.x[k] as number
-    const y = field.y[k] as number
-    const r = field.r[k] as number
-    layer.moveTo(x + r, y)
-    layer.arc(x, y, r, 0, TAU)
-  }
-  layer.fill()
+  forEachInk(field, from, to, (dots, ink) => {
+    layer.fillStyle = inkOf(palette, ink)
+    layer.beginPath()
+    for (const k of dots) {
+      const x = field.x[k] as number
+      const y = field.y[k] as number
+      const r = field.r[k] as number
+      layer.moveTo(x + r, y)
+      layer.arc(x, y, r, 0, TAU)
+    }
+    layer.fill()
+  })
 }
 
 /**
@@ -171,34 +217,39 @@ export function paint(
   const printed = Math.min(settled, field.count - erasing)
   const popMs = Math.max(config.reveal.popMs, 1)
 
-  // ── dots still landing, and dots on their way out — one path each ────
-  ctx.fillStyle = palette.dot
+  // ── dots still landing, and dots on their way out — one path per flower ──
   if (revealed > settled) {
-    ctx.beginPath()
-    for (let k = settled; k < revealed; k += 1) {
-      const t = Math.min(1, (elapsed - (field.appearAt[k] as number)) / popMs)
-      const r = (field.r[k] as number) * pop(t)
-      if (r <= 0.01) continue
-      const x = field.x[k] as number
-      const y = field.y[k] as number
-      ctx.moveTo(x + r, y)
-      ctx.arc(x, y, r, 0, TAU)
-    }
-    ctx.fill()
+    forEachInk(field, settled, revealed, (dots, ink) => {
+      ctx.fillStyle = inkOf(palette, ink)
+      ctx.beginPath()
+      for (const k of dots) {
+        const t = Math.min(1, (elapsed - (field.appearAt[k] as number)) / popMs)
+        const r = (field.r[k] as number) * pop(t)
+        if (r <= 0.01) continue
+        const x = field.x[k] as number
+        const y = field.y[k] as number
+        ctx.moveTo(x + r, y)
+        ctx.arc(x, y, r, 0, TAU)
+      }
+      ctx.fill()
+    })
   }
   if (erasing > cleared) {
-    ctx.beginPath()
-    for (let k = field.count - erasing; k < field.count - cleared; k += 1) {
-      const t = Math.min(1, (eraseElapsed - (field.vanishAt[k] as number)) / popMs)
-      // Straight back down the way it came in, without the overshoot.
-      const r = (field.r[k] as number) * (1 - t) ** 2
-      if (r <= 0.01) continue
-      const x = field.x[k] as number
-      const y = field.y[k] as number
-      ctx.moveTo(x + r, y)
-      ctx.arc(x, y, r, 0, TAU)
-    }
-    ctx.fill()
+    forEachInk(field, field.count - erasing, field.count - cleared, (dots, ink) => {
+      ctx.fillStyle = inkOf(palette, ink)
+      ctx.beginPath()
+      for (const k of dots) {
+        const t = Math.min(1, (eraseElapsed - (field.vanishAt[k] as number)) / popMs)
+        // Straight back down the way it came in, without the overshoot.
+        const r = (field.r[k] as number) * (1 - t) ** 2
+        if (r <= 0.01) continue
+        const x = field.x[k] as number
+        const y = field.y[k] as number
+        ctx.moveTo(x + r, y)
+        ctx.arc(x, y, r, 0, TAU)
+      }
+      ctx.fill()
+    })
   }
 
   if (!spark || state.quiet) return
@@ -259,26 +310,40 @@ export function paint(
     }
 
     // Swell, in a few alpha steps so this stays a handful of fills however
-    // many dots happen to be lit. (Set explicitly: on a finished garden the
-    // pop pass above never ran, so fillStyle would still be the background.)
-    ctx.fillStyle = palette.dot
-    const steps = 4
-    for (let step = 0; step < steps; step += 1) {
-      ctx.globalAlpha = ((step + 1) / steps) * 0.62
-      ctx.beginPath()
-      let drew = false
-      for (let i = 0; i < lit.length; i += 2) {
-        const env = lit[i + 1] as number
-        if (Math.min(steps - 1, Math.floor(env * steps)) !== step) continue
-        const k = lit[i] as number
-        const x = field.x[k] as number
-        const y = field.y[k] as number
-        const r = (field.r[k] as number) * (1 + (tw.swell - 1) * env)
-        ctx.moveTo(x + r, y)
-        ctx.arc(x, y, r, 0, TAU)
-        drew = true
+    // many dots happen to be lit — grouped by flower first, since the swell
+    // is the same printed dot growing, in its own flower's ink, not a flash
+    // to white.
+    const byInk = new Map<number, number[]>()
+    for (let i = 0; i < lit.length; i += 2) {
+      const k = lit[i] as number
+      const ink = field.ink[k] as number
+      let bucket = byInk.get(ink)
+      if (!bucket) {
+        bucket = []
+        byInk.set(ink, bucket)
       }
-      if (drew) ctx.fill()
+      bucket.push(k, lit[i + 1] as number)
+    }
+    const steps = 4
+    for (const [ink, dots] of byInk) {
+      ctx.fillStyle = inkOf(palette, ink)
+      for (let step = 0; step < steps; step += 1) {
+        ctx.globalAlpha = ((step + 1) / steps) * 0.62
+        ctx.beginPath()
+        let drew = false
+        for (let i = 0; i < dots.length; i += 2) {
+          const env = dots[i + 1] as number
+          if (Math.min(steps - 1, Math.floor(env * steps)) !== step) continue
+          const k = dots[i] as number
+          const x = field.x[k] as number
+          const y = field.y[k] as number
+          const r = (field.r[k] as number) * (1 + (tw.swell - 1) * env)
+          ctx.moveTo(x + r, y)
+          ctx.arc(x, y, r, 0, TAU)
+          drew = true
+        }
+        if (drew) ctx.fill()
+      }
     }
 
     // The brightest few also throw the four-point star.

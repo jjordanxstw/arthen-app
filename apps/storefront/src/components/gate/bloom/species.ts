@@ -33,6 +33,12 @@ export interface BloomPart {
   readonly tip: readonly [number, number]
   /** Ramp the tone radially out of the anchor instead of anchor → tip. */
   readonly radial?: boolean
+  /**
+   * What this part *is*, for the colour mixer — geometry cannot tell a leaf
+   * from a petal after the fact, and a green stem is the one thing the
+   * bouquet must never recolour. Absent means petal, which is most of them.
+   */
+  readonly role?: "green" | "core"
 }
 
 export interface Bloom {
@@ -213,6 +219,7 @@ function core(parts: BloomPart[], cx: number, cy: number, r: number, rand: () =>
     anchor: [cx, cy],
     tip: [cx + r, cy],
     radial: true,
+    role: "core",
   })
 }
 
@@ -265,6 +272,7 @@ const sprig: Species = (rand) => {
     to: 0.6,
     anchor: [0, 0],
     tip: crest,
+    role: "green",
   })
 
   // Leaves first — they sit lower on the stem than anything that blooms.
@@ -282,7 +290,7 @@ const sprig: Species = (rand) => {
       -side * 0.45,
       LEAF,
     )
-    parts.push({ poly, from: 0.92, to: 0.4, anchor: [lx, ly], tip })
+    parts.push({ poly, from: 0.92, to: 0.4, anchor: [lx, ly], tip, role: "green" })
   }
 
   // A bud on a short twig, still closed.
@@ -295,6 +303,7 @@ const sprig: Species = (rand) => {
     to: 0.55,
     anchor: [cx, cy],
     tip: [dx, dy],
+    role: "green",
   })
   parts.push({
     poly: ribbon(stalk(dx, dy, up + 0.35, 15, 0.1, 10), (t) => 5.5 * BROAD(t)),
@@ -347,28 +356,15 @@ const sprig: Species = (rand) => {
 }
 
 /**
- * A wide flare: a stubby stem under a bloom stretched sideways, finished with
- * long stamens thrown clear of the petals. The spread and the trailing wisps
- * are what make it read as motion rather than botany.
+ * A wide flare: a bloom stretched sideways with no stem, finished with long
+ * stamens thrown clear of the petals. The spread and the trailing wisps are
+ * what make it read as motion rather than botany.
  */
 const flare: Species = (rand) => {
   const parts: BloomPart[] = []
   const up = -Math.PI / 2 + (rand() - 0.5) * 0.3
   const stem = stalk(0, 0, up, 46 + rand() * 14, (rand() - 0.5) * 0.35, 14)
-  const crest = along(stem, 1)
-  parts.push({
-    poly: ribbon(stem, (t) => 2.3 - 1.1 * t),
-    from: 0.9,
-    to: 0.62,
-    anchor: [0, 0],
-    tip: crest,
-  })
-
-  const [lx, ly] = along(stem, 0.4)
-  const leaf = limb(lx, ly, up + 1.3, 28 + rand() * 10, 7.5, -0.5, LEAF)
-  parts.push({ poly: leaf.poly, from: 0.92, to: 0.38, anchor: [lx, ly], tip: leaf.tip })
-
-  const [hx, hy] = crest
+  const [hx, hy] = along(stem, 1)
   const headR = 34 + rand() * 7
   core(parts, hx, hy, headR * 0.14, rand)
   ring(
@@ -421,27 +417,14 @@ const flare: Species = (rand) => {
 
 /**
  * A chrysanthemum crown: three rings of narrowing petals over a heavy core,
- * with a few long arcs escaping the mass. The densest of the three — it is
- * the one that pulls the halftone to near-solid at the centre.
+ * with a few long arcs escaping the mass, no stem. The densest of the three —
+ * it is the one that pulls the halftone to near-solid at the centre.
  */
 const crown: Species = (rand) => {
   const parts: BloomPart[] = []
   const up = -Math.PI / 2 + (rand() - 0.5) * 0.28
   const stem = stalk(0, 0, up, 58 + rand() * 16, (rand() - 0.5) * 0.36, 16)
-  const crest = along(stem, 1)
-  parts.push({
-    poly: ribbon(stem, (t) => 2.4 - 1.2 * t),
-    from: 0.9,
-    to: 0.6,
-    anchor: [0, 0],
-    tip: crest,
-  })
-
-  const [lx, ly] = along(stem, 0.34)
-  const leaf = limb(lx, ly, up - 1.2, 26 + rand() * 9, 7, 0.45, LEAF)
-  parts.push({ poly: leaf.poly, from: 0.92, to: 0.38, anchor: [lx, ly], tip: leaf.tip })
-
-  const [hx, hy] = crest
+  const [hx, hy] = along(stem, 1)
   const headR = 36 + rand() * 7
   const spin = rand() * TAU
   core(parts, hx, hy, headR * 0.16, rand)

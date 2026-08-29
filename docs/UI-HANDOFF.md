@@ -63,7 +63,7 @@ keep it that way.
 | Shape | `--radius-none/sm/md/full` (sm/md are 0 by design) `--border-width` |
 | Layout | `--container-max` `--header-height` `--control-height(-sm)` |
 | Effects | `--focus-ring` `--shadow-soft/raised` `--backdrop` `--image-contrast` `--image-brightness` |
-| Gate bloom | `--bloom-bg` (pure black — the garden is drawn on nothing else) `--bloom-dot` (one flat ink; the art is drawn in dot **size**, never in colour) `--bloom-glow` (a dot at the top of its twinkle) |
+| Gate bloom | `--bloom-bg` (pure black — the garden is drawn on nothing else) `--bloom-dot` (fallback ink) `--bloom-glow` (a dot at the top of its twinkle) · **the bouquet**, grouped by the role each plays in a bloom: `--bloom-ink-gold/amber/flame` (ember — the hot centre) `--bloom-ink-blush/rose/magenta/violet/periwinkle/cerulean/peach` (petal — a flower's body) `--bloom-ink-cream/ivory/white` (pale — the tips) `--bloom-ink-leaf/fern/moss` (leaf — stems, never recoloured) `--bloom-ink-teal/crimson/orchid` (spark — loud flecks). Roles are wired in `gate/bloom/config.ts` `palette` |
 | Motion | `--duration-fast/base/slow` `--ease-out` |
 
 Fonts are self-hosted (`public/fonts/` in each app): Inter Variable +
@@ -85,6 +85,22 @@ look however dense the flowers get. Three species — a round-petalled cosmos
 sprig, a wide flare with trailing stamens, and a spiky chrysanthemum crown —
 are dealt from a shuffled bag, so a small screen still shows all three and a
 large one repeats them evenly.
+
+The garden is the one place in the system that departs from "emphasis
+through contrast, never colour" (see Design intent, above). Tone is still
+carried by dot **size** — that is the halftone and it has not changed —
+but colour rides over it as a second, independent channel, dealt **per
+dot**: one bloom is a mosaic of many inks the way a pixel-art flower is,
+not a flat plate. Where a dot sits in its flower picks *odds* rather than a
+band — hot `ember` golds at the centre, the flower's own `petal` body
+through the middle, `pale` at the burning-out tips, plus rare loud `spark`
+flecks anywhere — and it is the overlap between those odds that reads as
+pixels instead of as a gradient. Each flower is dealt one dominant petal
+ink plus a couple of accents (`mix.bodyBias` keeps the dominant dominant,
+or the three average into grey and the flower stops having a colour at
+all), independently of species, so a repeated species is never a repeated
+palette. Stems and leaves are held out of the deal entirely and only ever
+dither between greens.
 
 Three things run on their own, no interaction needed:
 
@@ -120,12 +136,31 @@ links — one box around both hollows out the whole middle of a phone, while
 rows let flowers grow up the sides of the nav. Add a row and the clearing
 grows with it; nothing here is tuned to a viewport fraction.
 
+**A garden is always nine or ten flowers**, on a 27-inch monitor and on a
+phone alike. The count is fixed and the *size* is what gives way: the plots
+are chosen farthest-first out of a pool two-and-a-half times their number, and
+the closest pair that comes out of that sets one size ceiling for all of them.
+One ceiling rather than clipping each flower to its neighbours in turn — that
+is what used to leave a runt standing beside a full-grown flower, and a runt
+of an airy species reads as a smudge, not as a small flower. Flowers are also
+planted *off* the panel (`keepClear`), not merely faded out under it, so ten
+flowers means ten you can see rather than eight and two scatters of debris.
+
 **Responsive:** the breakpoint comes from the gate's own box, folding height
 in, so a phone held sideways is treated as the short viewport it is rather
-than as a tablet. The clearing is quoted for a roomy screen and scaled down
-below it. Mobile browsers fire `resize` as the address bar slides away, so a
-rebuild only happens when the box has actually changed — otherwise every
-scroll would restart the drawing.
+than as a tablet, and an iPad held sideways is still a tablet. Ten flowers
+sharing the screen is most of what holds their size — a third of the shorter
+side on a roomy screen — with `bloomCap` as the second ceiling underneath it:
+usually slack, it is what stops a phone (little room to spread ten flowers
+apart in) from growing them past what `keepClear` can then stand them off the
+panel by. The pitch follows from the count: a flower reads as a drawing at
+somewhere near fifty dots across, so the pitch is a flower's width divided by
+fifty, and it goes *finer* the smaller the screen even though a small
+screen's flowers are smaller too. The dot budget stays where it was — more
+flowers, each of them cheaper. The clearing is quoted for a roomy screen and
+scaled down below it. Mobile browsers fire `resize` as the address bar slides
+away, so a rebuild only happens when the box has actually changed —
+otherwise every scroll would restart the drawing.
 
 Behaviour already wired in: the shop link is visible without scrolling; the
 site header hides until first scroll while a gate is present; the garden is
@@ -140,22 +175,30 @@ RUNBOOK "Homepage gate hurting conversion".
 
 | Constant | What it changes |
 | --- | --- |
-| `lattice` (5 / 6 / 7 px) | The halftone pitch per breakpoint — distance between dot centres. The single biggest dial: lower is finer and heavier, higher is coarser, more graphic and much cheaper. The breakpoint comes from the gate's own box (height folded in), not the window. Admin "density" maps low→mobile, high→desktop. |
+| `lattice` (3 / 2.5 / 2.2 px) | The halftone pitch per breakpoint — distance between dot centres. Lower is finer and heavier, higher is coarser, more graphic and much cheaper. Read it against `bloomCount`: it is a flower's width divided by the ~50 dots one needs to read as a drawing. The breakpoint comes from the gate's own box (height folded in), not the window. Admin "density" maps low→mobile, high→desktop. |
 | `dotRadius` (0.5) | Dot radius at full ink, as a fraction of the pitch. 0.5 = dots touch in the darkest areas. |
 | `inkGamma` (0.6) | The ink → radius curve. Below 1 fattens mid-tones (contrasty); above 1 thins them (delicate). |
 | `inkFloor` (0.06) / `dotFloorPx` (0.4) | When a cell is too faint to print, and the smallest speck that still prints. |
 | `superSample` (3) | Ink samples per cell, per axis. Raise for smoother tone, lower to build faster. |
-| `plotSize` (300/270/225) | The viewport is cut into plots roughly this wide; one flower grows in each. **This is the flower count dial** — larger plots, fewer and bigger flowers. |
-| `bloomScale` / `plotJitter` / `tilt` | Size range within a plot, how far a flower wanders off its plot centre, and the tilt spread. Nothing grows perfectly upright. |
-| `bloomCount` (3…28) | Hard caps, so a phone and an ultrawide both behave. |
+| `plotSize` (250/180/115) | How wide the *candidate* plots are cut. Not the count dial any more — the flowers are chosen out of this pool, so it only sets the texture of the placement: coarse and regimented, or fine and free. |
+| `plotPool` (2.6) | Candidate plots per flower. 1 is the bare grid; above it, the freedom to walk away from the panel and from each other. |
+| `keepClear` (0.42 → 0) | How far a flower's centre must stand off a panel row before it is planted, as a fraction of `bloomCap`, tried in turn until enough plots survive. The last entry is the surrender: a screen whose panel leaves nowhere to stand takes the crowding over an empty garden. |
+| `bloomCap` (0.42/0.38/0.34) | Hard ceiling on a flower, as a fraction of the viewport's shorter side. The second ceiling under the spacing pass below — usually slack, it is what actually binds on a phone, where there is too little room to spread ten flowers wide apart. |
+| `bloomScale` (0.45…1) / `plotJitter` (0.2) / `tilt` (0.3) | How much smaller the shyest flower may be than the largest that fits — wide on purpose, so a garden reads as big and small flowers together rather than one size repeated — how far a flower wanders off its plot centre, and the tilt spread. Nothing grows perfectly upright. |
+| `bloomCount` (9…10) | **How many flowers a cycle plants** — a fixed count, re-rolled each cycle, not a cap. Raise it and every flower shrinks to make room. |
+| `packing.reach` (√½) / `spread` (0.52) | Spacing, and the main size dial now that the count is fixed. The closest pair in the garden sets one size ceiling for all of them. `reach` is the radius the check is made on and must be the box's half-*diagonal*: a flower's longest side is fitted to its size, so its corners stand 1.41x further out than a circle of size/2 accounts for — measuring on that circle is what let flowers clip corners. `spread` is the breathing room on top, as a multiple of that radius; below 1 it does not cause overlap, because the guaranteed-clear distance it is a fraction of is shared between both flowers in a pair, not owned by either. Lower it for a fuller garden, raise it for more air — either way the flowers stay clear of each other. |
+| `palette` (5 roles) | The bouquet a dot's ink is dealt from, grouped by role — see `--bloom-ink-*` in tokens.css and the token-reference table above. Add or remove a name in any role to retint; nothing else needs to change. |
+| `mix.bodyInks` (3) / `bodyBias` (0.62) | How many petal inks a flower is dealt, and how strongly the first of them dominates. Lower the bias for chaotic confetti flowers, raise it toward 1 for near-monochrome ones. Equal odds across three inks average into grey — that is what the bias exists to prevent. |
+| `mix.emberTo` (0.4) / `paleFrom` (0.56) / `body` (1.05) | Where the hot centre fades out, where the pale tips fade in, and the standing weight of the body against both. They deliberately overlap: clean zones read as a gradient, overlapping odds read as pixels. |
+| `mix.spark` (0.05) / `leafDither` (0.3) | Odds any dot comes out a loud `spark` instead, and odds a stem dot takes a different green. `spark: 0` turns the confetti off. |
 | `order` (`scatter`) | Which flower draws next: `scatter` (farthest from everything drawn so far — the artful one), `ground` (bottom up), `diagonal`, `spiral`, `random`. |
 | `clearing.padPx` (10) / `featherPx` (46) | The bare margin held around each measured panel row, and how far the ink takes to come back — which is also the corner radius of the hollow. Both 0 lets flowers grow over the text. |
 | `clearing.fullAtPx` (720) / `minScale` (0.45) | Above this shorter side the margins are quoted in full; below it they shrink toward `minScale`. On a phone the panel already takes most of the screen. |
-| `reveal.dotsPerSecond` (2600) | Drawing speed. Lower is slow and meditative, higher hurried. |
-| `reveal.bloomGapMs` / `popMs` / `startDelayMs` | The beat between flowers, how long one dot takes to press itself down, and the pause before anything starts. |
+| `reveal.dotsPerSecond` (5200) | Drawing speed. Lower is slow and meditative, higher hurried. Tuned against the *current* flower size — bigger flowers and a finer mobile lattice both mean more dots per garden than an older rate was set for. |
+| `reveal.bloomGapMs` (90) / `popMs` (260) / `startDelayMs` (150) | The beat between flowers, how long one dot takes to press itself down, and the pause before anything starts. |
 | `reveal.headGlow` (60) | How many dots at the drawing edge burn bright. |
 | `cycle.loop` (true) / `holdMs` (6000) / `pauseMs` (800) | Whether the garden loops at all, how long the full field holds before it starts to go, and how long the screen stays empty before it is drawn again. |
-| `cycle.eraseDotsPerSecond` (3400) / `eraseGapMs` (120) | How fast it comes apart, and the beat between flowers. Undoing should feel quicker than doing; 0 reuses the drawing rate. |
+| `cycle.eraseDotsPerSecond` (6800) / `eraseGapMs` (60) | How fast it comes apart, and the beat between flowers. Undoing should feel quicker than doing; 0 reuses the drawing rate. |
 | `cycle.replant` (true) | A fresh garden each time round instead of redrawing the same one. |
 | `twinkle.share` (0.6) | Fraction of dots that ever twinkle. 0 turns the sky off. |
 | `twinkle.cycleMs` (13000) / `flashMs` (900) / `jitter` (0.55) | How long before a dot's turn comes round, how long one flare lasts, and the per-dot spread on that length — the spread is what stops any two matching. |

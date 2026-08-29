@@ -137,13 +137,17 @@ export function BloomGate({
         // short viewport, not a tablet.
         const bp = resolveBreakpoint(density, width, height)
         const spacing = bloomConfig.lattice[bp]
+        // The same rows twice: the garden plants around them, and the stipple
+        // fades whatever still reaches them.
+        const panel = readPanelRows()
         const plots = planGarden(
           width,
           height,
-          bloomConfig.plotSize[bp],
+          bp,
           bloomConfig,
           SPECIES.length,
           0x5eed + generation * 0x9e37,
+          panel,
         )
         field = stipple.buildField(
           plots,
@@ -151,7 +155,7 @@ export function BloomGate({
           { width, height, spacing },
           scratch,
           bloomConfig,
-          readPanelRows(),
+          panel,
         )
         palette = renderer.readPalette(canvas)
         spark = renderer.makeSpark(64, palette.glow)

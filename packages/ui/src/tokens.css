@@ -85,12 +85,47 @@
   --image-brightness: 0.96;
 
   /* ── gate bloom — halftone garden on black ────────────
-     The dots are one flat off-white: the flowers are drawn in dot SIZE, not
-     in colour, so anything but a single ink breaks the halftone read. --glow
-     is the star a dot flares into on hover — keep it at or above --dot. */
+     Tone is still carried by dot SIZE — that is the halftone trick and it
+     does not change. Colour is a second, independent channel laid over it:
+     every dot is dealt its own ink, so one bloom is a mosaic of many hues
+     the way a pixel-art flower is, rather than a flat spot-colour plate.
+     Which inks a flower draws from is dealt per flower, so no species is
+     fixed to a palette. Roles are wired in gate/bloom/config.ts `palette`:
+     ember = the hot centre, petal = the body, pale = the burning-out tips,
+     leaf = stems and leaves (never recoloured), spark = rare loud specks.
+     --dot is the fallback ink; --glow is a dot at the top of its twinkle. */
   --bloom-bg: oklch(0 0 0); /* pure black, no exceptions */
   --bloom-dot: oklch(0.93 0 0);
-  --bloom-glow: oklch(1 0 0); /* a dot at the top of its twinkle */
+  --bloom-glow: oklch(1 0 0);
+
+  /* ember — the core, hottest at the middle of a bloom */
+  --bloom-ink-gold: oklch(0.86 0.17 92);
+  --bloom-ink-amber: oklch(0.78 0.18 68);
+  --bloom-ink-flame: oklch(0.7 0.2 42);
+
+  /* petal — a flower's body, dealt two or three at a time */
+  --bloom-ink-blush: oklch(0.8 0.12 12);
+  --bloom-ink-rose: oklch(0.7 0.18 6);
+  --bloom-ink-magenta: oklch(0.65 0.22 348);
+  --bloom-ink-violet: oklch(0.62 0.19 305);
+  --bloom-ink-periwinkle: oklch(0.68 0.15 275);
+  --bloom-ink-cerulean: oklch(0.64 0.16 245);
+  --bloom-ink-peach: oklch(0.84 0.1 55);
+
+  /* pale — where petals burn out at the tips */
+  --bloom-ink-cream: oklch(0.94 0.06 95);
+  --bloom-ink-ivory: oklch(0.95 0.02 85);
+  --bloom-ink-white: oklch(0.99 0 0);
+
+  /* leaf — stems and leaves, held out of the bouquet on purpose */
+  --bloom-ink-leaf: oklch(0.66 0.15 145);
+  --bloom-ink-fern: oklch(0.55 0.13 155);
+  --bloom-ink-moss: oklch(0.72 0.14 128);
+
+  /* spark — the loud minority that makes the mosaic read as pixels */
+  --bloom-ink-teal: oklch(0.72 0.13 195);
+  --bloom-ink-crimson: oklch(0.58 0.22 22);
+  --bloom-ink-orchid: oklch(0.75 0.16 330);
 
   --container-max: 1600px;
   --duration-fast: 120ms;

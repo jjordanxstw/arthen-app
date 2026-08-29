@@ -67,11 +67,16 @@ describe("species", () => {
     }
   })
 
-  it("puts the stem first, so the reveal draws a plant and not a floating head", () => {
-    for (const species of SPECIES) {
+  it("only the daisy (sprig) grows a green stem — the rest are bare heads", () => {
+    const [sprig, ...headsOnly] = SPECIES
+    const daisy = sprig?.(seededRandom(11))
+    // The daisy roots its stem at the art origin, drawn before its bloom.
+    expect(daisy?.parts[0]?.anchor).toEqual([0, 0])
+    expect(daisy?.parts.some((p) => p.role === "green")).toBe(true)
+
+    for (const species of headsOnly) {
       const bloom = species(seededRandom(11))
-      // Every species roots its stem at the art origin.
-      expect(bloom.parts[0]?.anchor).toEqual([0, 0])
+      expect(bloom.parts.some((p) => p.role === "green")).toBe(false)
     }
   })
 
@@ -90,6 +95,8 @@ describe("breakpoints", () => {
   it("follows the viewport on auto", () => {
     expect(resolveBreakpoint("auto", 390, 844)).toBe("mobile")
     expect(resolveBreakpoint("auto", 800, 1180)).toBe("tablet")
+    // An iPad held sideways is a tablet, not a small desktop.
+    expect(resolveBreakpoint("auto", 1024, 768)).toBe("tablet")
     expect(resolveBreakpoint("auto", 1440, 900)).toBe("desktop")
     expect(resolveBreakpoint("auto", 2560, 1440)).toBe("desktop")
   })
