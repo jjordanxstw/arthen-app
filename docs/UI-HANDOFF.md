@@ -58,16 +58,63 @@ keep it that way.
 | Ink | `--color-ink` `--color-ink-muted` `--color-ink-faint` `--color-ink-inverse` |
 | Borders | `--color-border` `--color-border-strong` |
 | Accent + status | `--color-accent` (+`-hover`) `--color-success(-bg)` `--color-danger(-bg)` `--color-warn(-bg)` `--color-plate` (always-light plate: QR + payment slips — keep it light) |
-| Type | `--font-sans` `--font-mono` `--text-2xs…4xl` `--tracking-tightest/tight/normal/wide/widest` `--leading-none/tight/normal` |
+| Type | `--font-sans` `--font-mono` `--font-display` (the loud voice — storefront remaps it to Geist Pixel; everywhere else it falls back to sans) `--text-2xs…5xl` (`5xl` is for archive rows and the 404 only) `--tracking-tightest/tight/normal/wide/widest` `--leading-none/tight/normal` |
 | Space | `--space-1…64` (4px scale) |
 | Shape | `--radius-none/sm/md/full` (sm/md are 0 by design) `--border-width` |
 | Layout | `--container-max` `--header-height` `--control-height(-sm)` |
-| Effects | `--focus-ring` `--shadow-soft/raised` `--backdrop` `--image-contrast` `--image-brightness` |
+| Effects | `--focus-ring` `--shadow-soft/raised` `--backdrop` `--image-contrast` `--image-brightness` `--grain-opacity` (the site-wide static film grain) |
+| Light theme | one `[data-theme="light"]` block at the bottom of tokens.css — white canvas, near-black ink, `color-scheme: light`. Admin opts in via `<html data-theme="light">`; the storefront never sets the attribute and stays black. Only colour-ish values are redefined; scale/type/spacing are shared |
 | Gate bloom | `--bloom-bg` (pure black — the garden is drawn on nothing else) `--bloom-dot` (fallback ink) `--bloom-glow` (a dot at the top of its twinkle) · **the bouquet**, grouped by the role each plays in a bloom: `--bloom-ink-gold/amber/flame` (ember — the hot centre) `--bloom-ink-blush/rose/magenta/violet/periwinkle/cerulean/peach` (petal — a flower's body) `--bloom-ink-cream/ivory/white` (pale — the tips) `--bloom-ink-leaf/fern/moss` (leaf — stems, never recoloured) `--bloom-ink-teal/crimson/orchid` (spark — loud flecks). Roles are wired in `gate/bloom/config.ts` `palette` |
 | Motion | `--duration-fast/base/slow` `--ease-out` |
 
-Fonts are self-hosted (`public/fonts/` in each app): Inter Variable +
-JetBrains Mono Variable, latin subsets, preloaded. Both apps ship both.
+Fonts are self-hosted (`public/fonts/` in each app), latin subsets,
+preloaded. The two apps no longer share faces:
+
+- **Storefront** — two voices. *Display* = **Geist Pixel** (single weight
+  400, a static face — it has no variable axes, so never fake-bold it and
+  never lean on `font-weight` for hierarchy): headings, nav, micro-labels,
+  buttons, and oversized numerals (countdown, 404, archive rows). *Body* =
+  **Geist Mono Variable** (real 100–900 axis): paragraphs, forms, prices,
+  data. `--font-sans` and `--font-mono` both resolve to Geist Mono on
+  purpose — the whole site is terminal; the split that matters is
+  display vs body, carried by `--font-display`.
+- **Admin** — Inter Variable + JetBrains Mono Variable, unchanged, from
+  its own `public/fonts/`.
+
+## The archive layer (redesign systems)
+
+The storefront's concept is a **digital herbarium**: catalog pages are
+record surfaces (mono record numbers, oversized pixel names, imagery
+resolving out of dither), money pages are the archive's paperwork
+(terminal/receipt voice, minimal motion). Colour still lives only in the
+bloom engine.
+
+Three libraries joined the build — all client-only, loaded after idle via
+dynamic import, and none may appear in any route's initial chunk or the
+Cloudflare worker bundle:
+
+- **lenis** — window-mode smooth scroll (`fx/SmoothScroll.tsx`). Never on
+  `/checkout` or `/pay/*`; inner scrollers opt out with
+  `data-lenis-prevent`.
+- **gsap + @gsap/react** — reserved for scroll choreography; use `useGSAP`
+  in client components with in-effect dynamic `import()` only.
+- **@paper-design/shaders-react** — GPU image dithering. Hard rules: at
+  most **one live shader per page** (`acquireShaderSlot()` in
+  `fx/DitheredImage.tsx`), always behind the WebGL probe (the library
+  *throws* without WebGL) and a `ShaderBoundary`, and only over a real
+  `next/image` so LCP/CLS never depend on it.
+
+Every effect passes the shared guard chain in `fx/motion-guards.ts` —
+reduced motion, saveData, idle-armed — exactly as the gate does. The
+reusable pieces: `useScramble` (mount/inview/hover text resolve),
+`RevealObserver` (arms `[data-section]`, `[data-reveal]`, and staggered
+`[data-reveal-stagger]` anywhere), `StippleVignette` (one flower from the
+gate engine, `grow` or `wilt` — the 404's wilting record), `DitheredImage`
+(reveal/hover treatments), `GrainOverlay` (static grain, off the money
+pages), `GrowthGlyph` (the order timeline's pixel plant, `currentColor`
+only), and the `Listbox` primitive in `@arthen/ui` (hand-rolled APG
+select-only combobox — the storefront's dropdowns; admin keeps native
+selects).
 
 ## The gate + dot garden
 

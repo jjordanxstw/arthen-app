@@ -9,6 +9,7 @@ import {
   acquireShaderSlot,
   loadShaderImage,
   releaseShaderSlot,
+  ShaderBoundary,
 } from "@/components/fx/DitheredImage"
 import { hasSaveData, prefersReducedMotion, useIdleArmed } from "@/components/fx/motion-guards"
 import { useScramble } from "@/components/fx/useScramble"
@@ -142,15 +143,17 @@ export function ArchiveIndex({ items }: { items: CollectionView[] }) {
           />
         ) : null}
         {shaderEl && activeHero ? (
-          <ImageDithering
-            className="sf-dither-shader"
-            image={shaderEl}
-            fit="cover"
-            type="4x4"
-            size={2}
-            colorSteps={3}
-            originalColors
-          />
+          <ShaderBoundary>
+            <ImageDithering
+              className="sf-dither-shader"
+              image={shaderEl}
+              fit="cover"
+              type="4x4"
+              size={2}
+              colorSteps={3}
+              originalColors
+            />
+          </ShaderBoundary>
         ) : null}
       </div>
     </div>

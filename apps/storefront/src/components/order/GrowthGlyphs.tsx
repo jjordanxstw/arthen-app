@@ -108,6 +108,7 @@ export function GrowthGlyph({ step, size = 28 }: { step: string; size?: number }
       aria-hidden="true"
       focusable="false"
       shapeRendering="crispEdges"
+      fill="currentColor"
     >
       {art?.flatMap((row, y) =>
         [...row].map((cell, x) =>
