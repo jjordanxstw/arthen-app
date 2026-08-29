@@ -1,6 +1,6 @@
 "use client"
 
-import { Select } from "@arthen/ui"
+import { Listbox } from "@arthen/ui"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { copy } from "@/copy"
 
@@ -8,7 +8,9 @@ const SIZES = ["S", "M", "L", "XL", "XXL"]
 
 /**
  * Availability / size / sort filters, read from and written to searchParams
- * (spec §11.3) — works identically with one product or fifty.
+ * (spec §11.3) — works identically with one product or fifty. The dropdowns
+ * are the hand-rolled Listbox primitive, not native selects, so the popup
+ * obeys the design system on every platform.
  */
 export function FilterBar() {
   const router = useRouter()
@@ -28,51 +30,53 @@ export function FilterBar() {
   return (
     <form className="sf-filterbar" data-hook="filter-bar" onSubmit={(e) => e.preventDefault()}>
       <div className="sf-filter">
-        <label className="sf-filter-label" htmlFor="filter-availability">
+        <span className="sf-filter-label" id="filter-availability-label">
           {copy.collections.filter.availability}
-        </label>
-        <Select
+        </span>
+        <Listbox
           id="filter-availability"
+          labelledBy="filter-availability-label"
           value={params.get("availability") ?? ""}
-          onChange={(event) => set("availability", event.target.value)}
-        >
-          <option value="">{copy.collections.filter.availabilityAll}</option>
-          <option value="in_stock">{copy.collections.filter.availabilityInStock}</option>
-        </Select>
+          options={[
+            { value: "", label: copy.collections.filter.availabilityAll },
+            { value: "in_stock", label: copy.collections.filter.availabilityInStock },
+          ]}
+          onChange={(value) => set("availability", value)}
+        />
       </div>
 
       <div className="sf-filter">
-        <label className="sf-filter-label" htmlFor="filter-size">
+        <span className="sf-filter-label" id="filter-size-label">
           {copy.collections.filter.size}
-        </label>
-        <Select
+        </span>
+        <Listbox
           id="filter-size"
+          labelledBy="filter-size-label"
           value={params.get("size") ?? ""}
-          onChange={(event) => set("size", event.target.value)}
-        >
-          <option value="">{copy.collections.filter.sizeAll}</option>
-          {SIZES.map((size) => (
-            <option key={size} value={size}>
-              {size}
-            </option>
-          ))}
-        </Select>
+          options={[
+            { value: "", label: copy.collections.filter.sizeAll },
+            ...SIZES.map((size) => ({ value: size, label: size })),
+          ]}
+          onChange={(value) => set("size", value)}
+        />
       </div>
 
       <div className="sf-filter">
-        <label className="sf-filter-label" htmlFor="filter-sort">
+        <span className="sf-filter-label" id="filter-sort-label">
           {copy.collections.filter.sort}
-        </label>
-        <Select
+        </span>
+        <Listbox
           id="filter-sort"
+          labelledBy="filter-sort-label"
           value={params.get("sort") ?? "featured"}
-          onChange={(event) => set("sort", event.target.value)}
-        >
-          <option value="featured">{copy.collections.filter.sortFeatured}</option>
-          <option value="newest">{copy.collections.filter.sortNewest}</option>
-          <option value="price_asc">{copy.collections.filter.sortPriceAsc}</option>
-          <option value="price_desc">{copy.collections.filter.sortPriceDesc}</option>
-        </Select>
+          options={[
+            { value: "featured", label: copy.collections.filter.sortFeatured },
+            { value: "newest", label: copy.collections.filter.sortNewest },
+            { value: "price_asc", label: copy.collections.filter.sortPriceAsc },
+            { value: "price_desc", label: copy.collections.filter.sortPriceDesc },
+          ]}
+          onChange={(value) => set("sort", value)}
+        />
       </div>
 
       {hasFilters ? (

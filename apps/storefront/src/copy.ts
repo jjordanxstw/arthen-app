@@ -248,8 +248,11 @@ export const copy = {
     title: "Something went wrong",
     body: "The shop hit an error loading this page. It is on our side, not yours.",
     retry: "Try again",
+    errorCode: "err // load_failed",
     notFoundTitle: "Page not found",
     notFoundBody: "That page does not exist — it may have moved with a new drop.",
+    notFoundCode: "err // record_not_found",
+    emptyCode: "no records",
     backHome: "Back to the shop",
   },
 

@@ -4,9 +4,13 @@ import type { ReactNode } from "react"
 import { useEffect, useRef } from "react"
 
 /**
- * Scroll-linked reveal for home sections: one IntersectionObserver, fade +
- * small rise handled by CSS. Sections are fully visible with no JS or under
- * prefers-reduced-motion — the wrapper only arms the effect when safe.
+ * Scroll-linked reveal: one IntersectionObserver, fade + small rise handled
+ * by CSS. Content is fully visible with no JS or under prefers-reduced-motion
+ * — the wrapper only arms the effect when safe.
+ *
+ * Targets: [data-section] (home sections), [data-reveal] (any element on any
+ * page), and [data-reveal-stagger] (a container whose direct children rise
+ * one beat apart — the child delay comes from --reveal-index set here).
  */
 export function RevealObserver({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -15,8 +19,18 @@ export function RevealObserver({ children }: { children: ReactNode }) {
     const el = ref.current
     if (!el) return
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    const targets = el.querySelectorAll("[data-section]")
+    const targets = el.querySelectorAll("[data-section], [data-reveal], [data-reveal-stagger]")
     if (targets.length === 0) return
+
+    for (const target of targets) {
+      if (target.hasAttribute("data-reveal-stagger")) {
+        let index = 0
+        for (const child of target.children) {
+          ;(child as HTMLElement).style.setProperty("--reveal-index", String(index))
+          index += 1
+        }
+      }
+    }
 
     el.setAttribute("data-reveal-armed", "")
     const observer = new IntersectionObserver(

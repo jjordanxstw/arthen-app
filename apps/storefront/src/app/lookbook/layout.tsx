@@ -1,6 +1,8 @@
 import { IconChevronLeft } from "@arthen/ui"
 import Link from "next/link"
 import type { ReactNode } from "react"
+import { GrainOverlay } from "@/components/fx/GrainOverlay"
+import { SmoothScroll } from "@/components/fx/SmoothScroll"
 import { PageTransition } from "@/components/PageTransition"
 import { copy } from "@/copy"
 
@@ -13,6 +15,8 @@ export default function LookbookLayout({ children }: { children: ReactNode }) {
         {copy.lookbook.back}
       </Link>
       <PageTransition>{children}</PageTransition>
+      <SmoothScroll />
+      <GrainOverlay />
     </main>
   )
 }

@@ -13,12 +13,14 @@
  *    interface read as systematic.
  */
 :root {
+  color-scheme: dark; /* native controls (select popups, scrollbars) follow the theme */
+
   /* ── canvas — pure black ────────────────────────────── */
   --color-bg: oklch(0 0 0);
-  --color-bg-subtle: oklch(0.13 0 0); /* product cards */
+  --color-bg-subtle: oklch(0.11 0 0); /* image wells, grid cells — recedes */
   --color-bg-elevated: oklch(0.17 0 0); /* drawers, modals */
   --color-bg-inverse: oklch(0.97 0 0);
-  --color-surface: var(--color-bg-subtle);
+  --color-surface: oklch(0.15 0 0); /* panels, summaries — lifts */
 
   /* ── ink — off-white, never pure white ──────────────── */
   --color-ink: oklch(0.94 0 0);
@@ -38,6 +40,7 @@
   /* ── type ───────────────────────────────────────────── */
   --font-sans: "Inter Variable", -apple-system, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-display: var(--font-sans); /* the loud voice — storefront remaps to Geist Pixel */
 
   --text-2xs: 0.6875rem; /* nav, labels, meta */
   --text-xs: 0.75rem;
@@ -48,6 +51,7 @@
   --text-2xl: 2.25rem;
   --text-3xl: 3.5rem;
   --text-4xl: 5.5rem;
+  --text-5xl: 7.5rem; /* archive index rows, the 404 */
 
   --tracking-tightest: -0.04em;
   --tracking-tight: -0.02em;
@@ -83,6 +87,7 @@
   /* ── treatment — designer-tunable ───────────────────── */
   --image-contrast: 1.04;
   --image-brightness: 0.96;
+  --grain-opacity: 0.05; /* site-wide static grain overlay (storefront) */
 
   /* ── gate bloom — halftone garden on black ────────────
      Tone is still carried by dot SIZE — that is the halftone trick and it
@@ -150,4 +155,45 @@
   --color-warn: oklch(0.78 0.13 85);
   --color-warn-bg: oklch(0.24 0.06 85);
   --color-plate: var(--color-bg-inverse); /* always-light plate: QR, payment slips */
+}
+
+/* ── light theme — admin only ─────────────────────────────
+   The admin app opts in via <html data-theme="light">. Minimal, readable,
+   undecorated: white canvas, near-black ink. The storefront never sets the
+   attribute and stays on the black system above. Only colour-ish values are
+   redefined; scale, type, spacing, and geometry are shared. */
+[data-theme="light"] {
+  color-scheme: light; /* fixes native select popups: dark ink on a light popup */
+
+  --color-bg: oklch(1 0 0);
+  --color-bg-subtle: oklch(0.97 0 0);
+  --color-bg-elevated: oklch(1 0 0);
+  --color-bg-inverse: oklch(0.15 0 0);
+  --color-surface: oklch(0.98 0 0);
+
+  --color-ink: oklch(0.17 0 0);
+  --color-ink-muted: oklch(0.45 0 0);
+  --color-ink-faint: oklch(0.6 0 0);
+  --color-ink-inverse: oklch(1 0 0);
+
+  --color-border: oklch(0.88 0 0);
+  --color-border-strong: oklch(0.75 0 0);
+
+  --color-accent: oklch(0.17 0 0); /* black IS the accent on white */
+  --color-accent-hover: oklch(0.32 0 0);
+  --color-ink-inverse-hover: oklch(0.95 0 0);
+  --color-bg-hover: oklch(0.94 0 0);
+
+  --color-danger: oklch(0.5 0.19 25);
+  --color-success: oklch(0.5 0.14 150);
+  --color-warn: oklch(0.55 0.12 85);
+  --color-danger-bg: oklch(0.95 0.03 25);
+  --color-success-bg: oklch(0.95 0.03 150);
+  --color-warn-bg: oklch(0.95 0.04 85);
+
+  --shadow-soft: 0 1px 2px oklch(0 0 0 / 0.08), 0 8px 24px oklch(0 0 0 / 0.08);
+  --shadow-raised: 0 2px 6px oklch(0 0 0 / 0.1), 0 16px 48px oklch(0 0 0 / 0.12);
+  --backdrop: oklch(0 0 0 / 0.35);
+
+  --color-plate: oklch(0.97 0 0); /* the plate stays light in both themes */
 }
