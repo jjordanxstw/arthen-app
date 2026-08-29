@@ -5,6 +5,18 @@ import { prefersReducedMotion } from "./motion-guards"
 
 const GLYPHS = "abcdefghijklmnopqrstuvwxyz0123456789/\\|-_·"
 
+/** One frame of the resolve: the first `frame/totalFrames` of the text
+ *  settled, the rest still noise. Shared by every scrambling surface. */
+export function scrambleStep(text: string, frame: number, totalFrames: number): string {
+  const settled = Math.floor((frame / totalFrames) * text.length)
+  let out = text.slice(0, settled)
+  for (let i = settled; i < text.length; i += 1) {
+    const char = text[i]
+    out += char === " " ? " " : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]
+  }
+  return out
+}
+
 export type ScrambleTrigger = "mount" | "inview" | "hover"
 
 /**
@@ -35,13 +47,7 @@ export function useScramble<T extends HTMLElement>(
       const totalFrames = Math.min(24, text.length * 3)
       interval = window.setInterval(() => {
         frame += 1
-        const settled = Math.floor((frame / totalFrames) * text.length)
-        let out = text.slice(0, settled)
-        for (let i = settled; i < text.length; i += 1) {
-          const char = text[i]
-          out += char === " " ? " " : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]
-        }
-        el.textContent = out
+        el.textContent = scrambleStep(text, frame, totalFrames)
         if (frame >= totalFrames) {
           el.textContent = text
           window.clearInterval(interval)

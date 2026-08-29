@@ -5,6 +5,7 @@ import { Accordion, Button, IconMinus, IconPlus } from "@arthen/ui"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { useCart } from "@/components/cart/CartProvider"
+import { ScrambleText } from "@/components/fx/ScrambleText"
 import { Markdown } from "@/components/shared/Markdown"
 import { copy } from "@/copy"
 import { clientFetchAvailability } from "@/lib/client-api"
@@ -75,7 +76,13 @@ export function BuyBox({ product }: { product: ProductDetail }) {
 
   return (
     <div className="sf-buybox" data-hook="buybox" data-lenis-prevent>
-      <h1 className="sf-buybox-name">{product.name}</h1>
+      <p className="sf-spec-line" aria-hidden="true">
+        <span>{copy.product.specNo(product.slug)}</span>
+        <span>{product.preorder ? copy.product.specPreorder : copy.product.specStocked}</span>
+      </p>
+      <h1 className="sf-buybox-name">
+        <ScrambleText text={product.name} />
+      </h1>
       {product.subtitle ? <p className="sf-buybox-subtitle">{product.subtitle}</p> : null}
       <p className="sf-buybox-price">
         {product.compareAt ? <s className="sf-card-compare">{price(product.compareAt)}</s> : null}

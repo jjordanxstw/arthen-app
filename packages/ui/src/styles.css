@@ -5,13 +5,18 @@
 
 /* ── base + focus ─────────────────────────────────────────────────── */
 
-.ui-button,
 .ui-input,
-.ui-accordion-trigger,
 .ui-modal-close,
 .ui-checkbox-input,
 .ui-listbox-trigger {
   font-family: var(--font-sans);
+}
+/* Buttons and field labels speak in the display voice — on the storefront
+   that resolves to Geist Pixel; admin's --font-display falls back to sans. */
+.ui-button,
+.ui-accordion-trigger,
+.ui-field-label {
+  font-family: var(--font-display);
 }
 
 :where(

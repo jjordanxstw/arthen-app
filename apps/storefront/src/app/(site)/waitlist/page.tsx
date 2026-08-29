@@ -13,6 +13,7 @@ export default function WaitlistPage() {
 
   return (
     <div className="sf-container sf-page sf-page--narrow" data-hook="waitlist">
+      <p className="sf-drawer-label">{copy.waitlist.code}</p>
       <h1 className="sf-page-title">{copy.waitlist.title}</h1>
       <p className="sf-page-intro">{copy.waitlist.intro}</p>
 

@@ -3,6 +3,7 @@
 import type { ProductImageView } from "@arthen/contracts"
 import Image from "next/image"
 import { useRef, useState } from "react"
+import { DitheredImage } from "@/components/fx/DitheredImage"
 
 /**
  * Mobile: swipeable scroll-snap row with dot indicators.
@@ -29,15 +30,28 @@ export function Gallery({ images }: { images: ProductImageView[] }) {
       <div className="sf-gallery-track" ref={trackRef} onScroll={onTrackScroll}>
         {images.map((image, index) => (
           <div className="sf-gallery-slide" key={image.key}>
-            <Image
-              src={image.key}
-              alt={image.alt}
-              width={image.width}
-              height={image.height}
-              sizes="(max-width: 1023px) 100vw, 50vw"
-              priority={index === 0}
-              loading={index === 0 ? undefined : "lazy"}
-            />
+            {index === 0 ? (
+              // The hero specimen resolves out of dither — the page's one
+              // shader. The real image underneath is still the priority LCP.
+              <DitheredImage
+                treatment="reveal"
+                src={image.key}
+                alt={image.alt}
+                width={image.width}
+                height={image.height}
+                sizes="(max-width: 1023px) 100vw, 50vw"
+                priority
+              />
+            ) : (
+              <Image
+                src={image.key}
+                alt={image.alt}
+                width={image.width}
+                height={image.height}
+                sizes="(max-width: 1023px) 100vw, 50vw"
+                loading="lazy"
+              />
+            )}
           </div>
         ))}
       </div>

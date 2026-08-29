@@ -39,8 +39,11 @@ export default function CartPage() {
       <h1 className="sf-page-title">{copy.cart.title}</h1>
       <div className="sf-cart-layout">
         <ul className="sf-cart-lines sf-cart-lines--page">
-          {cart.items.map((item) => (
+          {cart.items.map((item, index) => (
             <li className="sf-cart-line" key={item.variantId}>
+              <span className="sf-cart-line-num" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
               {item.imageKey ? (
                 <Link href={`/products/${item.productSlug}`}>
                   <Image

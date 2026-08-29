@@ -25,7 +25,7 @@ export const copy = {
     soldOut: "Sold out",
     viewProduct: "View product",
     newsletterPlaceholder: "your@email.com",
-    newsletterButton: "Sign up",
+    newsletterButton: "Subscribe",
     newsletterSuccess: "You are on the list — see you at the next drop.",
     newsletterError: "That did not go through. Check the email and try again.",
     reviewsAverageSuffix: "from verified orders",
@@ -40,6 +40,9 @@ export const copy = {
     added: "Added to cart",
     soldOut: "Sold out",
     selectSize: "Select a size",
+    specNo: (slug: string) => `spec. no // ${slug}`,
+    specPreorder: "status // pre-order",
+    specStocked: "status // in stock",
     leftInStock: (n: number) => `Only ${n} left`,
     preorderNotice: "Pre-order — made to order in one batch.",
     estimatedShip: (date: string) => `Estimated ship date: ${date}`,
@@ -96,7 +99,7 @@ export const copy = {
     heightCm: "Height (cm)",
     weightKg: "Weight (kg)",
     note: "Order note (optional)",
-    summary: "Order summary",
+    summary: "Manifest",
     terms:
       "Pre-order terms: production starts when the drop closes. If the drop does not reach its minimum quantity, every order is refunded in full within 7 days.",
     placeOrder: "Place order & get QR",
@@ -146,6 +149,7 @@ export const copy = {
   },
 
   order: {
+    lookupCode: "records // order lookup",
     lookupTitle: "Order tracking",
     lookupIntro: "Enter your order number and the email you used at checkout.",
     orderNumber: "Order number",
@@ -185,6 +189,7 @@ export const copy = {
   },
 
   waitlist: {
+    code: "request // next drop",
     title: "Join the waitlist",
     intro:
       "Sold out, or waiting for the next drop? Leave your email and size — waitlist members hear first and get 24h early access.",
@@ -201,9 +206,10 @@ export const copy = {
 
   search: {
     title: "Search",
-    placeholder: "Search products…",
-    button: "Search",
-    resultsFor: (q: string) => `Results for “${q}”`,
+    placeholder: "query the archive…",
+    button: "run",
+    found: (n: number, q: string) =>
+      n === 1 ? `1 specimen found // “${q}”` : `${n} specimens found // “${q}”`,
     noResults: (q: string) => `Nothing found for “${q}”. Try a different word, or browse the shop.`,
     browseAll: "Browse all products",
   },
@@ -211,6 +217,9 @@ export const copy = {
   collections: {
     indexTitle: "Collections",
     all: "All products",
+    recordCount: (n: number) => `${n} records on file`,
+    drawerLabel: (slug: string) => `drawer // ${slug}`,
+    specimenCount: (n: number) => (n === 1 ? "1 specimen" : `${n} specimens`),
     empty: "No products here yet — check back soon.",
     filter: {
       availability: "Availability",

@@ -5,13 +5,16 @@ import { copy } from "@/copy"
 import { price } from "@/lib/format"
 
 /** Card per spec §11.3: image on subtle bg, hover swaps to second image,
- *  sold-out overlay centred on the image, name + price below. */
+ *  sold-out overlay centred on the image, name + price below. `index` pins a
+ *  mono specimen number to the corner, herbarium-label style. */
 export function ProductCard({
   product,
   priority = false,
+  index,
 }: {
   product: ProductCardDto
   priority?: boolean
+  index?: number
 }) {
   return (
     <Link
@@ -21,6 +24,11 @@ export function ProductCard({
       data-sold-out={product.isSoldOut || undefined}
     >
       <span className="sf-card-media">
+        {typeof index === "number" ? (
+          <span className="sf-card-index" aria-hidden="true">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+        ) : null}
         {product.image ? (
           <>
             <Image
