@@ -16,9 +16,9 @@
  * Runs once per (re)build, never inside the render loop.
  */
 
-import type { bloomConfig } from "./config"
+import { BLOOM_ROLE_INKS, type bloomConfig } from "./config"
 import type { Plot } from "./garden"
-import type { Bloom, Species } from "./species"
+import type { Bloom, BloomPart, Species } from "./species"
 import { seededRandom } from "./species"
 
 type Config = typeof bloomConfig
@@ -59,6 +59,14 @@ export interface DotField {
   readonly vanishAt: Float32Array
   /** How long the whole garden takes to erase itself, ms. */
   readonly eraseMs: number
+  /**
+   * Flower boundaries into the dot arrays: flower `i` is dots
+   * `[flowerFrom[i], flowerFrom[i + 1])`. Kept for the erase, which empties
+   * a flower at a time.
+   */
+  readonly flowerFrom: Int32Array
+  /** Each dot's ink, as an index into `BLOOM_INKS` — see `palette` in config.ts. */
+  readonly ink: Uint8Array
 }
 
 export interface Box {
@@ -117,6 +125,50 @@ function clearingScale(width: number, height: number, c: Config["clearing"]): nu
 const GREY = (tone: number) => {
   const v = Math.round(Math.min(1, Math.max(0, tone)) * 255)
   return `rgb(${v},${v},${v})`
+}
+
+/**
+ * Which ink one dot prints in.
+ *
+ * `u` is how far out of the flower's head the dot sits, 0 at the centre and
+ * 1 at the rim. It picks *odds*, never a band: a dot near the middle is very
+ * likely to be an ember and might still come out pale, and the reverse at the
+ * tips. Those crossings are the entire effect — clean zones would read as a
+ * three-stop gradient, while odds that overlap read as a mosaic assembled out
+ * of loose pixels, which is what a pixel-art flower actually looks like.
+ *
+ * Green is decided, never rolled for: a stem in petal colours stops reading
+ * as a plant, so leaf parts only ever dither between their own greens.
+ */
+function mixInk(
+  role: BloomPart["role"],
+  u: number,
+  bodyInks: readonly number[],
+  mix: Config["mix"],
+  rand: () => number,
+): number {
+  const roles = BLOOM_ROLE_INKS
+  const pick = (from: readonly number[]) =>
+    (from[Math.floor(rand() * from.length)] ?? from[0] ?? 0) as number
+
+  if (role === "green") {
+    return rand() < mix.leafDither ? pick(roles.leaf) : (roles.leaf[0] as number)
+  }
+  if (rand() < mix.spark) return pick(roles.spark)
+
+  // Two ramps that deliberately overlap the body's standing weight, so all
+  // three are partly lit across most of the flower and the speckle never
+  // resolves into clean zones.
+  const ember = Math.max(0, 1 - u / Math.max(mix.emberTo, 1e-6))
+  const pale = Math.max(0, (u - mix.paleFrom) / Math.max(1 - mix.paleFrom, 1e-6))
+  const roll = rand() * (ember + pale + mix.body)
+  if (roll < ember) return pick(roles.ember)
+  if (roll < ember + pale) return pick(roles.pale)
+  // One ink carries the flower; the rest are flecks through it.
+  if (rand() < mix.bodyBias || bodyInks.length === 0) {
+    return (bodyInks[0] ?? roles.petal[0] ?? 0) as number
+  }
+  return pick(bodyInks.slice(1))
 }
 
 interface Placed {
@@ -186,7 +238,7 @@ function screenBloom(
   view: { width: number; height: number; spacing: number; cols: number; rows: number },
   config: Config,
   cellIndex: Int32Array,
-  out: { x: number[]; y: number[]; r: number[] },
+  out: { x: number[]; y: number[]; r: number[]; ink: number[] },
   keepOut?: Box[],
 ): number {
   const { spacing, cols, rows } = view
@@ -247,8 +299,25 @@ function screenBloom(
   const owner = ctx.getImageData(0, 0, rw, rh).data
 
   const jitter = seededRandom(plot.seed ^ 0x1b873593)
-  const picked: { x: number; y: number; r: number; key: number }[] = []
+  const picked: {
+    x: number
+    y: number
+    r: number
+    key: number
+    /** Distance from the head's centre — normalised into the mixer's `u`. */
+    reach: number
+    role: BloomPart["role"]
+  }[] = []
   const samples = ss * ss
+
+  // The mixer measures out of the bloom's head, not the plot's box: the box
+  // hangs low to take in the stem, and centring on it would put the hot
+  // middle of every flower somewhere down the stalk.
+  const headRank = bloom.parts.findIndex((part) => part.role === "core")
+  const hx =
+    headRank >= 0 ? (laid.anchors[headRank * 2] as number) : (laid.box[0] + laid.box[2]) / 2
+  const hy =
+    headRank >= 0 ? (laid.anchors[headRank * 2 + 1] as number) : (laid.box[1] + laid.box[3]) / 2
 
   for (let j = 0; j < ch; j += 1) {
     for (let i = 0; i < cw; i += 1) {
@@ -283,11 +352,23 @@ function screenBloom(
         // Part first, then outward from where that part grows — plus a little
         // slop, so the drawing edge is ragged rather than a clean arc.
         key: part * 4096 + Math.min(4090, Math.hypot(x - ax, y - ay)) + (jitter() - 0.5) * 5,
+        reach: Math.hypot(x - hx, y - hy),
+        role: bloom.parts[part]?.role,
       })
     }
   }
 
+  // Measured over the petals alone: a stem reaches much further from the head
+  // than any petal does, and letting it set the scale would squash every
+  // flower's colour into the first third of the ramp.
+  let span = 0
+  for (const dot of picked) {
+    if (dot.role !== "green" && dot.reach > span) span = dot.reach
+  }
+  const reachScale = 1 / Math.max(span, 1e-6)
+
   picked.sort((a, b) => a.key - b.key)
+  const tint = seededRandom(plot.seed ^ 0x85ebca6b)
   for (const dot of picked) {
     const gx = Math.floor(dot.x / spacing)
     const gy = Math.floor(dot.y / spacing)
@@ -295,6 +376,7 @@ function screenBloom(
     out.x.push(dot.x)
     out.y.push(dot.y)
     out.r.push(dot.r)
+    out.ink.push(mixInk(dot.role, Math.min(1, dot.reach * reachScale), plot.inks, config.mix, tint))
   }
   return picked.length
 }
@@ -312,19 +394,27 @@ export function buildField(
   const cols = Math.max(1, Math.ceil(view.width / spacing))
   const rows = Math.max(1, Math.ceil(view.height / spacing))
   const cellIndex = new Int32Array(cols * rows).fill(-1)
-  const out = { x: [] as number[], y: [] as number[], r: [] as number[] }
+  const out = {
+    x: [] as number[],
+    y: [] as number[],
+    r: [] as number[],
+    ink: [] as number[],
+  }
   const appearAt: number[] = []
   const frame = { ...view, spacing, cols, rows }
 
   const msPerDot = 1000 / Math.max(config.reveal.dotsPerSecond, 1)
   let clock = config.reveal.startDelayMs
-  /** [start, end) into the dot arrays, per flower — the erase walks these. */
-  const flowers: number[] = []
+  /**
+   * Flower boundaries, as the dot arrays fill: flower `i` is dots
+   * `[flowerFrom[i], flowerFrom[i + 1])`. Always contiguous and ascending,
+   * because flowers are screened one after another with nothing interleaved.
+   */
+  const flowerFrom: number[] = [0]
 
   for (const plot of plots) {
     const maker = species[plot.species % species.length]
     if (!maker) continue
-    const from = out.x.length
     const added = screenBloom(
       maker(seededRandom(plot.seed)),
       plot,
@@ -336,7 +426,7 @@ export function buildField(
       panelRows,
     )
     if (added === 0) continue
-    flowers.push(from, from + added)
+    flowerFrom.push(out.x.length)
     for (let k = 0; k < added; k += 1) appearAt.push(clock + k * msPerDot)
     clock += added * msPerDot + config.reveal.bloomGapMs
   }
@@ -352,8 +442,10 @@ export function buildField(
     cols,
     rows,
     spacing,
+    flowerFrom: Int32Array.from(flowerFrom),
+    ink: Uint8Array.from(out.ink),
     ...scheduleTwinkle(count, config.twinkle),
-    ...scheduleErase(count, flowers, config),
+    ...scheduleErase(count, flowerFrom, config),
     durationMs: Math.max(0, clock - config.reveal.bloomGapMs),
   }
 }
@@ -364,14 +456,14 @@ export function buildField(
  * look like a second, worse drawing; this reads as the garden being taken
  * back apart.
  */
-function scheduleErase(count: number, flowers: number[], config: Config) {
+function scheduleErase(count: number, flowerFrom: number[], config: Config) {
   const rate = config.cycle.eraseDotsPerSecond || config.reveal.dotsPerSecond
   const msPerDot = 1000 / Math.max(rate, 1)
   const vanishAt = new Float32Array(count)
   let clock = 0
-  for (let f = flowers.length - 2; f >= 0; f -= 2) {
-    const from = flowers[f] as number
-    const to = flowers[f + 1] as number
+  for (let f = flowerFrom.length - 2; f >= 0; f -= 1) {
+    const from = flowerFrom[f] as number
+    const to = flowerFrom[f + 1] as number
     for (let k = to - 1; k >= from; k -= 1) {
       vanishAt[k] = clock
       clock += msPerDot

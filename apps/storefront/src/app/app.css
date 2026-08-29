@@ -5,19 +5,20 @@
  */
 
 @font-face {
-  font-family: "Inter Variable";
+  font-family: "Geist Pixel";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400;
   font-display: swap;
-  src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+  src: url("/fonts/geist-pixel-latin-400-normal.woff2") format("woff2");
 }
 
-@font-face {
-  font-family: "JetBrains Mono Variable";
-  font-style: normal;
-  font-weight: 100 800;
-  font-display: swap;
-  src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+:root {
+  /* Storefront-only override — the shared tokens (packages/ui/tokens.css)
+     still point admin at Inter/JetBrains Mono. Geist Pixel ships one weight,
+     so block synthetic bold — a faux-bolded pixel font just looks blurry. */
+  --font-sans: "Geist Pixel", -apple-system, system-ui, sans-serif;
+  --font-mono: "Geist Pixel", ui-monospace, monospace;
+  font-synthesis-weight: none;
 }
 
 /* ── view transitions (spec §11.6 — no animation library) ─────────── */
@@ -51,6 +52,8 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-normal);
+  /* ELSH is Geist Pixel's own axis (0 = crisp square pixels, no shading). */
+  font-variation-settings: "ELSH" 0;
 }
 
 img {
