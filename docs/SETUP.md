@@ -71,6 +71,13 @@ bucket**, so anything private must live in a bucket that has no domain:
    **not** enable public access and do **not** connect a custom domain.
    Slips and nightly backups go here; admins read slips through the
    authenticated API, never a public URL.
+   Customers upload slips straight from the browser with a presigned PUT, so
+   this bucket needs its own CORS policy (a new bucket has none): open it →
+   **Settings → CORS Policy → Add** with origins `https://REPLACE_DOMAIN.com`
+   and `https://www.REPLACE_DOMAIN.com`, method `PUT`, header `content-type`,
+   expose `ETag`, max age `3600`. Without it every slip upload fails with a
+   CORS error in the browser. (`brand-assets` needs the same plus `GET`,
+   `HEAD` and the admin origin — it serves media and takes admin uploads.)
 3. S3 credentials for presigned uploads: R2 overview page → **Manage R2 API
    Tokens** (right side) → **Create API Token** → Permissions **Object Read &
    Write**, scope: `brand-assets` **and** `brand-private`. Create, then copy:
