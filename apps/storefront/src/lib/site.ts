@@ -1,4 +1,5 @@
 import type { SiteView } from "@arthen/contracts"
+import { unstable_rethrow } from "next/navigation"
 import { cache } from "react"
 import { copy } from "@/copy"
 import { fetchSite } from "./api"
@@ -28,6 +29,10 @@ export const getSite = cache(async (): Promise<SiteView> => {
   try {
     return await fetchSite()
   } catch (error) {
+    // At build time Next throws through this fetch to mark the route dynamic.
+    // That is control flow, not an outage — hand it back instead of logging
+    // a fake "fetch failed" for every page.
+    unstable_rethrow(error)
     console.error("site fetch failed — rendering fallback chrome", error)
     return FALLBACK_SITE
   }
