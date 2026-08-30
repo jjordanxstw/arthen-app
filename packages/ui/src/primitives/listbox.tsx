@@ -232,13 +232,7 @@ export function Listbox({
         // Generic elements + ARIA roles, exactly as the APG combobox example
         // builds it — options take clicks but never DOM focus (the trigger
         // keeps it and steers via aria-activedescendant).
-        <div
-          className="ui-listbox-popup"
-          role="listbox"
-          id={popupId}
-          ref={popupRef}
-          data-lenis-prevent
-        >
+        <div className="ui-listbox-popup" role="listbox" id={popupId} ref={popupRef}>
           {options.map((option, index) => (
             // biome-ignore lint/a11y/useKeyWithClickEvents: all keyboard handling lives on the trigger (aria-activedescendant pattern)
             <div

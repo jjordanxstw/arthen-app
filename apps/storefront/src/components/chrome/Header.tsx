@@ -10,12 +10,16 @@ import { CartDrawer } from "../cart/CartDrawer"
 import { useCart } from "../cart/CartProvider"
 import { MobileMenu } from "./MobileMenu"
 
-/** A nav link that dissolves into glyph noise under the pointer. */
-function NavLink({ href, label }: { href: string; label: string }) {
-  const ref = useScramble<HTMLAnchorElement>(label, "hover")
+/**
+ * The wordmark is the one thing in the chrome that does both: the plate
+ * wipes in (CSS, shared with the nav) and the letters scramble back into
+ * place — the brand glitching as you touch it.
+ */
+function Wordmark({ brandName }: { brandName: string }) {
+  const ref = useScramble<HTMLSpanElement>(brandName, "hover")
   return (
-    <Link ref={ref} href={href} className="sf-nav-link">
-      {label}
+    <Link href="/" className="sf-logo" data-hook="logo">
+      <span ref={ref}>{brandName}</span>
     </Link>
   )
 }
@@ -45,13 +49,13 @@ export function Header({ site }: { site: SiteView }) {
             <IconMenu />
           </button>
 
-          <Link href="/" className="sf-logo" data-hook="logo">
-            {site.brandName}
-          </Link>
+          <Wordmark brandName={site.brandName} />
 
           <nav className="sf-nav" aria-label={copy.a11y.mainNav}>
             {site.nav.map((item) => (
-              <NavLink key={item.href} href={item.href} label={item.label} />
+              <Link key={item.href} href={item.href} className="sf-nav-link">
+                {item.label}
+              </Link>
             ))}
           </nav>
 

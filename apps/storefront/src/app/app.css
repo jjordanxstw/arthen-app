@@ -368,6 +368,50 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   gap: var(--space-4);
   height: var(--header-height);
 }
+/* Hover in the chrome is a menu row lighting up: a solid plate wipes in
+   from the left and the type flips to the highlight ink. Keyboard focus
+   gets exactly the same treatment — nothing here is pointer-only. */
+.sf-logo,
+.sf-nav-link {
+  position: relative;
+  isolation: isolate;
+  padding: var(--space-1) var(--space-2);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+/* Pull the wordmark's own padding back so it still sits flush left. */
+.sf-logo {
+  margin-left: calc(-1 * var(--space-2));
+}
+.sf-logo::before,
+.sf-nav-link::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-highlight-bg);
+  scale: 0 1;
+  transform-origin: left center;
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+.sf-logo:hover,
+.sf-logo:focus-visible,
+.sf-nav-link:hover,
+.sf-nav-link:focus-visible {
+  color: var(--color-highlight-ink);
+}
+.sf-logo:hover::before,
+.sf-logo:focus-visible::before,
+.sf-nav-link:hover::before,
+.sf-nav-link:focus-visible::before {
+  scale: 1 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-logo::before,
+  .sf-nav-link::before {
+    transition: none;
+  }
+}
+
 .sf-logo {
   font-family: var(--font-display);
   font-size: var(--text-base);
@@ -391,9 +435,6 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   text-decoration: none;
   letter-spacing: var(--tracking-widest);
   text-transform: lowercase;
-}
-.sf-nav-link:hover {
-  color: var(--color-accent);
 }
 .sf-header-actions {
   display: flex;
@@ -1373,7 +1414,7 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 }
 .sf-archive-row {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   align-items: center;
   column-gap: var(--space-4);
   row-gap: var(--space-2);
@@ -1412,46 +1453,6 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.sf-archive-thumb {
-  width: calc(var(--space-16) + var(--space-4));
-  height: auto;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  filter: contrast(var(--image-contrast)) brightness(var(--image-brightness));
-}
-
-/* The fixed preview plate — hover-capable desktops only. The shader inside
-   is the page's single WebGL spend; phones never pay for it. */
-.sf-archive-preview {
-  display: none;
-}
-@media (hover: hover) and (min-width: 1024px) {
-  .sf-archive-thumb {
-    display: none;
-  }
-  .sf-archive-preview {
-    display: block;
-    position: fixed;
-    right: var(--space-8);
-    top: 50%;
-    translate: 0 -50%;
-    width: min(var(--space-64) + var(--space-32), 28vw);
-    aspect-ratio: 4 / 5;
-    pointer-events: none;
-    z-index: 40;
-    background: var(--color-bg-subtle);
-    opacity: 0;
-    transition: opacity var(--duration-base) var(--ease-out);
-    overflow: hidden;
-  }
-  .sf-archive-preview[data-active] {
-    opacity: 1;
-  }
-  .sf-archive-preview-image {
-    object-fit: cover;
-    filter: contrast(var(--image-contrast)) brightness(var(--image-brightness));
-  }
 }
 
 .sf-filterbar {
@@ -2172,20 +2173,4 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 [data-reveal-armed] [data-reveal-stagger]:not([data-revealed]) > * {
   opacity: 0;
   translate: 0 var(--space-2);
-}
-
-/* Lenis smooth scroll (window mode) — recommended structural rules only. */
-html.lenis,
-html.lenis body {
-  height: auto;
-}
-.lenis.lenis-smooth {
-  /* biome-ignore lint/complexity/noImportantStyles: Lenis owns the scroll loop — native smooth scrolling underneath it double-animates */
-  scroll-behavior: auto !important;
-}
-.lenis.lenis-smooth [data-lenis-prevent] {
-  overscroll-behavior: contain;
-}
-.lenis.lenis-stopped {
-  overflow: hidden;
 }

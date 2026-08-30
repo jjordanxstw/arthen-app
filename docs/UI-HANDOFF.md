@@ -89,20 +89,32 @@ resolving out of dither), money pages are the archive's paperwork
 (terminal/receipt voice, minimal motion). Colour still lives only in the
 bloom engine.
 
-Three libraries joined the build — all client-only, loaded after idle via
-dynamic import, and none may appear in any route's initial chunk or the
-Cloudflare worker bundle:
+**Scrolling stays native.** Smooth-scroll (Lenis) was built and then
+removed on the owner's call — interpolated scrolling made the site harder
+to use, not more considered. Do not reintroduce it, and do not add a
+scroll-choreography library (GSAP went with it): scroll-linked motion here
+is limited to the IntersectionObserver reveal.
 
-- **lenis** — window-mode smooth scroll (`fx/SmoothScroll.tsx`). Never on
-  `/checkout` or `/pay/*`; inner scrollers opt out with
-  `data-lenis-prevent`.
-- **gsap + @gsap/react** — reserved for scroll choreography; use `useGSAP`
-  in client components with in-effect dynamic `import()` only.
+One library remains — client-only, loaded after idle via dynamic import,
+and it may never appear in any route's initial chunk or the Cloudflare
+worker bundle:
+
 - **@paper-design/shaders-react** — GPU image dithering. Hard rules: at
   most **one live shader per page** (`acquireShaderSlot()` in
   `fx/DitheredImage.tsx`), always behind the WebGL probe (the library
   *throws* without WebGL) and a `ShaderBoundary`, and only over a real
   `next/image` so LCP/CLS never depend on it.
+
+**Hover is a plate, not a fade.** Anything that behaves like a menu row —
+the wordmark, the header nav, every dropdown option — lights up the same
+way: a solid `--color-highlight-bg` block wipes in from the left and the
+type flips to `--color-highlight-ink` (a magenta borrowed from the garden,
+the one colour allowed outside it). Keyboard focus gets the identical
+treatment, and under reduced motion the plate appears without the wipe.
+The rule exists because the previous states were invisible — a hover that
+only nudges opacity, or that swaps a background for the one already
+underneath it, reads to a visitor as a dead zone. The wordmark alone adds
+the scramble on top, so the brand is the loudest thing you can touch.
 
 Every effect passes the shared guard chain in `fx/motion-guards.ts` —
 reduced motion, saveData, idle-armed — exactly as the gate does. The
