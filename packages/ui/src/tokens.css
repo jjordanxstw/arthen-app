@@ -34,6 +34,13 @@
 
   /* ── signal — one accent, reserved for alerting ─────── */
   --color-accent: oklch(0.94 0 0); /* white IS the accent */
+
+  /* Hover highlight — the one place a plate flips on. A solid block with
+     coloured type, the way a menu row lights up in a game. The ink is
+     borrowed from the garden's palette so the site's only colour is still
+     the flower palette; see --bloom-ink-* below. */
+  --color-highlight-bg: oklch(0.94 0 0);
+  --color-highlight-ink: oklch(0.65 0.22 348);
   --color-danger: oklch(0.62 0.2 25);
   --color-success: oklch(0.68 0.15 150);
 
@@ -181,6 +188,8 @@
 
   --color-accent: oklch(0.17 0 0); /* black IS the accent on white */
   --color-accent-hover: oklch(0.32 0 0);
+  --color-highlight-bg: oklch(0.17 0 0);
+  --color-highlight-ink: oklch(0.99 0 0);
   --color-ink-inverse-hover: oklch(0.95 0 0);
   --color-bg-hover: oklch(0.94 0 0);
 

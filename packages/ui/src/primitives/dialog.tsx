@@ -67,9 +67,7 @@ function ModalBase({
             </svg>
           </button>
         </header>
-        <div className="ui-modal-body" data-lenis-prevent>
-          {children}
-        </div>
+        <div className="ui-modal-body">{children}</div>
       </div>
     </dialog>
   )

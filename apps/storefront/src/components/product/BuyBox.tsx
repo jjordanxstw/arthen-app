@@ -75,7 +75,7 @@ export function BuyBox({ product }: { product: ProductDetail }) {
   }
 
   return (
-    <div className="sf-buybox" data-hook="buybox" data-lenis-prevent>
+    <div className="sf-buybox" data-hook="buybox">
       <p className="sf-spec-line" aria-hidden="true">
         <span>{copy.product.specNo(product.slug)}</span>
         <span>{product.preorder ? copy.product.specPreorder : copy.product.specStocked}</span>
