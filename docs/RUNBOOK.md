@@ -97,13 +97,13 @@ GROUP BY v.id ORDER BY v.sku;"
 
 ## Restore from backup
 
-Nightly gzip JSON dumps: R2 bucket `brand-assets`, key
-`backups/YYYY-MM-DD.json.gz` (03:00 ICT). Restore into a FRESH database and
-swap, never over live:
+Nightly gzip JSON dumps: R2 bucket `brand-private` (never publicly served),
+key `backups/YYYY-MM-DD.json.gz` (03:00 ICT). The cron keeps 30 days and
+deletes older dumps. Restore into a FRESH database and swap, never over live:
 
 ```bash
-# 1. Fetch (Cloudflare dash → R2 → brand-assets → backups → download, or:)
-pnpm exec wrangler r2 object get brand-assets/backups/2026-08-24.json.gz --file backup.json.gz --remote
+# 1. Fetch (Cloudflare dash → R2 → brand-private → backups → download, or:)
+pnpm exec wrangler r2 object get brand-private/backups/2026-08-24.json.gz --file backup.json.gz --remote
 gunzip backup.json.gz
 
 # 2. New Neon branch (console → Branches → New branch, EMPTY/schema-only) →
@@ -183,6 +183,21 @@ Sign in, then delete/repair the stuck accounts in the `user` table if needed
 die with their user. If you suspect compromise rather than amnesia, also
 rotate `BETTER_AUTH_SECRET` (DEPLOY.md → Rotating a secret) to invalidate
 every session at once.
+
+## Lost the authenticator phone (2FA reset)
+
+TOTP is mandatory for admins in production. First try a **backup code** on the
+login screen — that is what they are for. If those are gone too, the other
+admin (or anyone with the Neon credentials) clears the enrolment; the next
+sign-in walks through setup again:
+
+```bash
+psql "<POOLED>" -c "DELETE FROM two_factor WHERE user_id = (SELECT id FROM \"user\" WHERE email = 'them@example.com')"
+psql "<POOLED>" -c "UPDATE \"user\" SET two_factor_enabled = false WHERE email = 'them@example.com'"
+```
+
+If the phone was lost rather than replaced, also rotate `BETTER_AUTH_SECRET`
+(DEPLOY.md → Rotating a secret) so any session on that device dies.
 
 ## Useful one-liners
 

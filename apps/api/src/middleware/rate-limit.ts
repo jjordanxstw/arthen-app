@@ -9,6 +9,15 @@ export interface RateLimitOptions {
   scope: string
   limit: number
   windowSeconds: number
+  /**
+   * What the window is counted against. Defaults to the client IP, which is
+   * right for browser-originated calls. Routes the storefront fetches
+   * server-side all arrive from the Worker's egress address, so a per-IP
+   * window there would pool every customer into one bucket — those key on
+   * the resource being probed instead (the email, the order number).
+   * Return undefined to fall back to the IP.
+   */
+  key?: (c: Context) => string | undefined
 }
 
 export function clientIp(c: Context): string {
@@ -29,7 +38,7 @@ export function rateLimit(
   options: RateLimitOptions,
 ): MiddlewareHandler {
   return async (c, next) => {
-    const key = `rl:${options.scope}:${clientIp(c)}`
+    const key = `rl:${options.scope}:${options.key?.(c) ?? clientIp(c)}`
     const now = Date.now()
     const windowMs = options.windowSeconds * 1000
     try {

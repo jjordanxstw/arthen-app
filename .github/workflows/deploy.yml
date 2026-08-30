@@ -62,6 +62,29 @@ jobs:
         env:
           DATABASE_URL_PROD: ${{ secrets.DATABASE_URL_PROD }}
 
+      # The API requires a Turnstile token on every production checkout, so a
+      # storefront built without the site key ships a checkout that can never
+      # succeed. Refuse here, before anything is deployed.
+      - name: Require the Turnstile site key
+        run: |
+          if [ -z "${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}" ]; then
+            echo "NEXT_PUBLIC_TURNSTILE_SITE_KEY is not set on the prod environment."
+            echo "The API enforces Turnstile in production; without the site key the storefront renders no widget and every checkout is refused."
+            exit 1
+          fi
+
+      # Build with the same env as the deploy steps, then scan the bundles —
+      # a leaked key shape in client output fails the run before anything ships.
+      - name: Build + scan bundles for secrets
+        run: pnpm build && pnpm check:secrets
+        env:
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_CDN_BASE_URL: ${{ vars.NEXT_PUBLIC_CDN_BASE_URL }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_STOREFRONT_URL: ${{ vars.STOREFRONT_URL }}
+          VITE_CDN_BASE_URL: ${{ vars.NEXT_PUBLIC_CDN_BASE_URL }}
+
       - name: Deploy API
         run: pnpm --filter @arthen/api run deploy
         env:
@@ -75,7 +98,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
           NEXT_PUBLIC_CDN_BASE_URL: ${{ vars.NEXT_PUBLIC_CDN_BASE_URL }}
-          # Optional anti-bot checkout (SETUP.md §14); empty = feature off.
+          # Required: pairs with the API's TURNSTILE_SECRET_KEY (SETUP.md §14).
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
 
       - name: Deploy admin
@@ -87,10 +110,24 @@ jobs:
           VITE_STOREFRONT_URL: ${{ vars.STOREFRONT_URL }}
           VITE_CDN_BASE_URL: ${{ vars.NEXT_PUBLIC_CDN_BASE_URL }}
 
+      # Retries absorb edge propagation right after a deploy; printing the
+      # status and body means a failure says *what* answered (a 500 from the
+      # Worker and a 403 from an edge rule look identical behind `curl -f`).
       - name: Health check
         run: |
           set -e
-          body=$(curl -sf --max-time 15 "${{ vars.NEXT_PUBLIC_API_URL }}/v1/health")
-          echo "health: $body"
-          echo "$body" | grep -q '"ok":true' || (echo "API health check FAILED" && exit 1)
-          echo "$body" | grep -q '"db":"connected"' || (echo "DB health check FAILED" && exit 1)
+          url="${{ vars.NEXT_PUBLIC_API_URL }}/v1/health"
+          for attempt in 1 2 3 4 5 6; do
+            status=$(curl -s --max-time 15 -o /tmp/health.json -w '%{http_code}' \
+              -A "arthen-ci-healthcheck" "$url" || echo "000")
+            body=$(cat /tmp/health.json 2>/dev/null || true)
+            echo "attempt $attempt: HTTP $status $body"
+            if [ "$status" = "200" ] && echo "$body" | grep -q '"ok":true' \
+               && echo "$body" | grep -q '"db":"connected"'; then
+              echo "healthy"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check FAILED after 6 attempts (last: HTTP $status)"
+          exit 1

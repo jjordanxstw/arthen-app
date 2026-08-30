@@ -57,6 +57,8 @@ function* walk(dir) {
 let uploaded = 0
 for (const file of walk(ROOT)) {
   const key = relative(ROOT, file).split(sep).join("/")
+  // Dev fixtures (fake slips) must never land in the public production bucket.
+  if (key.startsWith("dev-seed/")) continue
   const body = readFileSync(file)
   const ext = file.slice(file.lastIndexOf(".") + 1).toLowerCase()
   const res = await client.fetch(`${endpoint}/${key}`, {
