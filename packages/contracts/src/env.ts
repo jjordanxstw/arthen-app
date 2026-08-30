@@ -26,6 +26,8 @@ export const apiEnvSchema = z
     R2_ACCESS_KEY_ID: optionalString,
     R2_SECRET_ACCESS_KEY: optionalString,
     R2_BUCKET: emptyToUndefined(z.string().min(1).optional()).default("brand-assets"),
+    /** Slips and backups live here — a bucket that is never publicly served. */
+    R2_PRIVATE_BUCKET: emptyToUndefined(z.string().min(1).optional()).default("brand-private"),
     CDN_BASE_URL: optionalUrl,
     LINE_CHANNEL_ACCESS_TOKEN: optionalString,
     LINE_CHANNEL_SECRET: optionalString,
@@ -33,8 +35,9 @@ export const apiEnvSchema = z
     RESEND_API_KEY: optionalString,
     RESEND_FROM: emptyToUndefined(z.email().optional()),
     SENTRY_DSN: optionalUrl,
-    /** Optional Cloudflare Turnstile — when set, checkout requires a passed
-     *  challenge (anti-bot for inventory-hold abuse). */
+    /** Cloudflare Turnstile — when set, checkout requires a passed challenge
+     *  (anti-bot for inventory-hold abuse). Optional in dev, required in
+     *  production so the control can never be silently off. */
     TURNSTILE_SECRET_KEY: optionalString,
     STOREFRONT_URL: emptyToUndefined(z.url().optional()).default("http://localhost:3000"),
     ADMIN_URL: emptyToUndefined(z.url().optional()).default("http://localhost:5173"),
@@ -56,6 +59,7 @@ export const apiEnvSchema = z
       "LINE_ADMIN_USER_ID",
       "RESEND_API_KEY",
       "RESEND_FROM",
+      "TURNSTILE_SECRET_KEY",
     ] as const
     for (const key of requiredInProd) {
       if (ctx.value[key] === undefined) {
