@@ -7,6 +7,16 @@ import { twoFactor } from "better-auth/plugins"
 import type { MiddlewareHandler } from "hono"
 import type { Config } from "./env"
 
+/** Endpoints whose outcome is a sign-in decision: the password step and the second factor. */
+const SIGN_IN_PATHS = new Set([
+  "/sign-in/email",
+  "/two-factor/verify-totp",
+  "/two-factor/verify-backup-code",
+])
+
+const isTwoFactorUser = (user: unknown): boolean =>
+  (user as { twoFactorEnabled?: boolean } | undefined)?.twoFactorEnabled === true
+
 export function createAuth(db: Db, config: Config) {
   const apiHost = new URL(config.betterAuthUrl).hostname
   const rootDomain = apiHost.split(".").slice(-2).join(".")
@@ -35,44 +45,50 @@ export function createAuth(db: Db, config: Config) {
       },
     },
     hooks: {
-      // Failed sign-ins never create a session, so the database hook below
-      // cannot see them — this is where a password-guessing burst shows up.
+      // Sign-in outcomes, success and failure, at both steps. The mutation
+      // audit trail never sees these, and a guessing burst — password or
+      // TOTP — is what this row makes visible.
       after: createAuthMiddleware(async (ctx) => {
-        if (!ctx.path.startsWith("/sign-in")) return
-        if (!(ctx.context.returned instanceof APIError)) return
+        if (!SIGN_IN_PATHS.has(ctx.path)) return
+        const failed = ctx.context.returned instanceof APIError
+        const session = ctx.context.newSession
+        // Password accepted but the second factor is still owed. This hook
+        // runs before the plugin's, which is about to void that session —
+        // the real sign-in is the verify-totp / backup-code call.
+        if (!failed && ctx.path === "/sign-in/email" && isTwoFactorUser(session?.user)) return
+        if (!failed && !session) return
+        // Verification also runs during enrolment, from a live session. A
+        // sign-in is the one that arrives on the plugin's pending-2FA cookie.
+        if (!failed && ctx.path !== "/sign-in/email") {
+          const pending = ctx.getCookie(ctx.context.createAuthCookie("two_factor").name)
+          if (!pending) return
+        }
+        const ip = ctx.request?.headers.get("cf-connecting-ip") ?? undefined
         try {
-          await writeAudit(db, {
-            actorId: null,
-            actorEmail: String((ctx.body as { email?: unknown })?.email ?? ""),
-            action: "auth.sign_in_failed",
-            entityType: "session",
-            ip: ctx.request?.headers.get("cf-connecting-ip") ?? undefined,
-          })
+          await writeAudit(
+            db,
+            failed || !session
+              ? {
+                  actorId: null,
+                  actorEmail: String((ctx.body as { email?: unknown })?.email ?? ""),
+                  action: "auth.sign_in_failed",
+                  entityType: "session",
+                  entityId: ctx.path,
+                  ip,
+                }
+              : {
+                  actorId: session.user.id,
+                  actorEmail: session.user.email,
+                  action: "auth.sign_in",
+                  entityType: "session",
+                  entityId: session.session.id,
+                  ip,
+                },
+          )
         } catch (error) {
-          console.warn("audit auth.sign_in_failed failed", error)
+          console.warn("auth audit failed", error)
         }
       }),
-    },
-    databaseHooks: {
-      session: {
-        create: {
-          after: async (session) => {
-            // Who signed in, from where — the mutation audit trail misses this.
-            try {
-              await writeAudit(db, {
-                actorId: session.userId,
-                actorEmail: "",
-                action: "auth.sign_in",
-                entityType: "session",
-                entityId: session.id,
-                ip: session.ipAddress ?? undefined,
-              })
-            } catch (error) {
-              console.warn("audit auth.sign_in failed", error)
-            }
-          },
-        },
-      },
     },
     advanced: config.isProduction
       ? {
