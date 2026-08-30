@@ -5,6 +5,7 @@ import { signOut, useSession } from "@/lib/auth"
 import { STOREFRONT_URL } from "@/lib/image"
 import { CommandPalette } from "./CommandPalette"
 import { LoginScreen } from "./Login"
+import { TwoFactorEnroll } from "./TwoFactorEnroll"
 
 const NAV: { to: string; label: string }[] = [
   { to: "/", label: copy.nav.dashboard },
@@ -35,6 +36,10 @@ export function Shell() {
   }
 
   if (!session.data) return <LoginScreen />
+
+  // Mirrors the API guard: in production every admin route needs TOTP.
+  const twoFactorEnabled = (session.data.user as { twoFactorEnabled?: boolean }).twoFactorEnabled
+  if (import.meta.env.PROD && !twoFactorEnabled) return <TwoFactorEnroll />
 
   return (
     <div className="adm-shell">
