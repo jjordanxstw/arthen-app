@@ -50,6 +50,13 @@ export async function putFile(url: string, file: File): Promise<void> {
   if (!res.ok) throw new Error(`Upload failed (${res.status})`)
 }
 
+/** Authenticated binary GET → object URL (slip viewer). Caller revokes. */
+export async function fetchBlobUrl(path: string): Promise<string> {
+  const res = await fetch(`${API_URL}${path}`, { credentials: "include" })
+  if (!res.ok) throw new ApiError("INTERNAL", `Load failed (${res.status})`)
+  return URL.createObjectURL(await res.blob())
+}
+
 /** CSV downloads need the session cookie, so fetch → blob → anchor. */
 export async function downloadCsv(path: string, filename: string): Promise<void> {
   const res = await fetch(`${API_URL}${path}`, { credentials: "include" })

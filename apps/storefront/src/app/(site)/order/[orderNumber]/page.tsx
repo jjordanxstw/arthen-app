@@ -129,22 +129,14 @@ export default async function OrderStatusPage({ params, searchParams }: Props) {
 
         <section aria-label={copy.order.deliveryAddress} className="sf-order-side">
           <h2 className="sf-section-subtitle">{copy.order.deliveryAddress}</h2>
+          {/* The lookup API returns a privacy-reduced address by design. */}
           <address className="sf-order-address">
             {order.shippingAddress.recipient}
             <br />
-            {order.shippingAddress.line1}
-            {order.shippingAddress.line2 ? (
-              <>
-                <br />
-                {order.shippingAddress.line2}
-              </>
-            ) : null}
+            {order.shippingAddress.district}, {order.shippingAddress.province}{" "}
+            {order.shippingAddress.postalCode}
             <br />
-            {order.shippingAddress.subdistrict}, {order.shippingAddress.district}
-            <br />
-            {order.shippingAddress.province} {order.shippingAddress.postalCode}
-            <br />
-            {order.shippingAddress.phone}
+            {order.shippingAddress.phoneMasked}
           </address>
 
           {order.tracking ? (

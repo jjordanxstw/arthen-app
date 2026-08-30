@@ -2,8 +2,10 @@ import { Button, Checkbox, Field, Input, Skeleton, Textarea, toast } from "@arth
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { LoadError, ScreenHeader } from "@/components/shared"
+import { TwoFactorEnroll } from "@/components/TwoFactorEnroll"
 import { copy } from "@/copy"
 import { api } from "@/lib/api"
+import { useSession } from "@/lib/auth"
 
 interface SiteSettingsRow {
   announcementItems: string[]
@@ -258,7 +260,39 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
             </Field>
           </div>
         </section>
+
+        <SecurityPanel />
       </div>
     </div>
+  )
+}
+
+/**
+ * Voluntary TOTP enrolment. Production forces this through a full-screen gate,
+ * but that gate only fires for an account without 2FA — this is the way in
+ * before it applies, and the only way at all in development.
+ */
+function SecurityPanel() {
+  const session = useSession()
+  const [enrolling, setEnrolling] = useState(false)
+  const enabled = (session.data?.user as { twoFactorEnabled?: boolean } | undefined)
+    ?.twoFactorEnabled
+
+  return (
+    <section className="adm-panel adm-form" data-hook="two-factor">
+      <h2 className="adm-panel-title">{copy.twoFactor.manageTitle}</h2>
+      {enabled ? (
+        <p className="adm-muted">{copy.twoFactor.enabledBadge}</p>
+      ) : enrolling ? (
+        <TwoFactorEnroll embedded />
+      ) : (
+        <>
+          <p className="adm-muted">{copy.twoFactor.setupIntro}</p>
+          <div>
+            <Button onClick={() => setEnrolling(true)}>{copy.twoFactor.setupTitle}</Button>
+          </div>
+        </>
+      )}
+    </section>
   )
 }

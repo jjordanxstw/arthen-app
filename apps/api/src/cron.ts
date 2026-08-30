@@ -41,17 +41,30 @@ export async function runDailySummary(deps: Deps): Promise<void> {
   )
 }
 
-/** 03:00 ICT: full-table JSON export, gzipped, to R2. Alerts on failure. */
+/** Days of nightly backups kept before the cron deletes them. */
+export const BACKUP_RETENTION_DAYS = 30
+
+/** 03:00 ICT: full-table JSON export, gzipped, to the private bucket. Alerts on failure. */
 export async function runBackup(deps: Deps, bindings: Bindings): Promise<void> {
   const now = new Date()
   const dateKey = now.toISOString().slice(0, 10)
   try {
     const payload = await exportAllTables(deps.db, now)
     const compressed = await gzip(JSON.stringify(payload))
-    await bindings.R2.put(`backups/${dateKey}.json.gz`, compressed, {
+    await bindings.R2_PRIVATE.put(`backups/${dateKey}.json.gz`, compressed, {
       httpMetadata: { contentType: "application/gzip" },
     })
     console.log(`cron backup: backups/${dateKey}.json.gz (${compressed.byteLength} bytes)`)
+
+    // Retention: ISO date keys compare lexically; ≤ a few dozen objects, no paging.
+    const cutoff = new Date(now.getTime() - BACKUP_RETENTION_DAYS * 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+    const listed = await bindings.R2_PRIVATE.list({ prefix: "backups/" })
+    for (const object of listed.objects) {
+      const day = object.key.slice("backups/".length, "backups/".length + 10)
+      if (day < cutoff) await bindings.R2_PRIVATE.delete(object.key)
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await deps.notifier.lineAdmin(

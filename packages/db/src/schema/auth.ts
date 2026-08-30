@@ -1,4 +1,4 @@
-import { boolean, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core"
 
 // Better Auth core tables (shapes per its Drizzle adapter), plus our role.
 
@@ -11,8 +11,23 @@ export const user = pgTable("user", {
   emailVerified: boolean().notNull().default(false),
   image: text(),
   role: userRoleEnum().notNull().default("admin"),
+  /** Better Auth twoFactor plugin — TOTP is mandatory for admins in production. */
+  twoFactorEnabled: boolean().notNull().default(false),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+})
+
+/** TOTP secret + backup codes, one row per enrolled user (twoFactor plugin). */
+export const twoFactor = pgTable("two_factor", {
+  id: text().primaryKey(),
+  secret: text().notNull(),
+  backupCodes: text().notNull(),
+  userId: text()
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  verified: boolean().notNull().default(true),
+  failedVerificationCount: integer().notNull().default(0),
+  lockedUntil: timestamp({ withTimezone: true }),
 })
 
 export const session = pgTable("session", {
