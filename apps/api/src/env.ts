@@ -5,6 +5,8 @@ export interface Bindings {
   HYPERDRIVE: Hyperdrive
   KV: KVNamespace
   R2: R2Bucket
+  /** Payment slips + DB backups — bucket with no public exposure. */
+  R2_PRIVATE: R2Bucket
   [key: string]: unknown
 }
 

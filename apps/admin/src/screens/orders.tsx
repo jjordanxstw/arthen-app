@@ -13,10 +13,10 @@ import {
 } from "@arthen/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { LoadError, Pagination, ScreenHeader } from "@/components/shared"
 import { copy } from "@/copy"
-import { api, downloadCsv } from "@/lib/api"
+import { api, downloadCsv, fetchBlobUrl } from "@/lib/api"
 import { formatDateTime, price } from "@/lib/format"
 import type { OrdersSearch } from "@/router"
 
@@ -355,12 +355,21 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
   const [rejectOpen, setRejectOpen] = useState(false)
   const [reason, setReason] = useState("")
 
+  // Slips stream through the authenticated API (no presigned URL to leak);
+  // gcTime 0 so a revoked object URL is never replayed from the query cache.
   const proofUrl = useQuery({
-    queryKey: ["proof-url", order.id, order.proof?.id],
-    queryFn: () => api.get<{ url: string }>(`/v1/admin/orders/${order.id}/proof-url`),
+    queryKey: ["proof-blob", order.id, order.proof?.id],
+    queryFn: () => fetchBlobUrl(`/v1/admin/orders/${order.id}/proof`),
     enabled: order.proof !== null,
     staleTime: 60_000,
+    gcTime: 0,
   })
+  const blobUrl = proofUrl.data
+  useEffect(() => {
+    return () => {
+      if (blobUrl) URL.revokeObjectURL(blobUrl)
+    }
+  }, [blobUrl])
 
   const approve = useMutation({
     mutationFn: () => api.post(`/v1/admin/orders/${order.id}/approve-proof`),
@@ -397,14 +406,14 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
               : ""}
             {order.proof.rejectReason ? ` · “${order.proof.rejectReason}”` : ""}
           </p>
-          {proofUrl.data ? (
+          {blobUrl ? (
             <button
               type="button"
               className="adm-slip-thumb"
               onClick={() => setZoomOpen(true)}
               title={copy.orders.slipZoom}
             >
-              <img src={proofUrl.data.url} alt={copy.orders.slipViewer} />
+              <img src={blobUrl} alt={copy.orders.slipViewer} />
             </button>
           ) : (
             <Skeleton height="10rem" width="8rem" />
@@ -425,7 +434,7 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
             title={copy.orders.slipViewer}
             className="adm-slip-zoom"
           >
-            {proofUrl.data ? <img src={proofUrl.data.url} alt={copy.orders.slipViewer} /> : null}
+            {blobUrl ? <img src={blobUrl} alt={copy.orders.slipViewer} /> : null}
           </Dialog>
           <Dialog open={rejectOpen} onClose={() => setRejectOpen(false)} title={copy.orders.reject}>
             <div className="adm-form">

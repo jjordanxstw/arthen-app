@@ -5,6 +5,7 @@ import { signOut, useSession } from "@/lib/auth"
 import { STOREFRONT_URL } from "@/lib/image"
 import { CommandPalette } from "./CommandPalette"
 import { LoginScreen } from "./Login"
+import { TwoFactorEnroll } from "./TwoFactorEnroll"
 
 const NAV: { to: string; label: string }[] = [
   { to: "/", label: copy.nav.dashboard },
@@ -25,7 +26,12 @@ const NAV: { to: string; label: string }[] = [
 export function Shell() {
   const session = useSession()
 
-  if (session.isPending) {
+  // Skeleton only on the initial load. Every sign-in path re-fetches the
+  // session, and the client flags that refetch as pending whenever there is
+  // no session yet — which is exactly the state between the password step
+  // and the TOTP step. Swapping to the skeleton there would unmount the login
+  // screen and lose the "enter your code" step it had just moved to.
+  if (session.isPending && !session.isRefetching) {
     return (
       <div className="adm-boot" aria-busy="true">
         <Skeleton width="18rem" height="2rem" />
@@ -35,6 +41,10 @@ export function Shell() {
   }
 
   if (!session.data) return <LoginScreen />
+
+  // Mirrors the API guard: in production every admin route needs TOTP.
+  const twoFactorEnabled = (session.data.user as { twoFactorEnabled?: boolean }).twoFactorEnabled
+  if (import.meta.env.PROD && !twoFactorEnabled) return <TwoFactorEnroll />
 
   return (
     <div className="adm-shell">

@@ -96,14 +96,20 @@ export const payAccessSchema = z.object({
 })
 export type PayAccess = z.infer<typeof payAccessSchema>
 
+/** Accepted slip types + size cap — also enforced server-side after upload. */
+export const PROOF_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "application/pdf",
+] as const
+export const PROOF_MAX_BYTES = 10 * 1024 * 1024
+
 export const proofPresignRequestSchema = payAccessSchema.extend({
   filename: z.string().min(1).max(200),
-  mime: z.enum(["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"]),
-  sizeBytes: z
-    .number()
-    .int()
-    .positive()
-    .max(10 * 1024 * 1024),
+  mime: z.enum(PROOF_MIME_TYPES),
+  sizeBytes: z.number().int().positive().max(PROOF_MAX_BYTES),
 })
 export type ProofPresignRequest = z.infer<typeof proofPresignRequestSchema>
 
