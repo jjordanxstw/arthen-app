@@ -368,50 +368,6 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   gap: var(--space-4);
   height: var(--header-height);
 }
-/* Hover in the chrome is a menu row lighting up: a solid plate wipes in
-   from the left and the type flips to the highlight ink. Keyboard focus
-   gets exactly the same treatment — nothing here is pointer-only. */
-.sf-logo,
-.sf-nav-link {
-  position: relative;
-  isolation: isolate;
-  padding: var(--space-1) var(--space-2);
-  transition: color var(--duration-fast) var(--ease-out);
-}
-/* Pull the wordmark's own padding back so it still sits flush left. */
-.sf-logo {
-  margin-left: calc(-1 * var(--space-2));
-}
-.sf-logo::before,
-.sf-nav-link::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--color-highlight-bg);
-  scale: 0 1;
-  transform-origin: left center;
-  transition: scale var(--duration-fast) var(--ease-out);
-}
-.sf-logo:hover,
-.sf-logo:focus-visible,
-.sf-nav-link:hover,
-.sf-nav-link:focus-visible {
-  color: var(--color-highlight-ink);
-}
-.sf-logo:hover::before,
-.sf-logo:focus-visible::before,
-.sf-nav-link:hover::before,
-.sf-nav-link:focus-visible::before {
-  scale: 1 1;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sf-logo::before,
-  .sf-nav-link::before {
-    transition: none;
-  }
-}
-
 .sf-logo {
   font-family: var(--font-display);
   font-size: var(--text-base);
@@ -428,6 +384,10 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   left: 50%;
   translate: -50% 0;
 }
+/* A nav row lights up like a menu selection: the plate is simply on, no
+   wipe and no fade. Keyboard focus gets the identical treatment — nothing
+   here is pointer-only. The wordmark deliberately stays plain; its hover
+   is the scramble (see Header.tsx). */
 .sf-nav-link {
   font-family: var(--font-display);
   font-size: var(--text-2xs);
@@ -435,6 +395,12 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   text-decoration: none;
   letter-spacing: var(--tracking-widest);
   text-transform: lowercase;
+  padding: var(--space-1) var(--space-2);
+}
+.sf-nav-link:hover,
+.sf-nav-link:focus-visible {
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-ink);
 }
 .sf-header-actions {
   display: flex;

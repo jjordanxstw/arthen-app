@@ -106,15 +106,17 @@ worker bundle:
   `next/image` so LCP/CLS never depend on it.
 
 **Hover is a plate, not a fade.** Anything that behaves like a menu row —
-the wordmark, the header nav, every dropdown option — lights up the same
-way: a solid `--color-highlight-bg` block wipes in from the left and the
-type flips to `--color-highlight-ink` (a magenta borrowed from the garden,
-the one colour allowed outside it). Keyboard focus gets the identical
-treatment, and under reduced motion the plate appears without the wipe.
-The rule exists because the previous states were invisible — a hover that
-only nudges opacity, or that swaps a background for the one already
-underneath it, reads to a visitor as a dead zone. The wordmark alone adds
-the scramble on top, so the brand is the loudest thing you can touch.
+the header nav, every dropdown option — lights up the same way: a solid
+`--color-highlight-bg` block with `--color-highlight-ink` type, on or off,
+no wipe and no transition. The tokens are defined against the ink pair, so
+it is white-on-black here and inverts for free under the admin's light
+theme. Keyboard focus gets the identical treatment. The rule exists
+because the states it replaced were invisible: a hover that only nudges
+opacity, or that swaps a background for the one already underneath it
+(`--color-bg-hover` *is* the dropdown popup's background), reads to a
+visitor as a dead zone. The wordmark is the exception — it takes no plate
+at all; its hover is the scramble, and nothing else in the chrome does
+that.
 
 Every effect passes the shared guard chain in `fx/motion-guards.ts` —
 reduced motion, saveData, idle-armed — exactly as the gate does. The

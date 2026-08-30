@@ -42,9 +42,7 @@
   .ui-toast,
   .ui-skeleton,
   .ui-listbox-trigger,
-  .ui-listbox-chevron,
-  .ui-listbox-option,
-  .ui-listbox-option::before {
+  .ui-listbox-chevron {
     /* biome-ignore lint/complexity/noImportantStyles: reduced-motion must beat every transition */
     transition: none !important;
     /* biome-ignore lint/complexity/noImportantStyles: reduced-motion must beat every animation */
@@ -260,13 +258,12 @@
   max-height: calc(var(--control-height) * 6);
   overflow-y: auto;
 }
-/* Rows light up the way the nav does — a plate wipes in from the left and
-   the type flips to the highlight ink. (--color-bg-hover is the popup's own
-   background, so a background swap alone would read as nothing happening.)
-   Selection is a marker, not a fill, so the two states never fight. */
+/* Rows light up the way the nav does — the plate is simply on, no wipe.
+   (--color-bg-hover is the popup's own background, so a background swap to
+   it would read as nothing happening at all.) Selection is a marker rather
+   than a fill, so the two states never fight over the same row. */
 .ui-listbox-option {
   position: relative;
-  isolation: isolate;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -276,17 +273,6 @@
   color: var(--color-ink);
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--duration-fast) var(--ease-out);
-}
-.ui-listbox-option::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--color-highlight-bg);
-  scale: 0 1;
-  transform-origin: left center;
-  transition: scale var(--duration-fast) var(--ease-out);
 }
 /* The selected row keeps a small filled marker in the gutter. */
 .ui-listbox-option[aria-selected="true"]::after {
@@ -298,10 +284,8 @@
   background: currentcolor;
 }
 .ui-listbox-option[data-active] {
+  background: var(--color-highlight-bg);
   color: var(--color-highlight-ink);
-}
-.ui-listbox-option[data-active]::before {
-  scale: 1 1;
 }
 
 /* ── Checkbox ─────────────────────────────────────────────────────── */
