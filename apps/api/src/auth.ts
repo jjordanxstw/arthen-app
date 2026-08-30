@@ -1,7 +1,9 @@
 import { AppError } from "@arthen/core"
-import { type Db, schema } from "@arthen/db"
+import { type Db, schema, writeAudit } from "@arthen/db"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import { APIError, createAuthMiddleware } from "better-auth/api"
+import { twoFactor } from "better-auth/plugins"
 import type { MiddlewareHandler } from "hono"
 import type { Config } from "./env"
 
@@ -16,8 +18,10 @@ export function createAuth(db: Db, config: Config) {
         session: schema.session,
         account: schema.account,
         verification: schema.verification,
+        twoFactor: schema.twoFactor,
       },
     }),
+    plugins: [twoFactor({ issuer: "ARTHEN Admin" })],
     secret: config.betterAuthSecret,
     baseURL: config.betterAuthUrl,
     basePath: "/v1/admin/auth",
@@ -28,6 +32,46 @@ export function createAuth(db: Db, config: Config) {
     user: {
       additionalFields: {
         role: { type: "string", input: false, defaultValue: "admin" },
+      },
+    },
+    hooks: {
+      // Failed sign-ins never create a session, so the database hook below
+      // cannot see them — this is where a password-guessing burst shows up.
+      after: createAuthMiddleware(async (ctx) => {
+        if (!ctx.path.startsWith("/sign-in")) return
+        if (!(ctx.context.returned instanceof APIError)) return
+        try {
+          await writeAudit(db, {
+            actorId: null,
+            actorEmail: String((ctx.body as { email?: unknown })?.email ?? ""),
+            action: "auth.sign_in_failed",
+            entityType: "session",
+            ip: ctx.request?.headers.get("cf-connecting-ip") ?? undefined,
+          })
+        } catch (error) {
+          console.warn("audit auth.sign_in_failed failed", error)
+        }
+      }),
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          after: async (session) => {
+            // Who signed in, from where — the mutation audit trail misses this.
+            try {
+              await writeAudit(db, {
+                actorId: session.userId,
+                actorEmail: "",
+                action: "auth.sign_in",
+                entityType: "session",
+                entityId: session.id,
+                ip: session.ipAddress ?? undefined,
+              })
+            } catch (error) {
+              console.warn("audit auth.sign_in failed", error)
+            }
+          },
+        },
       },
     },
     advanced: config.isProduction
@@ -52,7 +96,7 @@ export const isAdminRole = (role: unknown): role is AdminUser["role"] =>
   role === "owner" || role === "admin"
 
 type AuthedEnv = {
-  Variables: { auth: Auth; adminUser: AdminUser }
+  Variables: { auth: Auth; adminUser: AdminUser; config: Config }
 }
 
 /** Session + role guard for every /v1/admin/* route (except /auth/*). */
@@ -65,6 +109,12 @@ export const requireAdmin: MiddlewareHandler<AuthedEnv> = async (c, next) => {
   const role = (session.user as { role?: unknown }).role
   if (!isAdminRole(role)) {
     throw new AppError("FORBIDDEN", "Your account does not have admin access")
+  }
+  // TOTP is mandatory in production. /v1/admin/auth/* mounts before this
+  // guard, so an unenrolled admin can always reach enrollment — never locked out.
+  const twoFactorEnabled = (session.user as { twoFactorEnabled?: boolean }).twoFactorEnabled
+  if (c.get("config").isProduction && !twoFactorEnabled) {
+    throw new AppError("FORBIDDEN", "Set up two-factor authentication to continue")
   }
   c.set("adminUser", { id: session.user.id, email: session.user.email, role })
   await next()
