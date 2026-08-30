@@ -11,11 +11,15 @@ import type { Bindings, Config } from "./env"
 export interface Storage {
   readonly mode: "s3" | "dev"
   presignPut(key: string, mime: string, expiresSeconds: number): Promise<string>
-  presignGet(key: string, expiresSeconds: number): Promise<string>
 }
 
+/** Keys that must never be reachable through the public CDN bucket. */
+export const isPrivateKey = (key: string): boolean =>
+  key.startsWith("proofs/") || key.startsWith("backups/")
+
 export function createStorage(config: Config): Storage {
-  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET } = config
+  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PRIVATE_BUCKET } =
+    config
   if (R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY) {
     const client = new AwsClient({
       accessKeyId: R2_ACCESS_KEY_ID,
@@ -23,9 +27,10 @@ export function createStorage(config: Config): Storage {
       service: "s3",
       region: "auto",
     })
-    const endpoint = `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}`
+    const base = `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`
+    const bucketFor = (key: string) => (isPrivateKey(key) ? R2_PRIVATE_BUCKET : R2_BUCKET)
     const presign = async (key: string, method: string, expiresSeconds: number) => {
-      const url = new URL(`${endpoint}/${key}`)
+      const url = new URL(`${base}/${bucketFor(key)}/${key}`)
       url.searchParams.set("X-Amz-Expires", String(expiresSeconds))
       const signed = await client.sign(new Request(url, { method }), {
         aws: { signQuery: true },
@@ -35,19 +40,12 @@ export function createStorage(config: Config): Storage {
     return {
       mode: "s3",
       presignPut: (key, _mime, expires) => presign(key, "PUT", expires),
-      presignGet: (key, expires) => presign(key, "GET", expires),
     }
   }
 
   return {
     mode: "dev",
     presignPut: (key) => Promise.resolve(`${config.betterAuthUrl}/v1/dev/r2/${key}`),
-    presignGet: (key) =>
-      Promise.resolve(
-        key.startsWith("dev-seed/")
-          ? `${config.STOREFRONT_URL}/dev-media/${key}`
-          : `${config.betterAuthUrl}/v1/dev/r2/${key}`,
-      ),
   }
 }
 

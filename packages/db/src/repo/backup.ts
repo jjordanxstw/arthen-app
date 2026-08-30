@@ -10,6 +10,7 @@ export const BACKUP_TABLES = [
   "user",
   "session",
   "account",
+  "two_factor",
   "verification",
   "site_settings",
   "products",

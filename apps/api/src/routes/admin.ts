@@ -12,6 +12,7 @@ import {
   mediaUpdateSchema,
   movementListQuerySchema,
   orderTransitionSchema,
+  PROOF_MIME_TYPES,
   pageQuerySchema,
   pageUpsertSchema,
   productImagesReplaceSchema,
@@ -498,15 +499,45 @@ adminRoutes.get("/orders/:id", async (c) => {
   })
 })
 
-adminRoutes.get("/orders/:id/proof-url", async (c) => {
+/**
+ * Slips stream through the Worker instead of a presigned URL: auth is checked
+ * on every request, and nothing leaks a link that works without a session.
+ * The public-bucket fallback covers objects from before the private split.
+ */
+adminRoutes.get("/orders/:id/proof", async (c) => {
   const db = c.get("db")
   const order = await getOrderById(db, c.req.param("id"))
   if (!order) throw new AppError("NOT_FOUND", "Order not found")
   const payment = await getLatestPayment(db, order.id)
   const proof = payment ? await getLatestProof(db, payment.id) : null
   if (!proof) throw new AppError("NOT_FOUND", "No payment slip on this order")
-  const url = await c.get("storage").presignGet(proof.r2Key, 300)
-  return c.json({ url, expiresInSeconds: 300 })
+
+  const object = (await c.env.R2_PRIVATE.get(proof.r2Key)) ?? (await c.env.R2.get(proof.r2Key))
+  if (object) {
+    // Stored type is whatever the uploader declared. New uploads are checked
+    // at submit; objects from before that check are served as opaque bytes
+    // rather than trusted as, say, text/html on this origin.
+    const stored = object.httpMetadata?.contentType ?? ""
+    const contentType = (PROOF_MIME_TYPES as readonly string[]).includes(stored)
+      ? stored
+      : "application/octet-stream"
+    return new Response(object.body, {
+      headers: { "Content-Type": contentType, "Cache-Control": "private, no-store" },
+    })
+  }
+  // Dev-seeded proofs are committed storefront fixtures, not R2 objects.
+  if (!c.get("config").isProduction && proof.r2Key.startsWith("dev-seed/")) {
+    const fixture = await fetch(`${c.get("config").STOREFRONT_URL}/dev-media/${proof.r2Key}`)
+    if (fixture.ok) {
+      return new Response(fixture.body, {
+        headers: {
+          "Content-Type": fixture.headers.get("content-type") ?? "application/octet-stream",
+          "Cache-Control": "private, no-store",
+        },
+      })
+    }
+  }
+  throw new AppError("NOT_FOUND", "Slip file missing from storage")
 })
 
 adminRoutes.post("/orders/:id/transition", zValidator("json", orderTransitionSchema), async (c) => {

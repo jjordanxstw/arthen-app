@@ -1,12 +1,24 @@
 import type { MiddlewareHandler } from "hono"
 
-/** Security headers on every response (API serves JSON only). */
+const HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "X-Frame-Options": "DENY",
+} as const
+
+/**
+ * Security headers on every response (API serves JSON only). The finally is
+ * load-bearing: a thrown AppError propagates past next() to app.onError, and
+ * c.header() set here still merges into the response it builds — without it,
+ * every 4xx/5xx would ship bare.
+ */
 export const securityHeaders: MiddlewareHandler = async (c, next) => {
-  await next()
-  c.res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload")
-  c.res.headers.set("X-Content-Type-Options", "nosniff")
-  c.res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
-  c.res.headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-  c.res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-  c.res.headers.set("X-Frame-Options", "DENY")
+  try {
+    await next()
+  } finally {
+    for (const [name, value] of Object.entries(HEADERS)) c.header(name, value)
+  }
 }
