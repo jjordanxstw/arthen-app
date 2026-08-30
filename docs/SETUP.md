@@ -46,7 +46,15 @@ Everything below is for production.
 3. Paste it into `apps/api/wrangler.toml` under
    `[[env.production.kv_namespaces]]` as `REPLACE_KV_NAMESPACE_ID`.
 
-## §4 R2 bucket + API token (media, slips, backups)
+## §4 R2 buckets + API token (media, slips, backups)
+
+Two buckets, on purpose. An R2 custom domain serves **every key in its
+bucket**, so anything private must live in a bucket that has no domain:
+
+| Bucket | Contents | Exposure |
+|---|---|---|
+| `brand-assets` | `products/` `content/` `media/` | public via `cdn.REPLACE_DOMAIN.com` |
+| `brand-private` | `proofs/` (payment slips) `backups/` | none — read only through the API |
 
 1. Dashboard → **R2 Object Storage** → **Create bucket** → name
    `brand-assets`, location **APAC**. Create.
@@ -57,9 +65,15 @@ Everything below is for production.
    Then zone → **Speed → Optimization → Image Optimization**: enable
    **Image Transformations** for the zone so `/cdn-cgi/image/...` resizing
    works on the CDN host.
+   Leave **Public Development URL** (`r2.dev`) **disabled** — it bypasses
+   your zone, so no WAF rule can reach it.
+2b. **Create a second bucket** → `brand-private`, location **APAC**. Do
+   **not** enable public access and do **not** connect a custom domain.
+   Slips and nightly backups go here; admins read slips through the
+   authenticated API, never a public URL.
 3. S3 credentials for presigned uploads: R2 overview page → **Manage R2 API
    Tokens** (right side) → **Create API Token** → Permissions **Object Read &
-   Write**, scope: only `brand-assets`. Create, then copy:
+   Write**, scope: `brand-assets` **and** `brand-private`. Create, then copy:
    - Access Key ID → `R2_ACCESS_KEY_ID`
    - Secret Access Key → `R2_SECRET_ACCESS_KEY`
    - (Account ID from §2 → `R2_ACCOUNT_ID`)
@@ -158,7 +172,7 @@ pnpm exec wrangler secret put LINE_ADMIN_USER_ID --env production
 pnpm exec wrangler secret put RESEND_API_KEY --env production
 pnpm exec wrangler secret put RESEND_FROM --env production
 pnpm exec wrangler secret put SENTRY_DSN --env production            # §15, optional now
-pnpm exec wrangler secret put TURNSTILE_SECRET_KEY --env production  # §14, optional
+pnpm exec wrangler secret put TURNSTILE_SECRET_KEY --env production  # §14, REQUIRED in prod
 ```
 
 GitHub repo → Settings → **Secrets and variables → Actions**:

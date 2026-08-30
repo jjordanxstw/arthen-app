@@ -1,6 +1,8 @@
 import { AppError } from "@arthen/core"
+import type { Context } from "hono"
 import { Hono } from "hono"
 import type { AppEnv } from "../app"
+import { isPrivateKey } from "../r2"
 
 /**
  * Local-only object storage relay. Without R2 API credentials, presigned URLs
@@ -16,16 +18,21 @@ devR2Routes.use("*", async (c, next) => {
   await next()
 })
 
+// Same prefix split as production: private keys land in the private bucket.
+const bucketFor = (c: Context<AppEnv>, key: string) =>
+  isPrivateKey(key) ? c.env.R2_PRIVATE : c.env.R2
+
 devR2Routes.put("/:key{.+}", async (c) => {
   const key = c.req.param("key")
-  await c.env.R2.put(key, await c.req.arrayBuffer(), {
+  await bucketFor(c, key).put(key, await c.req.arrayBuffer(), {
     httpMetadata: { contentType: c.req.header("content-type") ?? "application/octet-stream" },
   })
   return c.json({ ok: true, key }, 201)
 })
 
 devR2Routes.get("/:key{.+}", async (c) => {
-  const object = await c.env.R2.get(c.req.param("key"))
+  const key = c.req.param("key")
+  const object = await bucketFor(c, key).get(key)
   if (!object) throw new AppError("NOT_FOUND", "Object not found")
   return new Response(object.body, {
     headers: {

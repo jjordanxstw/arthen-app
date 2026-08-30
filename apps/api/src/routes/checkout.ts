@@ -1,12 +1,16 @@
 import {
   checkoutRequestSchema,
+  type MaskedAddressView,
   type OrderView,
   orderLookupQuerySchema,
   type PayAccess,
   type PaymentView,
+  PROOF_MAX_BYTES,
+  PROOF_MIME_TYPES,
   proofPresignRequestSchema,
   proofSubmitSchema,
   quoteRequestSchema,
+  type ThaiAddress,
 } from "@arthen/contracts"
 import {
   AppError,
@@ -55,6 +59,23 @@ async function requirePayAccess(db: Db, orderNumber: string, access: PayAccess):
   throw new AppError("NOT_FOUND", "No order matches — check the link or your email")
 }
 
+/**
+ * The public lookup never returns the full address: order numbers are
+ * sequential, so a known email plus a guessed number must not yield a home
+ * address and phone. Enough remains for the customer to confirm the
+ * destination; the full address lives on admin views only.
+ */
+function maskAddress(address: ThaiAddress): MaskedAddressView {
+  const digits = address.phone.replace(/\D/g, "")
+  return {
+    recipient: address.recipient,
+    district: address.district,
+    province: address.province,
+    postalCode: address.postalCode,
+    phoneMasked: `${digits.slice(0, 2)}x-xxx-${digits.slice(-4)}`,
+  }
+}
+
 /** Assemble everything /pay/[orderNumber] needs, QR payload included. */
 async function buildPaymentView(db: Db, config: Config, order: OrderRow): Promise<PaymentView> {
   const payment = await getLatestPayment(db, order.id)
@@ -81,25 +102,30 @@ async function buildPaymentView(db: Db, config: Config, order: OrderRow): Promis
   }
 }
 
-checkoutRoutes.post("/checkout/quote", zValidator("json", quoteRequestSchema), async (c) => {
-  const { lines, totals } = await priceCart(c.get("db"), c.req.valid("json").items, new Date())
-  return c.json({
-    lines: lines.map((line) => ({
-      variantId: line.variant.id,
-      productName: line.variant.productName,
-      size: line.variant.size,
-      color: line.variant.color,
-      unitPrice: line.unitPrice,
-      qty: line.qty,
-      lineTotal: line.lineTotal,
-      available: true,
-    })),
-    subtotal: totals.subtotal,
-    shipping: totals.shipping,
-    discount: totals.discount,
-    total: totals.total,
-  })
-})
+checkoutRoutes.post(
+  "/checkout/quote",
+  rateLimit((c) => c.env.KV, { scope: "quote", limit: 60, windowSeconds: 600 }),
+  zValidator("json", quoteRequestSchema),
+  async (c) => {
+    const { lines, totals } = await priceCart(c.get("db"), c.req.valid("json").items, new Date())
+    return c.json({
+      lines: lines.map((line) => ({
+        variantId: line.variant.id,
+        productName: line.variant.productName,
+        size: line.variant.size,
+        color: line.variant.color,
+        unitPrice: line.unitPrice,
+        qty: line.qty,
+        lineTotal: line.lineTotal,
+        available: true,
+      })),
+      subtotal: totals.subtotal,
+      shipping: totals.shipping,
+      discount: totals.discount,
+      total: totals.total,
+    })
+  },
+)
 
 checkoutRoutes.post(
   "/checkout",
@@ -162,13 +188,19 @@ checkoutRoutes.post(
   },
 )
 
-checkoutRoutes.get("/checkout/:number/payment", async (c) => {
-  const order = await requirePayAccess(c.get("db"), c.req.param("number"), {
-    token: c.req.query("token") || undefined,
-    email: c.req.query("email") || undefined,
-  })
-  return c.json(await buildPaymentView(c.get("db"), c.get("config"), order))
-})
+checkoutRoutes.get(
+  "/checkout/:number/payment",
+  // Generous window: storefront SSR shares one egress IP for legit traffic;
+  // token/email guessing from an attacker's own IP still hits the cap.
+  rateLimit((c) => c.env.KV, { scope: "payment", limit: 60, windowSeconds: 600 }),
+  async (c) => {
+    const order = await requirePayAccess(c.get("db"), c.req.param("number"), {
+      token: c.req.query("token") || undefined,
+      email: c.req.query("email") || undefined,
+    })
+    return c.json(await buildPaymentView(c.get("db"), c.get("config"), order))
+  },
+)
 
 checkoutRoutes.post(
   "/checkout/:number/proof/presign",
@@ -187,91 +219,126 @@ checkoutRoutes.post(
   },
 )
 
-checkoutRoutes.post("/checkout/:number/proof", zValidator("json", proofSubmitSchema), async (c) => {
-  const body = c.req.valid("json")
-  const db = c.get("db")
-  await requirePayAccess(db, c.req.param("number"), body)
-  const { order } = await submitProof(db, {
-    orderNumber: c.req.param("number"),
-    r2Key: body.key,
-    declaredAmountMinor: body.declaredAmountMinor,
-    paidAtDeclared: body.paidAtDeclared ? new Date(body.paidAtDeclared) : undefined,
-  })
-  c.executionCtx.waitUntil(
-    c.get("notifier").lineAdmin(
-      proofSubmittedAdmin({
-        orderNumber: order.orderNumber,
-        declaredAmount:
-          body.declaredAmountMinor !== undefined
-            ? money(body.declaredAmountMinor, order.currency)
-            : null,
-      }),
-    ),
-  )
-  const updated = await getOrderByNumber(db, order.orderNumber)
-  if (!updated) throw new AppError("INTERNAL", "Order vanished after proof submit")
-  return c.json(await buildPaymentView(db, c.get("config"), updated), 201)
-})
+checkoutRoutes.post(
+  "/checkout/:number/proof",
+  // Separate scope from the presign limiter so the two steps don't halve each other.
+  rateLimit((c) => c.env.KV, { scope: "proof-submit", limit: 10, windowSeconds: 600 }),
+  zValidator("json", proofSubmitSchema),
+  async (c) => {
+    const body = c.req.valid("json")
+    const db = c.get("db")
+    const orderNumber = c.req.param("number")
+    await requirePayAccess(db, orderNumber, body)
+    // A proof may only reference this order's own upload prefix — presign
+    // generates keys under it, so anything else is someone else's object.
+    if (!body.key.startsWith(`proofs/${orderNumber}/`)) {
+      throw new AppError("VALIDATION_ERROR", "Proof key does not belong to this order")
+    }
+    // The presigned PUT cannot bind size or type (browsers can't set
+    // Content-Length; HEIC file.type is unreliable), so verify the uploaded
+    // object here. Public-bucket fallback covers pre-split uploads.
+    const head = (await c.env.R2_PRIVATE.head(body.key)) ?? (await c.env.R2.head(body.key))
+    if (!head) {
+      throw new AppError("VALIDATION_ERROR", "Upload not found — try uploading the slip again")
+    }
+    const contentType = head.httpMetadata?.contentType ?? ""
+    if (
+      head.size > PROOF_MAX_BYTES ||
+      !(PROOF_MIME_TYPES as readonly string[]).includes(contentType)
+    ) {
+      c.executionCtx.waitUntil(c.env.R2_PRIVATE.delete(body.key))
+      throw new AppError("VALIDATION_ERROR", "Slip must be an image or PDF under 10 MB")
+    }
+    const { order } = await submitProof(db, {
+      orderNumber,
+      r2Key: body.key,
+      declaredAmountMinor: body.declaredAmountMinor,
+      paidAtDeclared: body.paidAtDeclared ? new Date(body.paidAtDeclared) : undefined,
+    })
+    c.executionCtx.waitUntil(
+      c.get("notifier").lineAdmin(
+        proofSubmittedAdmin({
+          orderNumber: order.orderNumber,
+          declaredAmount:
+            body.declaredAmountMinor !== undefined
+              ? money(body.declaredAmountMinor, order.currency)
+              : null,
+        }),
+      ),
+    )
+    const updated = await getOrderByNumber(db, order.orderNumber)
+    if (!updated) throw new AppError("INTERNAL", "Order vanished after proof submit")
+    return c.json(await buildPaymentView(db, c.get("config"), updated), 201)
+  },
+)
 
-checkoutRoutes.get("/orders/lookup", zValidator("query", orderLookupQuerySchema), async (c) => {
-  const { number, email } = c.req.valid("query")
-  const db = c.get("db")
-  const order = await getOrderByNumber(db, number)
-  if (!order || order.email.toLowerCase() !== email.toLowerCase()) {
-    throw new AppError("NOT_FOUND", "No order matches that number and email")
-  }
-  const [items, shipment, shipDateRows] = await Promise.all([
-    getOrderItems(db, order.id),
-    getShipment(db, order.id),
-    // Estimated ship date of the ordered product(s) — latest wins.
-    db
-      .select({ estimatedShipDate: schema.products.estimatedShipDate })
-      .from(schema.orderItems)
-      .innerJoin(schema.variants, eq(schema.variants.id, schema.orderItems.variantId))
-      .innerJoin(schema.products, eq(schema.products.id, schema.variants.productId))
-      .where(eq(schema.orderItems.orderId, order.id)),
-  ])
-  const estimatedShipDate =
-    shipDateRows
-      .map((r) => r.estimatedShipDate)
-      .filter((d): d is string => d !== null)
-      .sort()
-      .at(-1) ?? null
+checkoutRoutes.get(
+  "/orders/lookup",
+  // Order numbers are sequential — without a limiter a known email can be
+  // walked across the day's number space. Generous window because storefront
+  // SSR funnels legit lookups through a shared egress IP.
+  rateLimit((c) => c.env.KV, { scope: "lookup", limit: 30, windowSeconds: 600 }),
+  zValidator("query", orderLookupQuerySchema),
+  async (c) => {
+    const { number, email } = c.req.valid("query")
+    const db = c.get("db")
+    const order = await getOrderByNumber(db, number)
+    if (!order || order.email.toLowerCase() !== email.toLowerCase()) {
+      throw new AppError("NOT_FOUND", "No order matches that number and email")
+    }
+    const [items, shipment, shipDateRows] = await Promise.all([
+      getOrderItems(db, order.id),
+      getShipment(db, order.id),
+      // Estimated ship date of the ordered product(s) — latest wins.
+      db
+        .select({ estimatedShipDate: schema.products.estimatedShipDate })
+        .from(schema.orderItems)
+        .innerJoin(schema.variants, eq(schema.variants.id, schema.orderItems.variantId))
+        .innerJoin(schema.products, eq(schema.products.id, schema.variants.productId))
+        .where(eq(schema.orderItems.orderId, order.id)),
+    ])
+    const estimatedShipDate =
+      shipDateRows
+        .map((r) => r.estimatedShipDate)
+        .filter((d): d is string => d !== null)
+        .sort()
+        .at(-1) ?? null
 
-  const view: OrderView = {
-    orderNumber: order.orderNumber,
-    status: order.status,
-    sellingMode: order.sellingMode,
-    createdAt: order.createdAt.toISOString(),
-    confirmedAt: order.confirmedAt?.toISOString() ?? null,
-    shippedAt: order.shippedAt?.toISOString() ?? null,
-    expiresAt: order.expiresAt?.toISOString() ?? null,
-    estimatedShipDate: order.sellingMode === "preorder" ? estimatedShipDate : null,
-    items: items.map((i) => ({
-      sku: i.skuSnapshot,
-      productName: i.productNameSnapshot,
-      size: i.sizeSnapshot,
-      color: i.colorSnapshot,
-      imageKey: i.imageR2KeySnapshot,
-      unitPrice: money(i.unitPriceMinor, order.currency),
-      qty: i.qty,
-    })),
-    subtotal: money(order.subtotalMinor, order.currency),
-    shipping: money(order.shippingMinor, order.currency),
-    discount: money(order.discountMinor, order.currency),
-    total: money(order.totalMinor, order.currency),
-    shippingAddress: order.shippingAddress,
-    tracking: shipment
-      ? {
-          carrier: shipment.carrier,
-          trackingNumber: shipment.trackingNumber,
-          trackingUrl: shipment.trackingUrl,
-          shippedAt: shipment.shippedAt?.toISOString() ?? null,
-        }
-      : null,
-  }
-  return c.json(view)
-})
+    const view: OrderView = {
+      orderNumber: order.orderNumber,
+      status: order.status,
+      sellingMode: order.sellingMode,
+      createdAt: order.createdAt.toISOString(),
+      confirmedAt: order.confirmedAt?.toISOString() ?? null,
+      shippedAt: order.shippedAt?.toISOString() ?? null,
+      expiresAt: order.expiresAt?.toISOString() ?? null,
+      estimatedShipDate: order.sellingMode === "preorder" ? estimatedShipDate : null,
+      items: items.map((i) => ({
+        sku: i.skuSnapshot,
+        productName: i.productNameSnapshot,
+        size: i.sizeSnapshot,
+        color: i.colorSnapshot,
+        imageKey: i.imageR2KeySnapshot,
+        unitPrice: money(i.unitPriceMinor, order.currency),
+        qty: i.qty,
+      })),
+      subtotal: money(order.subtotalMinor, order.currency),
+      shipping: money(order.shippingMinor, order.currency),
+      discount: money(order.discountMinor, order.currency),
+      total: money(order.totalMinor, order.currency),
+      shippingAddress: maskAddress(order.shippingAddress),
+      tracking: shipment
+        ? {
+            carrier: shipment.carrier,
+            trackingNumber: shipment.trackingNumber,
+            trackingUrl: shipment.trackingUrl,
+            shippedAt: shipment.shippedAt?.toISOString() ?? null,
+          }
+        : null,
+    }
+    return c.json(view)
+  },
+)
 
 /** 501 until a provider that implements verifyWebhook registers (e.g. Omise). */
 checkoutRoutes.post("/webhooks/:provider", async (c) => {

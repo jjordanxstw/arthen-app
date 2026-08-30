@@ -62,14 +62,48 @@ function fakeKv(): KVNamespace {
   } as unknown as KVNamespace
 }
 
+interface FakeR2Object {
+  buf: ArrayBuffer
+  contentType: string
+}
+
 function fakeR2(): R2Bucket {
-  const store = new Map<string, ArrayBuffer>()
+  const store = new Map<string, FakeR2Object>()
+  const meta = (key: string, object: FakeR2Object) => ({
+    key,
+    size: object.buf.byteLength,
+    httpMetadata: { contentType: object.contentType },
+  })
   return {
-    put: async (key: string, value: ArrayBuffer) => {
-      store.set(key, value)
+    put: async (key: string, value: ArrayBuffer, options?: R2PutOptions) => {
+      const metadata = options?.httpMetadata
+      const contentType =
+        metadata instanceof Headers ? metadata.get("content-type") : metadata?.contentType
+      store.set(key, { buf: value, contentType: contentType ?? "application/octet-stream" })
       return {} as R2Object
     },
-    get: (key: string) => Promise.resolve(store.has(key) ? ({} as R2ObjectBody) : null),
+    get: (key: string) => {
+      const object = store.get(key)
+      if (!object) return Promise.resolve(null)
+      return Promise.resolve({
+        ...meta(key, object),
+        body: new Blob([object.buf]).stream(),
+      } as unknown as R2ObjectBody)
+    },
+    head: (key: string) => {
+      const object = store.get(key)
+      return Promise.resolve(object ? (meta(key, object) as unknown as R2Object) : null)
+    },
+    delete: (key: string) => {
+      store.delete(key)
+      return Promise.resolve()
+    },
+    list: (options?: R2ListOptions) => {
+      const objects = [...store.entries()]
+        .filter(([key]) => key.startsWith(options?.prefix ?? ""))
+        .map(([key, object]) => meta(key, object))
+      return Promise.resolve({ objects, truncated: false } as unknown as R2Objects)
+    },
   } as unknown as R2Bucket
 }
 
@@ -111,6 +145,7 @@ export async function setupTestApi(): Promise<TestApi> {
     HYPERDRIVE: { connectionString: url } as Hyperdrive,
     KV: fakeKv(),
     R2: fakeR2(),
+    R2_PRIVATE: fakeR2(),
     ENVIRONMENT: "development",
   }
   // Build deps once against the test db; resolve() ignores per-request bindings.
