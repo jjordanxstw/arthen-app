@@ -16,20 +16,21 @@ if (!email || !password || password.length < 10 || !["owner", "admin"].includes(
 }
 
 // Runs inside packages/db so tsx + better-auth resolve from its dependencies.
-const result = spawnSync("pnpm", ["--filter", "@arthen/db", "exec", "tsx", "-e", buildScript()], {
-  stdio: "inherit",
-  shell: true,
-  cwd: process.cwd(),
-  env: {
-    ...process.env,
-    NEW_ADMIN_EMAIL: email,
-    NEW_ADMIN_PASSWORD: password,
-    NEW_ADMIN_ROLE: role,
+// The file is passed as a plain path: an inline `-e import("…")` loses its
+// quotes going through cmd.exe on Windows and tsx then fails to parse it.
+const result = spawnSync(
+  "pnpm",
+  ["--filter", "@arthen/db", "exec", "tsx", join("src", "create-admin-impl.ts")],
+  {
+    stdio: "inherit",
+    shell: true,
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      NEW_ADMIN_EMAIL: email,
+      NEW_ADMIN_PASSWORD: password,
+      NEW_ADMIN_ROLE: role,
+    },
   },
-})
+)
 process.exit(result.status ?? 1)
-
-function buildScript() {
-  const file = join("src", "create-admin-impl.ts").split("\\").join("/")
-  return `import("./${file}")`
-}
