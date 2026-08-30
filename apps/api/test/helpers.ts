@@ -116,7 +116,32 @@ export interface TestApi {
   close(): Promise<void>
 }
 
-export async function setupTestApi(): Promise<TestApi> {
+/**
+ * Bindings that satisfy the production branch of apiEnvSchema. Values are
+ * placeholders — they exist so a test can exercise production-only guards
+ * (the two-factor gate) without a real production environment.
+ */
+export const PROD_BINDINGS: Record<string, string> = {
+  ENVIRONMENT: "production",
+  BETTER_AUTH_SECRET: "test-secret-that-is-long-enough-000000",
+  BETTER_AUTH_URL: "https://api.example.com",
+  PROMPTPAY_ID: "0066000000000",
+  PROMPTPAY_ACCOUNT_NAME: "TEST ACCOUNT",
+  R2_ACCOUNT_ID: "test-account",
+  R2_ACCESS_KEY_ID: "test-key",
+  R2_SECRET_ACCESS_KEY: "test-secret",
+  CDN_BASE_URL: "https://cdn.example.com",
+  LINE_CHANNEL_ACCESS_TOKEN: "test-token",
+  LINE_CHANNEL_SECRET: "test-secret",
+  LINE_ADMIN_USER_ID: "test-user",
+  RESEND_API_KEY: "test-key",
+  RESEND_FROM: "orders@example.com",
+  TURNSTILE_SECRET_KEY: "test-turnstile",
+  STOREFRONT_URL: "http://localhost:3000",
+  ADMIN_URL: "http://localhost:5173",
+}
+
+export async function setupTestApi(extraBindings: Record<string, string> = {}): Promise<TestApi> {
   const admin = postgres(withDbName(BASE_URL, "postgres"), { max: 1 })
   const exists = await admin`SELECT 1 FROM pg_database WHERE datname = ${TEST_DB}`
   if (exists.length === 0) await admin.unsafe(`CREATE DATABASE ${TEST_DB}`)
@@ -147,6 +172,7 @@ export async function setupTestApi(): Promise<TestApi> {
     R2: fakeR2(),
     R2_PRIVATE: fakeR2(),
     ENVIRONMENT: "development",
+    ...extraBindings,
   }
   // Build deps once against the test db; resolve() ignores per-request bindings.
   const config = buildConfig(bindings)
