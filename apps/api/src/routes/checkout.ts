@@ -190,9 +190,14 @@ checkoutRoutes.post(
 
 checkoutRoutes.get(
   "/checkout/:number/payment",
-  // Generous window: storefront SSR shares one egress IP for legit traffic;
-  // token/email guessing from an attacker's own IP still hits the cap.
-  rateLimit((c) => c.env.KV, { scope: "payment", limit: 60, windowSeconds: 600 }),
+  // Fetched server-side by the storefront, so every customer shares one IP —
+  // count per order instead: that is what token/email guessing probes.
+  rateLimit((c) => c.env.KV, {
+    scope: "payment",
+    limit: 60,
+    windowSeconds: 600,
+    key: (c) => c.req.param("number"),
+  }),
   async (c) => {
     const order = await requirePayAccess(c.get("db"), c.req.param("number"), {
       token: c.req.query("token") || undefined,
@@ -274,10 +279,16 @@ checkoutRoutes.post(
 
 checkoutRoutes.get(
   "/orders/lookup",
-  // Order numbers are sequential — without a limiter a known email can be
-  // walked across the day's number space. Generous window because storefront
-  // SSR funnels legit lookups through a shared egress IP.
-  rateLimit((c) => c.env.KV, { scope: "lookup", limit: 30, windowSeconds: 600 }),
+  // Order numbers are sequential, so the attack is one known email walked
+  // across the day's numbers — count per email. Per IP would not work here:
+  // the storefront fetches this server-side, and every customer's lookup
+  // would share the Worker's egress address.
+  rateLimit((c) => c.env.KV, {
+    scope: "lookup",
+    limit: 20,
+    windowSeconds: 600,
+    key: (c) => c.req.query("email")?.trim().toLowerCase() || undefined,
+  }),
   zValidator("query", orderLookupQuerySchema),
   async (c) => {
     const { number, email } = c.req.valid("query")

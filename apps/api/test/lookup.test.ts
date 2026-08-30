@@ -118,14 +118,20 @@ describe.runIf(available)("GET /v1/orders/lookup", () => {
     expect(res.status).toBe(201)
   })
 
-  it("rate limits lookups per IP", async () => {
+  it("rate limits number-walking per email, even across IPs", async () => {
+    // The storefront fetches this server-side, so the IP is shared by every
+    // customer — the window must follow the email being probed instead.
     let last: Response | null = null
-    for (let i = 0; i < 31; i++) {
+    for (let i = 0; i < 21; i++) {
       last = await api.request(
         `/v1/orders/lookup?number=PO-260830-${String(1000 + i)}&email=walk@example.com`,
-        { headers: { "cf-connecting-ip": "10.0.0.99" } },
+        { headers: { "cf-connecting-ip": `10.9.${i}.1` } },
       )
     }
     expect(last?.status).toBe(429)
+
+    // Another customer from one of those same IPs is unaffected.
+    const other = await lookup(orderNumber, "lookup@example.com")
+    expect(other.status).toBe(200)
   })
 })

@@ -11,7 +11,6 @@ import type { Bindings, Config } from "./env"
 export interface Storage {
   readonly mode: "s3" | "dev"
   presignPut(key: string, mime: string, expiresSeconds: number): Promise<string>
-  presignGet(key: string, expiresSeconds: number): Promise<string>
 }
 
 /** Keys that must never be reachable through the public CDN bucket. */
@@ -41,19 +40,12 @@ export function createStorage(config: Config): Storage {
     return {
       mode: "s3",
       presignPut: (key, _mime, expires) => presign(key, "PUT", expires),
-      presignGet: (key, expires) => presign(key, "GET", expires),
     }
   }
 
   return {
     mode: "dev",
     presignPut: (key) => Promise.resolve(`${config.betterAuthUrl}/v1/dev/r2/${key}`),
-    presignGet: (key) =>
-      Promise.resolve(
-        key.startsWith("dev-seed/")
-          ? `${config.STOREFRONT_URL}/dev-media/${key}`
-          : `${config.betterAuthUrl}/v1/dev/r2/${key}`,
-      ),
   }
 }
 

@@ -12,6 +12,7 @@ import {
   mediaUpdateSchema,
   movementListQuerySchema,
   orderTransitionSchema,
+  PROOF_MIME_TYPES,
   pageQuerySchema,
   pageUpsertSchema,
   productImagesReplaceSchema,
@@ -513,11 +514,15 @@ adminRoutes.get("/orders/:id/proof", async (c) => {
 
   const object = (await c.env.R2_PRIVATE.get(proof.r2Key)) ?? (await c.env.R2.get(proof.r2Key))
   if (object) {
+    // Stored type is whatever the uploader declared. New uploads are checked
+    // at submit; objects from before that check are served as opaque bytes
+    // rather than trusted as, say, text/html on this origin.
+    const stored = object.httpMetadata?.contentType ?? ""
+    const contentType = (PROOF_MIME_TYPES as readonly string[]).includes(stored)
+      ? stored
+      : "application/octet-stream"
     return new Response(object.body, {
-      headers: {
-        "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
-        "Cache-Control": "private, no-store",
-      },
+      headers: { "Content-Type": contentType, "Cache-Control": "private, no-store" },
     })
   }
   // Dev-seeded proofs are committed storefront fixtures, not R2 objects.
