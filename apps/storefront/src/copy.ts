@@ -236,6 +236,25 @@ export const copy = {
     },
   },
 
+  /** The institution's own voice — see lib/directory.ts for the floor plan. */
+  museum: {
+    institution: "museum of digital cloth",
+    directory: "Directory",
+    directoryIntro: "Every room in the building, and what is in it.",
+    galleries: "Galleries",
+    rooms: "Rooms",
+    atelier: "The Atelier",
+    visitor: "Visitor Information",
+    allWorksNote: "The whole collection, every drop.",
+    lookbookNote: "The work photographed, uninterrupted.",
+    indexRoom: "Index",
+    indexNote: "Search the catalogue by name.",
+    waitlistRoom: "Waitlist",
+    waitlistNote: "Be told before the next drop opens.",
+    roomLabel: (n: string) => `room ${n}`,
+    onView: (n: number) => (n === 1 ? "1 work on view" : `${n} works on view`),
+  },
+
   footer: {
     newsletterTitle: "Newsletter",
     shopColumn: "Shop",

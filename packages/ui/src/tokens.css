@@ -148,7 +148,11 @@
      Adjust these rather than editing component CSS. */
   --control-height: 2.75rem; /* inputs, buttons — 44px touch target */
   --control-height-sm: 2rem;
-  --header-height: 3.75rem;
+  --header-height: 3.75rem; /* the masthead row alone */
+  --rooms-height: 2.25rem; /* the numbered room rule under it (storefront) */
+  /* What actually sits above the page — anything sticky measures off this.
+     The storefront widens it when the room rule appears at ≥1024px. */
+  --chrome-height: var(--header-height);
   --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-ink);
   --shadow-soft: 0 1px 2px oklch(0 0 0 / 0.5), 0 8px 24px oklch(0 0 0 / 0.45);
   --shadow-raised: 0 2px 6px oklch(0 0 0 / 0.55), 0 16px 48px oklch(0 0 0 / 0.6);
