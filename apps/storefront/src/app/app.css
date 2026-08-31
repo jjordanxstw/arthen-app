@@ -368,6 +368,30 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   gap: var(--space-4);
   height: var(--header-height);
 }
+/* Wordmark plus the institution's own line — the plaque by the door. */
+.sf-masthead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-right: auto;
+  min-width: 0;
+}
+.sf-institution {
+  display: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-ink-faint);
+  white-space: nowrap;
+}
+.sf-institution::before {
+  content: "";
+  display: inline-block;
+  width: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-strong);
+  vertical-align: middle;
+  margin-right: var(--space-3);
+}
 .sf-logo {
   font-family: var(--font-display);
   font-size: var(--text-base);
@@ -375,20 +399,32 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   letter-spacing: var(--tracking-widest);
   text-transform: lowercase;
   text-decoration: none;
-  margin-right: auto;
+}
+.sf-rooms {
+  display: none;
+  border-top: var(--border-width) solid var(--color-border);
 }
 .sf-nav {
-  display: none;
+  display: flex;
+  align-items: center;
   gap: var(--space-6);
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
+  height: var(--rooms-height);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sf-nav::-webkit-scrollbar {
+  display: none;
 }
 /* A nav row lights up like a menu selection: the plate is simply on, no
    wipe and no fade. Keyboard focus gets the identical treatment — nothing
    here is pointer-only. The wordmark deliberately stays plain; its hover
    is the scramble (see Header.tsx). */
 .sf-nav-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex: none;
+  white-space: nowrap;
   font-family: var(--font-display);
   font-size: var(--text-2xs);
   font-weight: 400;
@@ -397,9 +433,21 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   text-transform: lowercase;
   padding: var(--space-1) var(--space-2);
 }
+/* The room number: dim beside the name, and swallowed by the plate on
+   hover so the whole room lights up as one object. */
+.sf-nav-index {
+  font-family: var(--font-mono);
+  letter-spacing: var(--tracking-normal);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-faint);
+}
 .sf-nav-link:hover,
 .sf-nav-link:focus-visible {
   background: var(--color-highlight-bg);
+  color: var(--color-highlight-ink);
+}
+.sf-nav-link:hover .sf-nav-index,
+.sf-nav-link:focus-visible .sf-nav-index {
   color: var(--color-highlight-ink);
 }
 .sf-header-actions {
@@ -407,21 +455,41 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   align-items: center;
   gap: var(--space-2);
 }
-.sf-header-burger {
+/* The directory is the way in on every screen, so it is a labelled control
+   rather than a burger — a visitor should never have to guess a glyph. */
+.sf-directory-trigger {
   display: inline-flex;
+  align-items: center;
+  height: var(--control-height-sm);
+  padding-inline: var(--space-3);
+  background: none;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+}
+.sf-directory-trigger:hover,
+.sf-directory-trigger:focus-visible {
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-ink);
+  border-color: var(--color-highlight-bg);
+}
+@media (min-width: 640px) {
+  .sf-institution {
+    display: inline;
+  }
 }
 @media (min-width: 1024px) {
-  .sf-nav {
-    display: flex;
+  .sf-rooms {
+    display: block;
   }
-  .sf-header-burger {
-    display: none;
-  }
-  .sf-logo {
-    margin-right: 0;
-  }
-  .sf-header-inner {
-    justify-content: space-between;
+  /* Sticky content clears the masthead AND the room rule once it appears. */
+  :root {
+    --chrome-height: calc(var(--header-height) + var(--rooms-height));
   }
 }
 
@@ -444,25 +512,130 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   font-weight: 500;
 }
 
-.sf-mobile-menu {
+/* ── directory — the wall plan, one menu for every screen ─────────── */
+
+.sf-directory {
   width: 100vw;
   max-width: 100vw;
-  height: 100vh;
-  max-height: 100vh;
+  height: 100svh;
+  max-height: 100svh;
   margin: 0;
+  background: var(--color-bg);
 }
-.sf-mobile-nav {
-  display: grid;
-  gap: var(--space-2);
-  padding-top: var(--space-8);
+.sf-directory .ui-modal-title {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  letter-spacing: var(--tracking-tightest);
 }
-.sf-mobile-nav-link {
-  font-size: var(--text-xl);
-  text-transform: lowercase;
-  letter-spacing: var(--tracking-tight);
-  text-decoration: none;
-  padding: var(--space-3) 0;
+.sf-directory-intro {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  max-width: 48ch;
+  padding-bottom: var(--space-8);
   border-bottom: var(--border-width) solid var(--color-border);
+}
+/* A directory board: what is on view spans the wall, and the rooms that
+   serve it are ruled off underneath in equal columns. */
+.sf-directory-plan {
+  display: grid;
+  gap: var(--space-12);
+  padding-block: var(--space-8);
+  align-content: start;
+}
+@media (min-width: 768px) {
+  .sf-directory-plan {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-12) var(--space-8);
+  }
+  .sf-wing[data-wing="galleries"] {
+    grid-column: 1 / -1;
+  }
+}
+
+.sf-wing-title {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  color: var(--color-ink-faint);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.sf-wing-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sf-wing-entry {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  padding: var(--space-3) var(--space-2);
+  text-decoration: none;
+  color: var(--color-ink);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.sf-wing-entry:hover,
+.sf-wing-entry:focus-visible {
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-ink);
+}
+.sf-wing-number {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-faint);
+}
+.sf-wing-entry:hover .sf-wing-number,
+.sf-wing-entry:focus-visible .sf-wing-number,
+.sf-wing-entry:hover .sf-wing-note,
+.sf-wing-entry:focus-visible .sf-wing-note {
+  color: var(--color-highlight-ink);
+}
+.sf-wing-label {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  letter-spacing: var(--tracking-tight);
+  grid-column: 2;
+}
+.sf-wing-note {
+  grid-column: 2;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-top: var(--space-1);
+}
+/* Galleries get the biggest type in the building, and — where the wing
+   spans the wall — the note sits out to the right like a caption on a
+   board rather than tucked under the name. */
+.sf-wing[data-wing="galleries"] .sf-wing-label {
+  font-size: var(--text-xl);
+}
+@media (min-width: 768px) {
+  .sf-wing[data-wing="galleries"] .sf-wing-entry {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-6);
+    padding-block: var(--space-4);
+  }
+  .sf-wing[data-wing="galleries"] .sf-wing-note {
+    grid-column: 3;
+    padding-top: 0;
+    text-align: right;
+  }
+}
+.sf-directory-plate {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  color: var(--color-ink-faint);
+  padding-top: var(--space-6);
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 /* ── footer ───────────────────────────────────────────────────────── */
@@ -565,9 +738,9 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 /* ── home sections ────────────────────────────────────────────────── */
 
 .sf-marquee {
-  /* Pins directly under the header once scrolled past (e.g. out of the gate). */
+  /* Pins directly under the chrome once scrolled past (e.g. out of the gate). */
   position: sticky;
-  top: var(--header-height);
+  top: var(--chrome-height);
   z-index: 40;
   overflow: hidden;
   background: var(--color-bg-inverse);
@@ -1089,8 +1262,8 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
     /* align-self keeps the grid from stretching this column to the full row
        height — without it sticky has no slack and never pins. */
     align-self: start;
-    top: calc(var(--header-height) + var(--space-6));
-    max-height: calc(100svh - var(--header-height) - var(--space-12));
+    top: calc(var(--chrome-height) + var(--space-6));
+    max-height: calc(100svh - var(--chrome-height) - var(--space-12));
     overflow-y: auto;
     scrollbar-width: none;
     padding-inline: 0;
@@ -1530,7 +1703,7 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
 }
 .sf-summary--sticky {
   position: sticky;
-  top: calc(var(--header-height) + var(--space-4));
+  top: calc(var(--chrome-height) + var(--space-4));
 }
 .sf-summary-title {
   font-family: var(--font-display);
