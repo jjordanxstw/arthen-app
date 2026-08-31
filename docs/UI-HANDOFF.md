@@ -81,6 +81,29 @@ preloaded. The two apps no longer share faces:
 - **Admin** — Inter Variable + JetBrains Mono Variable, unchanged, from
   its own `public/fonts/`.
 
+## The museum (chrome + arrival)
+
+The storefront presents itself as an institution, not a shop. Three pieces
+carry that, and they are the first thing to protect in any redesign:
+
+- **The masthead** (`chrome/Header.tsx`) is two tiers: wordmark plus the
+  institution's line, then a rule of numbered rooms beneath it. Rooms are
+  the owner's Settings → Navigation entries followed by the rooms the
+  building always has, deduped and capped by `headerRooms()` so the row can
+  never wrap. Anything sticky measures off `--chrome-height`, which widens
+  to include the room rule at ≥1024px — never off `--header-height` alone.
+- **The directory** (`chrome/SiteDirectory.tsx`) replaces the burger on
+  every viewport: a full-screen wall plan with galleries across the top
+  (live collections, numbered, each with its own note) and rooms / the
+  atelier / visitor information ruled off beneath. The floor plan itself is
+  written down once in `lib/directory.ts`; a catalogue outage drops the
+  galleries and keeps the menu.
+- **The wall label** (`chrome/WallLabel.tsx`) is how a page arrives: room
+  line, title, a sentence, then the facts on one mono rule. Galleries and
+  the atelier's pages use it, and any new destination should — it is what
+  makes a navigation click feel like walking into a room rather than
+  swapping the middle of the page.
+
 ## The archive layer (redesign systems)
 
 The storefront's concept is a **digital herbarium**: catalog pages are

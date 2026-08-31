@@ -251,8 +251,11 @@ export const copy = {
     indexNote: "Search the catalogue by name.",
     waitlistRoom: "Waitlist",
     waitlistNote: "Be told before the next drop opens.",
-    roomLabel: (n: string) => `room ${n}`,
+    roomLabel: (n: string) => `gallery // ${n}`,
+    atelierLabel: "the atelier",
     onView: (n: number) => (n === 1 ? "1 work on view" : `${n} works on view`),
+    preorderFact: "pre-order",
+    stockedFact: "available now",
   },
 
   footer: {

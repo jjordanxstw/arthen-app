@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Image from "next/image"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
+import { WallLabel } from "@/components/chrome/WallLabel"
 import { RevealObserver } from "@/components/fx/RevealObserver"
 import { ProductGrid } from "@/components/product/ProductGrid"
 import { FilterBar } from "@/components/shared/FilterBar"
@@ -59,18 +60,17 @@ export default async function CollectionPage({ params, searchParams }: Props) {
       ) : null}
 
       <div className="sf-container sf-page">
-        <header className="sf-collection-header">
-          <p className="sf-drawer-label">
-            {copy.collections.drawerLabel(collection ? collection.slug : "all")}
-          </p>
-          <h1 className="sf-page-title">{collection ? collection.name : copy.collections.all}</h1>
-          {collection?.description ? (
-            <p className="sf-collection-description">{collection.description}</p>
-          ) : null}
-          <p className="sf-archive-count">
-            {copy.collections.specimenCount(products.items.length)}
-          </p>
-        </header>
+        <WallLabel
+          room={copy.museum.roomLabel(collection ? collection.slug : "all")}
+          title={collection ? collection.name : copy.collections.all}
+          note={collection?.description}
+          facts={[
+            copy.museum.onView(products.total),
+            products.items.some((item) => item.sellingMode === "preorder")
+              ? copy.museum.preorderFact
+              : copy.museum.stockedFact,
+          ]}
+        />
 
         <Suspense fallback={null}>
           <FilterBar />

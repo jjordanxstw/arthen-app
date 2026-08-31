@@ -1524,6 +1524,50 @@ body:has(.sf-gate) .sf-header:not([data-scrolled]) {
   text-transform: lowercase;
   color: var(--color-ink-faint);
 }
+
+/* ── wall label — the caption beside the work ─────────────────────── */
+
+.sf-wall {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding-bottom: var(--space-6);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.sf-wall-room {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
+  color: var(--color-ink-faint);
+}
+.sf-wall-title {
+  font-size: var(--text-2xl);
+}
+.sf-wall-note {
+  color: var(--color-ink-muted);
+  max-width: 60ch;
+}
+/* The facts read as one engraved line: mono, lowercase, rule-separated. */
+.sf-wall-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: lowercase;
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sf-wall-facts li + li::before {
+  content: "/";
+  padding-right: var(--space-3);
+  color: var(--color-ink-faint);
+}
 .sf-collection-description {
   color: var(--color-ink-muted);
   max-width: 60ch;
