@@ -3,7 +3,6 @@ import { notFound } from "next/navigation"
 
 import { WallLabel } from "@/components/chrome/WallLabel"
 import { Markdown } from "@/components/shared/Markdown"
-import { copy } from "@/copy"
 import { fetchPage } from "@/lib/api"
 
 interface Props {
@@ -28,7 +27,7 @@ export default async function ContentPage({ params }: Props) {
   if (!page) notFound()
   return (
     <article className="sf-container sf-page sf-page--narrow" data-hook="content-page">
-      <WallLabel room={copy.museum.atelierLabel} title={page.title} />
+      <WallLabel title={page.title} />
       <Markdown source={page.body} />
     </article>
   )

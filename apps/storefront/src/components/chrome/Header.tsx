@@ -3,18 +3,17 @@
 import type { SiteView } from "@arthen/contracts"
 import { IconCart, IconSearch, VisuallyHidden } from "@arthen/ui"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import { useScramble } from "@/components/fx/useScramble"
 import { copy } from "@/copy"
-import { type DirectoryWing, headerRooms } from "@/lib/directory"
+import { currentRoom, headerRooms, isCover } from "@/lib/rooms"
 import { CartDrawer } from "../cart/CartDrawer"
 import { useCart } from "../cart/CartProvider"
-import { SiteDirectory } from "./SiteDirectory"
 
 /**
- * The wordmark is the one thing in the chrome that does both: the plate
- * wipes in (CSS, shared with the nav) and the letters scramble back into
- * place — the brand glitching as you touch it.
+ * The wordmark's hover is the scramble — the brand glitching as you touch
+ * it. Deliberately no plate and no colour change: it is a mark, not a room.
  */
 function Wordmark({ brandName }: { brandName: string }) {
   const ref = useScramble<HTMLSpanElement>(brandName, "hover")
@@ -25,18 +24,25 @@ function Wordmark({ brandName }: { brandName: string }) {
   )
 }
 
-export function Header({ site, directory }: { site: SiteView; directory: DirectoryWing[] }) {
+export function Header({ site }: { site: SiteView }) {
   const cart = useCart()
-  const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const pathname = usePathname()
   const rooms = headerRooms(site.nav)
+  const open = currentRoom(rooms, pathname)
+  const bound = !isCover(pathname)
 
+  // Only the cover scrolls. Inside the bound volume the document cannot move,
+  // so there is no scroll to listen for — the binding is drawn opaque in CSS
+  // instead, and this listener would sit there for the life of the page
+  // waiting on an event that never fires.
   useEffect(() => {
+    if (bound) return
     const onScroll = () => setScrolled(window.scrollY > 8)
     onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => window.removeEventListener("scroll", onScroll)
-  }, [])
+  }, [bound])
 
   return (
     <>
@@ -44,20 +50,11 @@ export function Header({ site, directory }: { site: SiteView; directory: Directo
         <div className="sf-header-inner sf-container">
           <div className="sf-masthead">
             <Wordmark brandName={site.brandName} />
-            <span className="sf-institution">{copy.museum.institution}</span>
           </div>
 
           <div className="sf-header-actions">
-            <button
-              type="button"
-              className="sf-directory-trigger"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(true)}
-            >
-              {copy.museum.directory}
-            </button>
             <Link href="/search" className="sf-icon-button" aria-label={copy.nav.search}>
-              <IconSearch />
+              <IconSearch size={24} />
             </Link>
             <button
               type="button"
@@ -65,7 +62,7 @@ export function Header({ site, directory }: { site: SiteView; directory: Directo
               aria-label={`${copy.nav.cart}${cart.count > 0 ? ` (${cart.count})` : ""}`}
               onClick={cart.openDrawer}
             >
-              <IconCart />
+              <IconCart size={24} />
               {cart.count > 0 ? (
                 <span className="sf-cart-count" aria-hidden="true">
                   {cart.count}
@@ -82,7 +79,12 @@ export function Header({ site, directory }: { site: SiteView; directory: Directo
         <div className="sf-rooms">
           <nav className="sf-nav sf-container" aria-label={copy.a11y.mainNav}>
             {rooms.map((room, index) => (
-              <Link key={room.href} href={room.href} className="sf-nav-link">
+              <Link
+                key={room.href}
+                href={room.href}
+                className="sf-nav-link"
+                aria-current={index === open ? "page" : undefined}
+              >
                 <span className="sf-nav-index" aria-hidden="true">
                   {String(index + 1).padStart(2, "0")}
                 </span>
@@ -93,12 +95,6 @@ export function Header({ site, directory }: { site: SiteView; directory: Directo
         </div>
       </header>
 
-      <SiteDirectory
-        wings={directory}
-        institution={`${site.brandName} — ${copy.museum.institution}`}
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-      />
       <CartDrawer />
     </>
   )

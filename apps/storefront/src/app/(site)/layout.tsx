@@ -1,24 +1,21 @@
 import type { ReactNode } from "react"
 import { Footer } from "@/components/chrome/Footer"
 import { Header } from "@/components/chrome/Header"
+import { Leaf } from "@/components/chrome/Leaf"
 import { GrainOverlay } from "@/components/fx/GrainOverlay"
-import { PageTransition } from "@/components/PageTransition"
 import { copy } from "@/copy"
-import { getDirectory } from "@/lib/directory"
 import { getSite } from "@/lib/site"
 
-/** Standard chrome: skip link, header, page transition, footer. */
+/** The binding: skip link, masthead, the leaf that turns, the colophon. */
 export default async function SiteLayout({ children }: { children: ReactNode }) {
-  const [site, directory] = await Promise.all([getSite(), getDirectory()])
+  const site = await getSite()
   return (
     <>
       <a className="sf-skip-link" href="#main">
         {copy.nav.skipToContent}
       </a>
-      <Header site={site} directory={directory} />
-      <main id="main" className="sf-main">
-        <PageTransition>{children}</PageTransition>
-      </main>
+      <Header site={site} />
+      <Leaf>{children}</Leaf>
       <Footer site={site} />
       <GrainOverlay />
     </>
