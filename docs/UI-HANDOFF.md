@@ -83,26 +83,46 @@ preloaded. The two apps no longer share faces:
 
 ## The museum (chrome + arrival)
 
-The storefront presents itself as an institution, not a shop. Three pieces
-carry that, and they are the first thing to protect in any redesign:
+The storefront presents itself as an institution, not a shop, and it is
+bound like a book: the chrome is the binding and only the page between it
+turns. These pieces carry that, and they are the first thing to protect in
+any redesign:
 
-- **The masthead** (`chrome/Header.tsx`) is two tiers: wordmark plus the
-  institution's line, then a rule of numbered rooms beneath it. Rooms are
-  the owner's Settings → Navigation entries followed by the rooms the
-  building always has, deduped and capped by `headerRooms()` so the row can
-  never wrap. Anything sticky measures off `--chrome-height`, which widens
-  to include the room rule at ≥1024px — never off `--header-height` alone.
-- **The directory** (`chrome/SiteDirectory.tsx`) replaces the burger on
-  every viewport: a full-screen wall plan with galleries across the top
-  (live collections, numbered, each with its own note) and rooms / the
-  atelier / visitor information ruled off beneath. The floor plan itself is
-  written down once in `lib/directory.ts`; a catalogue outage drops the
-  galleries and keeps the menu.
-- **The wall label** (`chrome/WallLabel.tsx`) is how a page arrives: room
-  line, title, a sentence, then the facts on one mono rule. Galleries and
-  the atelier's pages use it, and any new destination should — it is what
-  makes a navigation click feel like walking into a room rather than
-  swapping the middle of the page.
+- **The masthead** (`chrome/Header.tsx`) is two tiers: the wordmark and the
+  cart/search controls, then a rule of numbered rooms beneath it. The room
+  row is the whole of the navigation — there is no menu behind a button —
+  so it is on at every width and becomes a swipeable strip on a phone.
+  Rooms are the owner's Settings → Navigation entries followed by the rooms
+  the building always has, deduped and capped by `headerRooms()` so the row
+  can never wrap. The open room is marked with `aria-current="page"` from
+  `currentRoom()`. Anything sticky measures off `--chrome-height` (masthead
+  plus room rule) — never off `--header-height` alone.
+- **The bound volume** (`chrome/Leaf.tsx` + the block at the end of
+  `app.css`) is the reading frame: at ≥1024px the document stops scrolling
+  and the leaf (`.sf-main[data-bound]`) scrolls inside a fixed spread, so
+  the masthead, the room rule and the colophon never move. Two details hold
+  it together — `scrollbar-gutter: stable`, without which a short room is a
+  scrollbar wider than a long one and the frame jumps on every turn, and
+  the gradient on `.sf-footer::before`, the fold that tells a visitor the
+  page continues under the binding. The block lives at the end of the file
+  on purpose: it is a layer of overrides and must cascade last.
+- **The turn** is a view transition, not a library. `.sf-main` is named
+  `sf-leaf`, which lifts it out of the root snapshot so the binding holds
+  perfectly still while the arriving page lays itself down from the spine
+  (`sf-leaf-lay`). Reduced motion falls back to the plain cross-fade.
+- **The cover** (`/`) opts out of all of it: `isCover()` in `lib/rooms.ts`
+  is the single place that rule is written. The gate owns the first
+  viewport edge to edge, so on that route the masthead is `position: fixed`
+  rather than sticky — a sticky header reserves its row even while
+  invisible, and that band would crop the garden. It materialises over the
+  flowers once `data-scrolled` lands and vanishes again at the top.
+- **The wall label** (`chrome/WallLabel.tsx`) is how a page arrives: title,
+  a sentence, then the facts on one mono rule. Galleries and the atelier's
+  pages use it, and any new destination should.
+
+The room row, the open-room marker and the cover rule all come from
+`lib/rooms.ts` — three pure functions with tests in `test/rooms.test.ts`.
+Four components ask it the same questions, so it is written once.
 
 ## The archive layer (redesign systems)
 

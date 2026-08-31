@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { headerRooms } from "@/lib/directory"
+import { currentRoom, headerRooms } from "@/lib/rooms"
 
 // The header's room row is owner data plus the rooms the building always
 // has. These pin the contract: the owner's order wins, nothing is listed
@@ -39,5 +39,38 @@ describe("headerRooms", () => {
 
   it("still returns the permanent rooms when the owner has set none", () => {
     expect(headerRooms([]).map((room) => room.href)).toEqual(["/lookbook", "/waitlist"])
+  })
+})
+
+// Which room the row marks as open. Sub-paths belong to their room, and
+// where two rooms both match, the deeper one wins.
+
+describe("currentRoom", () => {
+  const rooms = [
+    { label: "Shop", href: "/collections/all" },
+    { label: "Collections", href: "/collections" },
+    { label: "Order tracking", href: "/order" },
+  ]
+
+  it("marks an exact match", () => {
+    expect(currentRoom(rooms, "/order")).toBe(2)
+  })
+
+  it("gives a sub-path to its room", () => {
+    expect(currentRoom(rooms, "/collections/drop-01")).toBe(1)
+    expect(currentRoom(rooms, "/order/AR-1042")).toBe(2)
+  })
+
+  it("prefers the deeper room when two of them match", () => {
+    expect(currentRoom(rooms, "/collections/all")).toBe(0)
+  })
+
+  it("marks nothing on a page the row does not list", () => {
+    expect(currentRoom(rooms, "/")).toBe(-1)
+    expect(currentRoom(rooms, "/products/veil-01")).toBe(-1)
+  })
+
+  it("does not let a prefix bleed across a word boundary", () => {
+    expect(currentRoom(rooms, "/orders-archive")).toBe(-1)
   })
 })

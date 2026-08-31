@@ -61,7 +61,6 @@ export default async function CollectionPage({ params, searchParams }: Props) {
 
       <div className="sf-container sf-page">
         <WallLabel
-          room={copy.museum.roomLabel(collection ? collection.slug : "all")}
           title={collection ? collection.name : copy.collections.all}
           note={collection?.description}
           facts={[

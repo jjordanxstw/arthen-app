@@ -2,7 +2,9 @@ import type { SiteView } from "@arthen/contracts"
 import Image from "next/image"
 import Link from "next/link"
 import { copy } from "@/copy"
+import { headerRooms } from "@/lib/rooms"
 import { NewsletterForm } from "../shared/NewsletterForm"
+import { Folio } from "./Folio"
 
 const SOCIAL_LABELS: Record<string, string> = {
   instagram: "Instagram",
@@ -70,10 +72,21 @@ export function Footer({ site }: { site: SiteView }) {
         {site.brandName}
       </div>
 
+      {/* Inside the volume this row is all that is left of the footer — the
+          running foot of a book: imprint, folio, the fine print, badge. The
+          policy links only appear there, because that is the only place the
+          columns above are not on screen. */}
       <div className="sf-container sf-footer-bottom">
         <p>
           © {year} {site.brandName}. {copy.footer.rights}
         </p>
+        <Folio rooms={headerRooms(site.nav)} />
+        <nav className="sf-colophon-links" aria-label={copy.footer.helpColumn}>
+          <Link href="/pages/shipping-policy">{copy.footer.shippingPolicy}</Link>
+          <Link href="/pages/returns-policy">{copy.footer.returnsPolicy}</Link>
+          <Link href="/pages/privacy-policy">{copy.footer.privacy}</Link>
+          <Link href="/pages/terms-of-service">{copy.footer.terms}</Link>
+        </nav>
         {site.dbdBadge ? (
           <a
             href={site.dbdBadge.href}

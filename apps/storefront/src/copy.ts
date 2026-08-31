@@ -149,7 +149,6 @@ export const copy = {
   },
 
   order: {
-    lookupCode: "records // order lookup",
     lookupTitle: "Order tracking",
     lookupIntro: "Enter your order number and the email you used at checkout.",
     orderNumber: "Order number",
@@ -189,7 +188,6 @@ export const copy = {
   },
 
   waitlist: {
-    code: "request // next drop",
     title: "Join the waitlist",
     intro:
       "Sold out, or waiting for the next drop? Leave your email and size — waitlist members hear first and get 24h early access.",
@@ -236,23 +234,9 @@ export const copy = {
     },
   },
 
-  /** The institution's own voice — see lib/directory.ts for the floor plan. */
+  /** The institution's own voice — see lib/rooms.ts for the floor plan. */
   museum: {
-    institution: "museum of digital cloth",
-    directory: "Directory",
-    directoryIntro: "Every room in the building, and what is in it.",
-    galleries: "Galleries",
-    rooms: "Rooms",
-    atelier: "The Atelier",
-    visitor: "Visitor Information",
-    allWorksNote: "The whole collection, every drop.",
-    lookbookNote: "The work photographed, uninterrupted.",
-    indexRoom: "Index",
-    indexNote: "Search the catalogue by name.",
     waitlistRoom: "Waitlist",
-    waitlistNote: "Be told before the next drop opens.",
-    roomLabel: (n: string) => `gallery // ${n}`,
-    atelierLabel: "the atelier",
     onView: (n: number) => (n === 1 ? "1 work on view" : `${n} works on view`),
     preorderFact: "pre-order",
     stockedFact: "available now",
