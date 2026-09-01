@@ -93,6 +93,7 @@ export const collectionUpsertSchema = z.object({
   name: z.string().min(1).max(160),
   description: nullableText(4000),
   heroKey: emptyToUndefined(z.string().optional()).nullable().default(null),
+  releasedAt: emptyToUndefined(z.iso.date().optional()).nullable().default(null),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().default(0),
   seoTitle: nullableText(160),

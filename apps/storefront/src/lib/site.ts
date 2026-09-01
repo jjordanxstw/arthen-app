@@ -15,7 +15,6 @@ const FALLBACK_SITE: SiteView = {
   dbdBadge: null,
   nav: [
     { label: "Shop", href: "/collections/all" },
-    { label: "Collections", href: "/collections" },
     { label: "About", href: "/pages/about" },
     { label: "Order Tracking", href: "/order" },
   ],

@@ -24,7 +24,7 @@ export const copy = {
   home: {
     soldOut: "Sold out",
     viewProduct: "View product",
-    newsletterPlaceholder: "your@email.com",
+    newsletterPlaceholder: "subscribe",
     newsletterButton: "Subscribe",
     newsletterSuccess: "You are on the list — see you at the next drop.",
     newsletterError: "That did not go through. Check the email and try again.",
@@ -187,20 +187,22 @@ export const copy = {
     } as Record<string, string>,
   },
 
+  /** The cover's small print. Shorter than the footer's names for the same
+      pages, because the strip along the bottom edge has one line to work in. */
+  gate: {
+    legal: {
+      exchanges: "exchanges",
+      preorder: "pre-order",
+      refunds: "refunds",
+      cancellations: "cancellations",
+      privacy: "privacy",
+      terms: "terms",
+    },
+  },
+
+  /** The subscribe box still posts to the waitlist endpoint; this is its label. */
   waitlist: {
-    code: "request · next drop",
-    title: "Join the waitlist",
-    intro:
-      "Sold out, or waiting for the next drop? Leave your email and size — waitlist members hear first and get 24h early access.",
     email: "Email",
-    size: "Interested size",
-    sizeAny: "Any size",
-    lineId: "LINE ID (optional)",
-    heightCm: "Height (cm, optional)",
-    weightKg: "Weight (kg, optional)",
-    button: "Join waitlist",
-    success: "You are on the list. We will email you before the next drop opens.",
-    error: "That did not go through — check the email and try again.",
   },
 
   search: {
@@ -214,12 +216,11 @@ export const copy = {
   },
 
   collections: {
-    indexTitle: "Collections",
     all: "All products",
-    recordCount: (n: number) => `${n} records on file`,
-    specimenCount: (n: number) => (n === 1 ? "1 specimen" : `${n} specimens`),
     empty: "No products here yet — check back soon.",
     filter: {
+      collection: "Collection",
+      collectionAll: "All products",
       availability: "Availability",
       availabilityAll: "Everything",
       availabilityInStock: "Available now",
@@ -236,27 +237,17 @@ export const copy = {
 
   /** The institution's own voice — see lib/rooms.ts for the floor plan. */
   museum: {
-    waitlistRoom: "Waitlist",
     onView: (n: number) => (n === 1 ? "1 work on view" : `${n} works on view`),
     preorderFact: "pre-order",
     stockedFact: "available now",
   },
 
+  /** What survives of the footer: the colophon line, the policy strip's label,
+      and the one policy link the checkout still points at directly. */
   footer: {
-    newsletterTitle: "Newsletter",
-    shopColumn: "Shop",
-    helpColumn: "Help",
-    aboutColumn: "Company",
-    faq: "FAQ",
-    shippingPolicy: "Shipping",
-    returnsPolicy: "Returns & exchanges",
-    orderTracking: "Order tracking",
-    about: "About",
     preorderPolicy: "How pre-orders work",
-    privacy: "Privacy",
-    terms: "Terms",
-    dbdAlt: "DBD Registered",
     rights: "All rights reserved.",
+    legalNav: "Policies",
   },
 
   errors: {
@@ -276,7 +267,6 @@ export const copy = {
     pagination: "Pagination",
     mainNav: "Main navigation",
     gateNav: "Gate navigation",
-    footerNav: "Footer",
     rating: (n: number) => `${n} out of 5 stars`,
   },
 } as const

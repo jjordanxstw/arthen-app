@@ -43,6 +43,13 @@
       "when": 1788038893287,
       "tag": "0005_old_jigsaw",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1788287247956,
+      "tag": "0006_striped_bedlam",
+      "breakpoints": true
     }
   ]
 }

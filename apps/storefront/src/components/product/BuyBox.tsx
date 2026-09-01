@@ -2,7 +2,6 @@
 
 import type { ProductDetail, VariantView } from "@arthen/contracts"
 import { Accordion, Button, IconMinus, IconPlus } from "@arthen/ui"
-import Link from "next/link"
 import { useEffect, useState } from "react"
 import { useCart } from "@/components/cart/CartProvider"
 import { Markdown } from "@/components/shared/Markdown"
@@ -168,14 +167,6 @@ export function BuyBox({ product }: { product: ProductDetail }) {
               ? copy.product.added
               : copy.product.addToCart}
       </Button>
-
-      {allSoldOut && !preorderClosed ? (
-        <p className="sf-buybox-waitlist">
-          <Link href="/waitlist" className="sf-text-link">
-            {copy.waitlist.title} →
-          </Link>
-        </p>
-      ) : null}
 
       {product.preorder ? (
         <div className="sf-preorder-note" data-hook="preorder-notice">

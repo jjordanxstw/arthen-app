@@ -8,10 +8,7 @@
  * swapped live without any of them re-implementing a watchdog.
  */
 
-import type { BloomPalette } from "../bloom/renderer"
-import type { Box } from "../bloom/stipple"
-
-export type GateBreakpoint = "desktop" | "tablet" | "mobile"
+import type { Box, GateBreakpoint, GatePalette } from "../surface-config"
 
 export interface GateEffectContext {
   /** The visible canvas, already scaled so drawing is in CSS px. */
@@ -23,7 +20,7 @@ export interface GateEffectContext {
   scratch: CanvasRenderingContext2D
   width: number
   height: number
-  palette: BloomPalette
+  palette: GatePalette
   /** The panel's rows, gate-relative — what the effect must stay legible behind. */
   keepOut: Box[]
   breakpoint: GateBreakpoint

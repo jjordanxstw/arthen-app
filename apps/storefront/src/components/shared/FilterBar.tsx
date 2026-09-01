@@ -1,5 +1,6 @@
 "use client"
 
+import type { CollectionView } from "@arthen/contracts"
 import { Listbox } from "@arthen/ui"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { copy } from "@/copy"
@@ -7,12 +8,20 @@ import { copy } from "@/copy"
 const SIZES = ["S", "M", "L", "XL", "XXL"]
 
 /**
- * Availability / size / sort filters, read from and written to searchParams
- * (spec §11.3) — works identically with one product or fifty. The dropdowns
- * are the hand-rolled Listbox primitive, not native selects, so the popup
- * obeys the design system on every platform.
+ * Collection / availability / size / sort filters. Availability, size and sort
+ * are searchParams; collection is the route itself, since /collections/<slug>
+ * already scopes the query — picking one navigates rather than setting a param,
+ * and carries the other three across. The dropdowns are the hand-rolled Listbox
+ * primitive, not native selects, so the popup obeys the design system on every
+ * platform.
  */
-export function FilterBar() {
+export function FilterBar({
+  collections = [],
+  activeSlug = "all",
+}: {
+  collections?: CollectionView[]
+  activeSlug?: string
+}) {
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -25,10 +34,36 @@ export function FilterBar() {
     router.replace(`${pathname}${next.size > 0 ? `?${next}` : ""}`, { scroll: false })
   }
 
-  const hasFilters = params.has("availability") || params.has("size") || params.has("sort")
+  // The collection lives in the path, so a reset has to go home to /all.
+  const goToCollection = (slug: string) => {
+    const next = new URLSearchParams(params.toString())
+    next.delete("page")
+    router.replace(`/collections/${slug}${next.size > 0 ? `?${next}` : ""}`, { scroll: false })
+  }
+
+  const hasFilters =
+    params.has("availability") || params.has("size") || params.has("sort") || activeSlug !== "all"
 
   return (
     <form className="sf-filterbar" data-hook="filter-bar" onSubmit={(e) => e.preventDefault()}>
+      {collections.length > 0 ? (
+        <div className="sf-filter">
+          <span className="sf-filter-label" id="filter-collection-label">
+            {copy.collections.filter.collection}
+          </span>
+          <Listbox
+            id="filter-collection"
+            labelledBy="filter-collection-label"
+            value={activeSlug}
+            options={[
+              { value: "all", label: copy.collections.filter.collectionAll },
+              ...collections.map((c) => ({ value: c.slug, label: c.name })),
+            ]}
+            onChange={goToCollection}
+          />
+        </div>
+      ) : null}
+
       <div className="sf-filter">
         <span className="sf-filter-label" id="filter-availability-label">
           {copy.collections.filter.availability}
@@ -80,7 +115,11 @@ export function FilterBar() {
       </div>
 
       {hasFilters ? (
-        <button type="button" className="sf-text-link" onClick={() => router.replace(pathname)}>
+        <button
+          type="button"
+          className="sf-text-link"
+          onClick={() => router.replace(activeSlug === "all" ? pathname : "/collections/all")}
+        >
           {copy.collections.filter.clear}
         </button>
       ) : null}

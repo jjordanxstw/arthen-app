@@ -2,7 +2,6 @@
 
 import { Button } from "@arthen/ui"
 import Link from "next/link"
-import { StippleVignette } from "@/components/fx/StippleVignette"
 import { copy } from "@/copy"
 
 export function ErrorState({ retry }: { retry?: () => void }) {
@@ -35,14 +34,12 @@ export function EmptyState({ title, cta, href }: { title: string; cta?: string; 
 }
 
 /**
- * The 404 voice: no box — an oversized code over a flower that grows and
- * wilts on loop (the engine's erase IS the wilt). Semantics stay honest: the
+ * The 404 voice: no box, just an oversized code. Semantics stay honest — the
  * page's h1 is the real title, the giant code is decoration.
  */
 export function NotFoundState() {
   return (
     <div className="sf-state sf-state--notfound" data-hook="not-found">
-      <StippleVignette mode="wilt" />
       <p className="sf-state-code">{copy.errors.notFoundCode}</p>
       <span className="sf-notfound-code" aria-hidden="true">
         404

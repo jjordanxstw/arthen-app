@@ -221,6 +221,7 @@ export const copy = {
     slug: "Slug",
     description: "Description",
     hero: "Hero image key",
+    releasedAt: "Release date",
     products: "Products in this collection",
     assignHint: "Tick to include; drag to set the order shoppers see.",
   },
@@ -293,7 +294,7 @@ export const copy = {
       gateDensity: "Dot density",
       gateNavItems: "Nav items (one per row)",
       gateNavItemsHint:
-        "Known items link automatically: shop, lookbook, archive, about, contact. Anything else links to /pages/<item>.",
+        "Known items link automatically: shop, lookbook, shipping, contact, retail stores, the story. Anything else links to /pages/<item>.",
       gateShowSubscribe: "Show subscribe field",
     },
   },

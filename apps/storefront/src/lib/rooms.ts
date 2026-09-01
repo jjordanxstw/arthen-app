@@ -13,23 +13,11 @@ export interface NavRoom {
 }
 
 /**
- * The cover. It owns the gate and its own vertical sequence, so it is the one
- * route the bound volume leaves alone — every other route is a leaf. Both the
- * chrome and the leaf itself branch on this, so it is written once.
- */
-export function isCover(pathname: string): boolean {
-  return pathname === "/"
-}
-
-/**
  * Deduped by href and capped so the row never wraps — the owner's order and
  * the owner's labels always win.
  */
 export function headerRooms(nav: NavRoom[], limit = 6): NavRoom[] {
-  const permanent: NavRoom[] = [
-    { label: copy.nav.lookbook, href: "/lookbook" },
-    { label: copy.museum.waitlistRoom, href: "/waitlist" },
-  ]
+  const permanent: NavRoom[] = [{ label: copy.nav.lookbook, href: "/lookbook" }]
   const seen = new Set<string>()
   const rooms: NavRoom[] = []
   for (const room of [...nav, ...permanent]) {
@@ -43,8 +31,8 @@ export function headerRooms(nav: NavRoom[], limit = 6): NavRoom[] {
 /**
  * Which room the visitor is standing in, or -1 when they are somewhere the
  * row does not list. A room owns its sub-paths, so a product page still
- * lights the gallery it hangs in — and the longest match wins, so
- * /collections/all marks "shop" rather than the "collections" index above it.
+ * lights the gallery it hangs in — and the longest match wins, so a deeper
+ * room beats a shallower one that shares its prefix.
  */
 export function currentRoom(rooms: NavRoom[], pathname: string): number {
   let match = -1

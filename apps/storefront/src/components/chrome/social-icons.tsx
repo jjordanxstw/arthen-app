@@ -83,3 +83,37 @@ export function BrandFacebook() {
     </svg>
   )
 }
+
+/*
+ * The gate's pair, drawn as outlines in `currentColor` so CSS can hold them at
+ * --color-ink-faint and lift them to --color-ink on hover. The colored marks
+ * above still carry the footer; on the menu screen the whole point is that
+ * nothing outshouts the type, so the platforms give up their hues.
+ */
+
+export function MonoInstagram() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect
+        x="3.2"
+        y="3.2"
+        width="17.6"
+        height="17.6"
+        rx="5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="16.9" cy="7.1" r="1.2" fill="currentColor" />
+    </svg>
+  )
+}
+
+export function MonoTiktok() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <TiktokNote color="currentColor" />
+    </svg>
+  )
+}

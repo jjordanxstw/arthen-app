@@ -19,7 +19,6 @@ describe("headerRooms", () => {
   it("appends the permanent rooms", () => {
     const hrefs = headerRooms(nav).map((room) => room.href)
     expect(hrefs).toContain("/lookbook")
-    expect(hrefs).toContain("/waitlist")
   })
 
   it("never lists an href twice, and the owner's label wins", () => {
@@ -38,7 +37,7 @@ describe("headerRooms", () => {
   })
 
   it("still returns the permanent rooms when the owner has set none", () => {
-    expect(headerRooms([]).map((room) => room.href)).toEqual(["/lookbook", "/waitlist"])
+    expect(headerRooms([]).map((room) => room.href)).toEqual(["/lookbook"])
   })
 })
 

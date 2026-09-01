@@ -96,6 +96,7 @@ export const collection = {
   description:
     "The first ARTHEN release: one trouser, made properly. Pre-order runs while the batch is open; production starts the day it closes.",
   heroKey: "content/collection-drop-01.svg",
+  releasedAt: "2026-08-01",
   seoTitle: "Drop 01 — ARTHEN",
   seoDescription: "ARTHEN Drop 01 pre-order: the Varuna wide-leg twill trouser, made in Bangkok.",
 }
@@ -107,7 +108,7 @@ export const homeContent = {
   gate: {
     effect: "bloom",
     showSubscribe: true,
-    navItems: ["shop", "lookbook", "archive", "about", "contact"],
+    navItems: ["shop", "lookbook", "shipping", "contact", "retail stores", "the story"],
     density: "auto",
   },
   hero: {
@@ -240,6 +241,63 @@ export const reviewsSeed = [
 ]
 
 export const pagesSeed = [
+  {
+    slug: "contact",
+    title: "Contact",
+    body: `Write to us and a person answers — usually the same day, always within two.
+
+## Email
+
+hello@arthen.example — orders, sizing, returns, wholesale, anything.
+
+## LINE
+
+@arthen. The fastest way to ask about fit before you order; send your usual size and we will tell you what to take.
+
+## Post
+
+Bangkok, Thailand. Returns need an address confirmed by email first, so message us before sending anything back.
+
+## Hours
+
+Monday to Friday, 10:00–18:00 ICT. Messages sent over the weekend are answered on Monday.`,
+  },
+  {
+    slug: "retail-stores",
+    title: "Retail Stores",
+    body: `ARTHEN has no shop of its own. The pieces are carried by a short list of stockists, and the list stays short on purpose — we would rather be in four rooms that suit the clothes than in forty that do not.
+
+## Bangkok
+
+[STOCKIST NAME] — [ADDRESS], Bangkok. [OPENING HOURS].
+
+## Elsewhere
+
+Nothing outside Bangkok yet. When that changes it will be listed here first.
+
+## Stocking us
+
+If you run a shop and think the clothes belong in it, write to hello@arthen.example with a few photographs of the room. We answer every one, including the noes.`,
+  },
+  {
+    slug: "the-story",
+    title: "The Story",
+    body: `ARTHEN started because a pair of trousers wore out and nothing on sale was worth replacing them with.
+
+## How it is made
+
+Every release is one silhouette, developed over months rather than seasons. The pattern is cut and sewn by a two-person workshop on Charoen Krung Road; the fabric is milled to our own weight specification in Samut Prakan. A batch is forty pieces at most, because that is what two people can sew properly before the next one begins.
+
+## Why so little of it
+
+Making to order means nothing is over-produced and nothing is dumped. The budget goes into cloth and construction instead of into a warehouse. It costs you a wait; it buys a garment that exists because someone asked for it.
+
+## Where it goes
+
+Slowly. One more trouser, then a shirt, then whatever the workshop can hold to the same standard.
+
+Write to us at hello@arthen.example or on LINE @arthen.`,
+  },
   {
     slug: "about",
     title: "About Us",
