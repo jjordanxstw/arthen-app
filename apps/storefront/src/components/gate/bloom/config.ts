@@ -20,8 +20,12 @@ export const bloomConfig = {
    * dividing a flower's width by fifty — and it is why the pitch is finer the
    * smaller the screen even though a small screen's flowers are smaller too.
    * The dot budget stays where it was: more flowers, each of them cheaper.
+   *
+   * Coarsened deliberately from 3/2.5/2.2: the chunkier pixel is the brand
+   * ask, and the ~44% dot saving pays for the sprig fields elsewhere on the
+   * page. Mobile is held slightly finer to stay near the fifty-dot line.
    */
-  lattice: { desktop: 3, tablet: 2.5, mobile: 2.2 },
+  lattice: { desktop: 4, tablet: 3.3, mobile: 2.8 },
   /** Dot radius at full ink, as a fraction of the pitch. 0.5 = dots touch. */
   dotRadius: 0.5,
   /** A cell with less ink than this stays bare. */
@@ -39,8 +43,14 @@ export const bloomConfig = {
    * How many flowers a cycle plants. Fixed, not a cap: every device gets this
    * many and the *size* is what gives way to the screen (see `bloomCap` and
    * `packing` below). A phone shows the same garden as a desktop, drawn small.
+   *
+   * Cut from 9-10 to a handful when the needle took over the planting: the
+   * garden is now watched being made rather than found already made, and a
+   * viewer will not wait for a tenth flower. Fewer plots also stand further
+   * apart, which raises the clearance ceiling and makes each one bigger —
+   * more pixels per flower, which is the whole point of the look.
    */
-  bloomCount: { min: 9, max: 10 },
+  bloomCount: { min: 4, max: 5 },
   /**
    * Layout: candidate plots are cut roughly this wide (px)…
    *
@@ -75,7 +85,7 @@ export const bloomConfig = {
    * enormous. It also sets the scale for `keepClear` below: how far to stand
    * off the panel is a question about how big a flower can get.
    */
-  bloomCap: { desktop: 0.42, tablet: 0.38, mobile: 0.34 },
+  bloomCap: { desktop: 0.48, tablet: 0.44, mobile: 0.38 },
   /** How far a flower may wander off its plot centre, as a fraction of it. */
   plotJitter: 0.2,
   /** Tilt spread, radians either way — nothing grows perfectly upright. */
@@ -239,10 +249,11 @@ export const bloomConfig = {
    */
   reveal: {
     startDelayMs: 80,
-    dotsPerSecond: 9000,
+    /** Rates track the pitch: fewer, coarser dots at the same wall-clock. */
+    dotsPerSecond: 5100,
     bloomGapMs: 50,
     popMs: 160,
-    headGlow: 60,
+    headGlow: 45,
   },
 
   /**
@@ -258,7 +269,7 @@ export const bloomConfig = {
     loop: true,
     holdMs: 6000,
     /** Undoing should feel quicker than doing. 0 reuses the drawing rate. */
-    eraseDotsPerSecond: 11800,
+    eraseDotsPerSecond: 6700,
     eraseGapMs: 35,
     pauseMs: 800,
     replant: true,
@@ -294,6 +305,92 @@ export const bloomConfig = {
     /** Time buckets used to find the currently-flaring dots in O(lit). */
     slots: 96,
   },
+  /**
+   * The fabric: a Verlet lattice of threads the garden is embroidered onto,
+   * and the only thing on the gate a visitor can break.
+   *
+   * `maxDriftPx` is the important one and it is deliberately tiny. A settled
+   * flower is burned into the layer canvas and cannot follow the cloth, so
+   * the cloth is only ever allowed to breathe a few pixels — past that the
+   * embroidery visibly stops belonging to the fabric under it.
+   */
+  fabric: {
+    /** px between lattice nodes; the grid is sized from the gate's box. */
+    pitch: { desktop: 92, tablet: 78, mobile: 64 },
+    /**
+     * Rest positions are nudged this far off the perfect grid. Without it the
+     * weave reads as graph paper; with it, as something woven by hand.
+     */
+    jitterPx: 4.5,
+    /** Verlet: velocity kept per step, and how hard constraints pull back. */
+    damping: 0.94,
+    stiffness: 0.92,
+    iterations: 3,
+    /** A slow travelling swell, so the sheet is never quite still. */
+    windAmp: 0.13,
+    windSpeed: 0.00042,
+    gravity: 0.008,
+    maxDriftPx: 7,
+    /** The cursor pushes threads aside within this radius. */
+    pointerRadius: 96,
+    pointerPush: 0.55,
+    /**
+     * A click kills every thread whose line passes this close to it. Set
+     * against the pitch: near half of it, so cutting is easy to find without
+     * swallowing the bare ground a click plants a flower on.
+     */
+    cutRadius: 26,
+    /** …and the weave mends itself this long afterwards. */
+    healAfterMs: 17000,
+    /** Safety valve: a needle with nowhere to go mends the weave early. */
+    strandedHealMs: 2400,
+    /** Threads fade out across the panel so its text stays readable. */
+    fadePadPx: 12,
+    fadeFeatherPx: 64,
+    /** Alpha buckets — one stroke per bucket per frame, not one per thread. */
+    alphaSteps: 4,
+  },
+
+  /**
+   * The needle. It walks the fabric from plot to plot and starts a flower
+   * wherever it lands — then moves straight on, so the bloom finishes behind
+   * it rather than holding up the queue. Cut the thread it was going to use
+   * and it has to find another way round; cut every way round and that plot
+   * simply never gets embroidered.
+   */
+  needle: {
+    /** px per ms along a thread. */
+    speed: 0.36,
+    /** A beat at each plot, so the stitch reads as a stitch. */
+    dwellMs: 170,
+    /** Drawn length of the needle, px. */
+    size: 15,
+    /** Stitches left behind, and how long one takes to fade. */
+    trailMax: 90,
+    trailFadeMs: 5200,
+    /** How far apart the running stitches are laid, px. */
+    stitchPx: 13,
+  },
+
+  /**
+   * Flowers planted one at a time — by the needle, or by a visitor's click.
+   * Slower per dot than a whole garden going in at once: a single flower is
+   * being watched, so it is allowed to take its time.
+   */
+  plant: {
+    revealDotsPerSecond: 3400,
+    /** A click-planted flower's life before it unpicks itself. */
+    holdMs: 12000,
+    /** The needle's own flowers stay longer — they are the garden. */
+    needleHoldMs: 21000,
+    /** Ceiling on flowers alive at once, whoever planted them. */
+    maxAlive: 9,
+    /** Ignore a second click this soon after the last one that took. */
+    debounceMs: 320,
+    /** Lattice cells either side of a click that must be bare to plant. */
+    clearCells: 2,
+  },
+
   /** Mobile watchdog: below this FPS for fpsWindowMs → freeze to a still. */
   fpsFloor: 30,
   fpsWindowMs: 2000,

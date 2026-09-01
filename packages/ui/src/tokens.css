@@ -46,7 +46,8 @@
   /* ── type ───────────────────────────────────────────── */
   --font-sans: "Inter Variable", -apple-system, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
-  --font-display: var(--font-sans); /* the loud voice — storefront remaps to Geist Pixel */
+  --font-display: var(--font-sans); /* the loud voice — storefront remaps it */
+  --font-script: var(--font-display); /* the artistic voice — storefront remaps to Rochester */
 
   --text-2xs: 0.6875rem; /* nav, labels, meta */
   --text-xs: 0.75rem;
@@ -109,6 +110,13 @@
   --bloom-dot: oklch(0.93 0 0);
   --bloom-glow: oklch(1 0 0);
 
+  /* The fabric the garden is embroidered onto: the one monochrome layer, so
+     every colour on the gate belongs to a flower. --lit is the thread under
+     the cursor, the one a click would cut. */
+  --bloom-thread: oklch(0.38 0 0);
+  --bloom-thread-lit: oklch(0.62 0.21 25);
+  --bloom-needle: oklch(0.97 0 0);
+
   /* ember — the core, hottest at the middle of a bloom */
   --bloom-ink-gold: oklch(0.86 0.17 92);
   --bloom-ink-amber: oklch(0.78 0.18 68);
@@ -137,6 +145,14 @@
   --bloom-ink-teal: oklch(0.72 0.13 195);
   --bloom-ink-crimson: oklch(0.58 0.22 22);
   --bloom-ink-orchid: oklch(0.75 0.16 330);
+
+  /* The brush mark used as the wordmark in the chrome. */
+  --logo-mark-height: 1.75rem;
+  --logo-mark-height-footer: 2.25rem;
+
+  /* The gate's logo cube — a wireframe box with one wall missing. */
+  --logo-box-size: 5.5rem;
+  --logo-box-perspective: 24rem;
 
   --container-max: 1600px;
   --duration-fast: 120ms;

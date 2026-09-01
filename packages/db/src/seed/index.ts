@@ -240,7 +240,6 @@ async function main(): Promise<void> {
     (
       [
         ["gate", homeContent.gate],
-        ["marquee", {}],
         ["hero", homeContent.hero],
         [
           "product_grid",

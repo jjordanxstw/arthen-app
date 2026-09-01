@@ -1,25 +1,35 @@
 "use client"
 
 import type { SiteView } from "@arthen/contracts"
-import { IconCart, IconSearch, VisuallyHidden } from "@arthen/ui"
+import { IconCart, IconMenu, IconSearch, VisuallyHidden } from "@arthen/ui"
+import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
-import { useScramble } from "@/components/fx/useScramble"
 import { copy } from "@/copy"
 import { currentRoom, headerRooms, isCover } from "@/lib/rooms"
 import { CartDrawer } from "../cart/CartDrawer"
 import { useCart } from "../cart/CartProvider"
 
 /**
- * The wordmark's hover is the scramble — the brand glitching as you touch
- * it. Deliberately no plate and no colour change: it is a mark, not a room.
+ * The brush mark, standing in for the name. The link carries the accessible
+ * name so the image itself stays decorative and nothing is announced twice.
  */
 function Wordmark({ brandName }: { brandName: string }) {
-  const ref = useScramble<HTMLSpanElement>(brandName, "hover")
   return (
-    <Link href="/" className="sf-logo" data-hook="logo">
-      <span ref={ref}>{brandName}</span>
+    <Link href="/" className="sf-logo" data-hook="logo" aria-label={brandName}>
+      {/* unoptimized on purpose: the project loader treats every src as an
+          R2 object key for product photography, and this is a fixed static
+          asset that ships with the app. */}
+      <Image
+        src="/logos/arthen-mark.png"
+        alt=""
+        width={842}
+        height={209}
+        unoptimized
+        priority
+        className="sf-logo-mark"
+      />
     </Link>
   )
 }

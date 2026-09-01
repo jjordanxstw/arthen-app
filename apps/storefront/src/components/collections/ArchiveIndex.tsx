@@ -2,14 +2,13 @@
 
 import type { CollectionView } from "@arthen/contracts"
 import Link from "next/link"
-import { useScramble } from "@/components/fx/useScramble"
 import { copy } from "@/copy"
 
 /**
  * The archive index: every collection as a full-width record row — mono
- * record number, oversized pixel name that scrambles under the pointer,
- * mono meta line. Deliberately imageless: the index is a list of records,
- * and the photography lives one level down inside each drawer.
+ * record number, oversized name, mono meta line. Deliberately imageless:
+ * the index is a list of records, and the photography lives one level down
+ * inside each drawer.
  */
 interface Row {
   slug: string
@@ -19,12 +18,7 @@ interface Row {
 }
 
 function RowName({ text }: { text: string }) {
-  const ref = useScramble<HTMLSpanElement>(text, "hover")
-  return (
-    <span className="sf-archive-name" ref={ref}>
-      {text}
-    </span>
-  )
+  return <span className="sf-archive-name">{text}</span>
 }
 
 export function ArchiveIndex({ items }: { items: CollectionView[] }) {

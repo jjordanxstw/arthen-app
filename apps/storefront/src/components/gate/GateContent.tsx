@@ -2,6 +2,8 @@ import type { ResolvedHomeSection } from "@arthen/contracts"
 import Link from "next/link"
 import { copy } from "@/copy"
 import { getSite } from "@/lib/site"
+import { LogoBox } from "../chrome/LogoBox"
+import { SocialLinks } from "../chrome/SocialLinks"
 import { NewsletterForm } from "../shared/NewsletterForm"
 import { BloomGate } from "./BloomGate"
 
@@ -14,13 +16,6 @@ const NAV_ROUTES: Record<string, string> = {
   archive: "/collections",
   about: "/pages/about",
   contact: "/pages/contact",
-}
-
-const SOCIAL_LABELS: Record<string, string> = {
-  instagram: "Instagram",
-  tiktok: "TikTok",
-  line: "LINE",
-  facebook: "Facebook",
 }
 
 /**
@@ -36,6 +31,7 @@ export async function GateSection({ content }: { content: GateContent }) {
       <BloomGate effect={content.effect} density={content.density} />
 
       <div className="sf-gate-panel">
+        <LogoBox label={site.brandName} />
         <p className="sf-gate-logo">{site.brandName}</p>
 
         <nav className="sf-gate-nav" aria-label={copy.a11y.gateNav}>
@@ -53,13 +49,7 @@ export async function GateSection({ content }: { content: GateContent }) {
         {content.showSubscribe ? <NewsletterForm source="gate" /> : null}
 
         <div className="sf-gate-social">
-          {Object.entries(site.socialLinks).map(([key, href]) =>
-            href ? (
-              <a key={key} href={href} target="_blank" rel="noreferrer" className="sf-text-link">
-                {SOCIAL_LABELS[key] ?? key}
-              </a>
-            ) : null,
-          )}
+          <SocialLinks links={site.socialLinks} idPrefix="gate" />
         </div>
       </div>
     </section>

@@ -28,6 +28,10 @@ export interface BloomPalette {
   bg: string
   dot: string
   glow: string
+  /** The fabric under the garden, the thread under the cursor, the needle. */
+  thread: string
+  threadLit: string
+  needle: string
   /** One resolved colour per `BLOOM_INKS` entry, same order. */
   inks: string[]
 }
@@ -42,6 +46,9 @@ export function readPalette(canvas: HTMLCanvasElement): BloomPalette {
     bg: read("--bloom-bg"),
     dot: read("--bloom-dot"),
     glow: read("--bloom-glow"),
+    thread: read("--bloom-thread"),
+    threadLit: read("--bloom-thread-lit"),
+    needle: read("--bloom-needle"),
     inks: BLOOM_INKS.map(read),
   }
 }
@@ -55,10 +62,14 @@ function inkOf(palette: BloomPalette, ink: number): string {
  * Buckets dots [from, to) by ink and hands each group to `cb` — one fill per
  * colour present, whatever order the dots themselves are in.
  *
- * The buckets are rebuilt per call rather than cached: these ranges are the
- * moving edges of the animation, a few hundred dots at most, and a cache
- * keyed on a range that changes every frame would cost more than it saves.
+ * The buckets live at module scope and are drained after every call: this
+ * runs a few times per frame on every mounted field, and per-call Map and
+ * array churn was the one steady GC feed in the whole loop. Safe because the
+ * loop is single-threaded and no callback ever re-enters the bucketing.
  */
+const inkBuckets: number[][] = []
+const inkUsed: number[] = []
+
 function forEachInk(
   field: DotField,
   from: number,
@@ -66,14 +77,22 @@ function forEachInk(
   cb: (dots: number[], ink: number) => void,
 ): void {
   if (to <= from) return
-  const groups = new Map<number, number[]>()
   for (let k = from; k < to; k += 1) {
     const ink = field.ink[k] as number
-    const bucket = groups.get(ink)
-    if (bucket) bucket.push(k)
-    else groups.set(ink, [k])
+    let bucket = inkBuckets[ink]
+    if (!bucket) {
+      bucket = []
+      inkBuckets[ink] = bucket
+    }
+    if (bucket.length === 0) inkUsed.push(ink)
+    bucket.push(k)
   }
-  for (const [ink, dots] of groups) cb(dots, ink)
+  for (const ink of inkUsed) {
+    const dots = inkBuckets[ink] as number[]
+    cb(dots, ink)
+    dots.length = 0
+  }
+  inkUsed.length = 0
 }
 
 /**
@@ -119,6 +138,11 @@ export function makeSpark(size: number, color: string): HTMLCanvasElement | null
   ctx.fillRect(0, 0, size, size)
   return canvas
 }
+
+/** Twinkle scratch, module-scoped for the same zero-churn reason as the ink buckets. */
+const litPairs: number[] = []
+const litByInk: number[][] = []
+const litInks: number[] = []
 
 /** Radius multiplier while a dot lands: overshoots, then settles onto 1. */
 function pop(t: number): number {
@@ -176,6 +200,59 @@ export function unstamp(
   layer.restore()
 }
 
+/** Dots [from, to) mid-landing: each pressed on at its own moment on `elapsed`. */
+export function drawLanding(
+  ctx: CanvasRenderingContext2D,
+  field: DotField,
+  elapsed: number,
+  from: number,
+  to: number,
+  palette: BloomPalette,
+  popMs: number,
+): void {
+  forEachInk(field, from, to, (dots, ink) => {
+    ctx.fillStyle = inkOf(palette, ink)
+    ctx.beginPath()
+    for (const k of dots) {
+      const t = Math.min(1, (elapsed - (field.appearAt[k] as number)) / popMs)
+      const r = (field.r[k] as number) * pop(t)
+      if (r <= 0.01) continue
+      const x = field.x[k] as number
+      const y = field.y[k] as number
+      ctx.moveTo(x + r, y)
+      ctx.arc(x, y, r, 0, TAU)
+    }
+    ctx.fill()
+  })
+}
+
+/** Dots [from, to) on their way out, shrinking on the erase clock. */
+export function drawLeaving(
+  ctx: CanvasRenderingContext2D,
+  field: DotField,
+  eraseElapsed: number,
+  from: number,
+  to: number,
+  palette: BloomPalette,
+  popMs: number,
+): void {
+  forEachInk(field, from, to, (dots, ink) => {
+    ctx.fillStyle = inkOf(palette, ink)
+    ctx.beginPath()
+    for (const k of dots) {
+      const t = Math.min(1, (eraseElapsed - (field.vanishAt[k] as number)) / popMs)
+      // Straight back down the way it came in, without the overshoot.
+      const r = (field.r[k] as number) * (1 - t) ** 2
+      if (r <= 0.01) continue
+      const x = field.x[k] as number
+      const y = field.y[k] as number
+      ctx.moveTo(x + r, y)
+      ctx.arc(x, y, r, 0, TAU)
+    }
+    ctx.fill()
+  })
+}
+
 export interface PaintState {
   /** ms since the reveal began. */
   elapsed: number
@@ -205,12 +282,29 @@ export function paint(
   config: typeof bloomConfig,
   width: number,
   height: number,
+  /**
+   * Drawn onto the bare ground before the settled dots land on top of it —
+   * where the fabric goes, so the embroidery sits over its own cloth rather
+   * than under it.
+   */
+  underlay?: () => void,
 ): void {
   const { elapsed, settled, revealed, eraseElapsed, erasing, cleared } = state
   ctx.globalCompositeOperation = "source-over"
   ctx.globalAlpha = 1
-  ctx.fillStyle = palette.bg
-  ctx.fillRect(0, 0, width, height)
+  // A field with no ground of its own floats over whatever is behind it;
+  // only the gate owns an opaque ground.
+  if (palette.bg === "transparent") {
+    ctx.clearRect(0, 0, width, height)
+  } else {
+    ctx.fillStyle = palette.bg
+    ctx.fillRect(0, 0, width, height)
+  }
+  if (underlay) {
+    underlay()
+    ctx.globalCompositeOperation = "source-over"
+    ctx.globalAlpha = 1
+  }
   ctx.drawImage(layer, 0, 0, width, height)
 
   // Dots the layer still holds: landed, and not yet cut back out of it.
@@ -219,37 +313,18 @@ export function paint(
 
   // ── dots still landing, and dots on their way out — one path per flower ──
   if (revealed > settled) {
-    forEachInk(field, settled, revealed, (dots, ink) => {
-      ctx.fillStyle = inkOf(palette, ink)
-      ctx.beginPath()
-      for (const k of dots) {
-        const t = Math.min(1, (elapsed - (field.appearAt[k] as number)) / popMs)
-        const r = (field.r[k] as number) * pop(t)
-        if (r <= 0.01) continue
-        const x = field.x[k] as number
-        const y = field.y[k] as number
-        ctx.moveTo(x + r, y)
-        ctx.arc(x, y, r, 0, TAU)
-      }
-      ctx.fill()
-    })
+    drawLanding(ctx, field, elapsed, settled, revealed, palette, popMs)
   }
   if (erasing > cleared) {
-    forEachInk(field, field.count - erasing, field.count - cleared, (dots, ink) => {
-      ctx.fillStyle = inkOf(palette, ink)
-      ctx.beginPath()
-      for (const k of dots) {
-        const t = Math.min(1, (eraseElapsed - (field.vanishAt[k] as number)) / popMs)
-        // Straight back down the way it came in, without the overshoot.
-        const r = (field.r[k] as number) * (1 - t) ** 2
-        if (r <= 0.01) continue
-        const x = field.x[k] as number
-        const y = field.y[k] as number
-        ctx.moveTo(x + r, y)
-        ctx.arc(x, y, r, 0, TAU)
-      }
-      ctx.fill()
-    })
+    drawLeaving(
+      ctx,
+      field,
+      eraseElapsed,
+      field.count - erasing,
+      field.count - cleared,
+      palette,
+      popMs,
+    )
   }
 
   if (!spark || state.quiet) return
@@ -288,8 +363,10 @@ export function paint(
     // covering that window are worth looking at.
     const back = Math.min(field.slots, Math.ceil(field.maxFlashMs / slotMs) + 1)
     const head = Math.floor(now / slotMs)
-    const lit: number[] = []
 
+    // Bucketed by ink as they are found — the swell pass needs them grouped
+    // anyway, and grouping here deletes what used to be a second pass and a
+    // per-frame Map. `litPairs` keeps the flat list for the star pass.
     for (let n = 0; n <= back; n += 1) {
       const slot = (((head - n) % field.slots) + field.slots) % field.slots
       const from = field.slotStart[slot] as number
@@ -305,7 +382,16 @@ export function paint(
         // Fast attack, slower fall — a star scintillates, it does not pulse.
         const u = age / span
         const ramp = u < 0.3 ? u / 0.3 : 1 - (u - 0.3) / 0.7
-        lit.push(k, ramp * ramp * (3 - 2 * ramp))
+        const env = ramp * ramp * (3 - 2 * ramp)
+        litPairs.push(k, env)
+        const ink = field.ink[k] as number
+        let bucket = litByInk[ink]
+        if (!bucket) {
+          bucket = []
+          litByInk[ink] = bucket
+        }
+        if (bucket.length === 0) litInks.push(ink)
+        bucket.push(k, env)
       }
     }
 
@@ -313,19 +399,9 @@ export function paint(
     // many dots happen to be lit — grouped by flower first, since the swell
     // is the same printed dot growing, in its own flower's ink, not a flash
     // to white.
-    const byInk = new Map<number, number[]>()
-    for (let i = 0; i < lit.length; i += 2) {
-      const k = lit[i] as number
-      const ink = field.ink[k] as number
-      let bucket = byInk.get(ink)
-      if (!bucket) {
-        bucket = []
-        byInk.set(ink, bucket)
-      }
-      bucket.push(k, lit[i + 1] as number)
-    }
     const steps = 4
-    for (const [ink, dots] of byInk) {
+    for (const ink of litInks) {
+      const dots = litByInk[ink] as number[]
       ctx.fillStyle = inkOf(palette, ink)
       for (let step = 0; step < steps; step += 1) {
         ctx.globalAlpha = ((step + 1) / steps) * 0.62
@@ -344,13 +420,15 @@ export function paint(
         }
         if (drew) ctx.fill()
       }
+      dots.length = 0
     }
+    litInks.length = 0
 
     // The brightest few also throw the four-point star.
-    for (let i = 0; i < lit.length; i += 2) {
-      const env = lit[i + 1] as number
+    for (let i = 0; i < litPairs.length; i += 2) {
+      const env = litPairs[i + 1] as number
       if (env < tw.starAt) continue
-      const k = lit[i] as number
+      const k = litPairs[i] as number
       drawSpark(
         field.x[k] as number,
         field.y[k] as number,
@@ -358,6 +436,7 @@ export function paint(
         env,
       )
     }
+    litPairs.length = 0
   }
 
   ctx.globalAlpha = 1
