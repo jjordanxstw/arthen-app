@@ -1,19 +1,16 @@
 import type { FaqItemView, ResolvedHomeSection, ReviewView } from "@arthen/contracts"
-import { Accordion, FeatureIcon, IconStar } from "@arthen/ui"
+import { Accordion, FeatureIcon } from "@arthen/ui"
 import Image from "next/image"
 import Link from "next/link"
 import { copy } from "@/copy"
-import { formatDate } from "@/lib/format"
-import { ScrambleText } from "../fx/ScrambleText"
 import { GateSection } from "../gate/GateContent"
 import { ProductGrid } from "../product/ProductGrid"
 import { NewsletterForm } from "../shared/NewsletterForm"
+import { ReviewsCarousel, Stars } from "./ReviewsCarousel"
 
 /** Renderer for every home_sections.type (spec §11.3). */
 export function HomeSection({ section, index }: { section: ResolvedHomeSection; index: number }) {
   switch (section.type) {
-    case "marquee":
-      return <Marquee items={section.items} />
     case "hero":
       return <Hero content={section.content} priority={index <= 1} />
     case "product_grid":
@@ -48,22 +45,6 @@ export function HomeSection({ section, index }: { section: ResolvedHomeSection; 
   }
 }
 
-function Marquee({ items }: { items: string[] }) {
-  // Two copies for the seamless CSS loop; pauses on hover; static under
-  // prefers-reduced-motion (app.css).
-  const row = items.join("  ·  ")
-  return (
-    <aside className="sf-marquee" data-section="marquee" aria-label={copy.a11y.announcement}>
-      <div className="sf-marquee-track">
-        <span className="sf-marquee-content">{row}</span>
-        <span className="sf-marquee-content" aria-hidden="true">
-          {row}
-        </span>
-      </div>
-    </aside>
-  )
-}
-
 function Hero({
   content,
   priority,
@@ -84,11 +65,7 @@ function Hero({
       />
       <div className="sf-hero-scrim" aria-hidden="true" />
       <div className="sf-hero-content sf-container">
-        {content.heading ? (
-          <h1 className="sf-hero-heading">
-            <ScrambleText text={content.heading} />
-          </h1>
-        ) : null}
+        {content.heading ? <h1 className="sf-hero-heading">{content.heading}</h1> : null}
         {content.subheading ? <p className="sf-hero-subheading">{content.subheading}</p> : null}
         {content.ctaLabel && content.ctaHref ? (
           <Link href={content.ctaHref} className="ui-button ui-button--primary ui-button--base">
@@ -178,16 +155,6 @@ function FaqSection({ title, items }: { title?: string; items: FaqItemView[] }) 
   )
 }
 
-function Stars({ rating }: { rating: number }) {
-  return (
-    <span className="sf-stars" role="img" aria-label={copy.a11y.rating(rating)}>
-      {[1, 2, 3, 4, 5].map((step) => (
-        <IconStar key={step} size={14} filled={step <= Math.round(rating)} />
-      ))}
-    </span>
-  )
-}
-
 function ReviewsSection({
   title,
   summary,
@@ -209,18 +176,7 @@ function ReviewsSection({
           </span>
         </p>
       </div>
-      <ul className="sf-reviews-list">
-        {reviews.map((review) => (
-          <li className="sf-review" key={review.id}>
-            <Stars rating={review.rating} />
-            {review.title ? <p className="sf-review-title">{review.title}</p> : null}
-            <p className="sf-review-body">{review.body}</p>
-            <p className="sf-review-meta">
-              {review.authorName} · {formatDate(review.reviewedAt)}
-            </p>
-          </li>
-        ))}
-      </ul>
+      <ReviewsCarousel reviews={reviews} />
     </section>
   )
 }

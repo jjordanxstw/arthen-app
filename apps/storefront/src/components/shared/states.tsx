@@ -2,7 +2,6 @@
 
 import { Button } from "@arthen/ui"
 import Link from "next/link"
-import { ScrambleText } from "@/components/fx/ScrambleText"
 import { StippleVignette } from "@/components/fx/StippleVignette"
 import { copy } from "@/copy"
 
@@ -36,10 +35,9 @@ export function EmptyState({ title, cta, href }: { title: string; cta?: string; 
 }
 
 /**
- * The 404 voice: no box — an oversized pixel code over a flower that grows
- * and wilts on loop (the engine's erase IS the wilt), title resolving out of
- * scramble. Semantics stay honest: the page's h1 is the real title, the
- * giant code is decoration.
+ * The 404 voice: no box — an oversized code over a flower that grows and
+ * wilts on loop (the engine's erase IS the wilt). Semantics stay honest: the
+ * page's h1 is the real title, the giant code is decoration.
  */
 export function NotFoundState() {
   return (
@@ -49,9 +47,7 @@ export function NotFoundState() {
       <span className="sf-notfound-code" aria-hidden="true">
         404
       </span>
-      <h1>
-        <ScrambleText text={copy.errors.notFoundTitle} />
-      </h1>
+      <h1>{copy.errors.notFoundTitle}</h1>
       <p>{copy.errors.notFoundBody}</p>
       <Link href="/" className="ui-button ui-button--secondary ui-button--base">
         {copy.errors.backHome}

@@ -60,16 +60,15 @@ export default async function CollectionPage({ params, searchParams }: Props) {
       ) : null}
 
       <div className="sf-container sf-page">
-        <WallLabel
-          title={collection ? collection.name : copy.collections.all}
-          note={collection?.description}
-          facts={[
-            copy.museum.onView(products.total),
-            products.items.some((item) => item.sellingMode === "preorder")
-              ? copy.museum.preorderFact
-              : copy.museum.stockedFact,
-          ]}
-        />
+        <header className="sf-collection-header">
+          <h1 className="sf-page-title">{collection ? collection.name : copy.collections.all}</h1>
+          {collection?.description ? (
+            <p className="sf-collection-description">{collection.description}</p>
+          ) : null}
+          <p className="sf-archive-count">
+            {copy.collections.specimenCount(products.items.length)}
+          </p>
+        </header>
 
         <Suspense fallback={null}>
           <FilterBar />

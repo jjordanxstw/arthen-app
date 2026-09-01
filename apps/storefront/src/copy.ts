@@ -40,9 +40,8 @@ export const copy = {
     added: "Added to cart",
     soldOut: "Sold out",
     selectSize: "Select a size",
-    specNo: (slug: string) => `spec. no // ${slug}`,
-    specPreorder: "status // pre-order",
-    specStocked: "status // in stock",
+    statusPreorder: "Pre-order",
+    statusStocked: "In stock",
     leftInStock: (n: number) => `Only ${n} left`,
     preorderNotice: "Pre-order — made to order in one batch.",
     estimatedShip: (date: string) => `Estimated ship date: ${date}`,
@@ -149,6 +148,7 @@ export const copy = {
   },
 
   order: {
+    lookupCode: "records · order lookup",
     lookupTitle: "Order tracking",
     lookupIntro: "Enter your order number and the email you used at checkout.",
     orderNumber: "Order number",
@@ -188,6 +188,7 @@ export const copy = {
   },
 
   waitlist: {
+    code: "request · next drop",
     title: "Join the waitlist",
     intro:
       "Sold out, or waiting for the next drop? Leave your email and size — waitlist members hear first and get 24h early access.",
@@ -207,7 +208,7 @@ export const copy = {
     placeholder: "query the archive…",
     button: "run",
     found: (n: number, q: string) =>
-      n === 1 ? `1 specimen found // “${q}”` : `${n} specimens found // “${q}”`,
+      n === 1 ? `1 specimen found · “${q}”` : `${n} specimens found · “${q}”`,
     noResults: (q: string) => `Nothing found for “${q}”. Try a different word, or browse the shop.`,
     browseAll: "Browse all products",
   },
@@ -216,7 +217,6 @@ export const copy = {
     indexTitle: "Collections",
     all: "All products",
     recordCount: (n: number) => `${n} records on file`,
-    drawerLabel: (slug: string) => `drawer // ${slug}`,
     specimenCount: (n: number) => (n === 1 ? "1 specimen" : `${n} specimens`),
     empty: "No products here yet — check back soon.",
     filter: {
@@ -263,10 +263,10 @@ export const copy = {
     title: "Something went wrong",
     body: "The shop hit an error loading this page. It is on our side, not yours.",
     retry: "Try again",
-    errorCode: "err // load_failed",
+    errorCode: "err · load_failed",
     notFoundTitle: "Page not found",
     notFoundBody: "That page does not exist — it may have moved with a new drop.",
-    notFoundCode: "err // record_not_found",
+    notFoundCode: "err · record_not_found",
     emptyCode: "no records",
     backHome: "Back to the shop",
   },
@@ -277,7 +277,6 @@ export const copy = {
     mainNav: "Main navigation",
     gateNav: "Gate navigation",
     footerNav: "Footer",
-    announcement: "Announcements",
     rating: (n: number) => `${n} out of 5 stars`,
   },
 } as const

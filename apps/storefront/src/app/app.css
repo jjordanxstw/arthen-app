@@ -20,18 +20,51 @@
   src: url("/fonts/geist-mono-latin-wght-normal.woff2") format("woff2-variations");
 }
 
+@font-face {
+  font-family: "Sofia";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/sofia-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Rochester";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/rochester-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Andika";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/andika-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Andika";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/andika-latin-700-normal.woff2") format("woff2");
+}
+
 :root {
   /* Storefront-only override — the shared tokens (packages/ui/tokens.css)
-     still point admin at Inter/JetBrains Mono. Two voices:
-     display = Geist Pixel (single weight 400 — the brand speaking: headings,
-     nav, micro-labels, oversized numerals); body = Geist Mono Variable
-     (real 100–900 axis — paragraphs, forms, prices, data). Sans and mono
-     collapse into the same body face on purpose: the whole site is terminal.
-     Geist Pixel ships one weight, so block synthetic bold — a faux-bolded
-     pixel font just looks blurry. */
-  --font-display: "Geist Pixel", "Geist Mono Variable", ui-monospace, monospace;
-  --font-sans: "Geist Mono Variable", ui-monospace, monospace;
+     still point admin at Inter/JetBrains Mono. Sandbox voices, round two:
+     display AND body = Andika (titles, nav, buttons, paragraphs — one plain
+     face everywhere); script = Rochester, held for the few artistic lines
+     (editorial heading, hero subheading); mono stays Geist Mono (prices,
+     order codes, the terminal — those rows need tabular alignment a
+     proportional face cannot give). Rochester ships one weight, so block
+     synthetic bold — a faux-bolded script just looks smudged. */
+  --font-display: "Andika", system-ui, sans-serif;
+  --font-sans: "Andika", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-script: "Rochester", cursive;
   font-synthesis-weight: none;
 }
 
@@ -431,6 +464,18 @@ body:has(.sf-gate) .sf-header {
 .sf-rooms {
   border-top: var(--border-width) solid var(--color-border);
 }
+/* The mark is a white-on-transparent brush stroke, so it needs no plate and
+   no blend mode; it takes its size from a token and its colour from the file. */
+.sf-logo-mark {
+  display: block;
+  width: auto;
+  height: var(--logo-mark-height);
+  opacity: 0.92;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+.sf-logo:hover .sf-logo-mark {
+  opacity: 1;
+}
 .sf-nav {
   display: flex;
   align-items: center;
@@ -551,7 +596,7 @@ body:has(.sf-main[data-bound]) .sf-header {
 
 .sf-footer {
   border-top: var(--border-width) solid var(--color-border);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg);
 }
 .sf-footer-grid {
   display: grid;
@@ -563,12 +608,8 @@ body:has(.sf-main[data-bound]) .sf-header {
     grid-template-columns: 1.4fr 1fr 1fr 1fr 1.4fr;
   }
 }
-.sf-footer-logo {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 400;
-  letter-spacing: var(--tracking-widest);
-  text-transform: lowercase;
+.sf-footer-logo .sf-logo-mark {
+  height: var(--logo-mark-height-footer);
 }
 .sf-footer-tagline {
   color: var(--color-ink-muted);
@@ -580,6 +621,21 @@ body:has(.sf-main[data-bound]) .sf-header {
   gap: var(--space-4);
   margin-top: var(--space-4);
   flex-wrap: wrap;
+}
+/* Brand marks carry their own color inside the SVG; hover only lifts them. */
+.sf-social-link {
+  display: inline-flex;
+  width: var(--space-6);
+  height: var(--space-6);
+  opacity: 0.9;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+.sf-social-link:hover {
+  opacity: 1;
+}
+.sf-social-link svg {
+  width: 100%;
+  height: 100%;
 }
 .sf-footer-column {
   display: grid;
@@ -596,8 +652,8 @@ body:has(.sf-main[data-bound]) .sf-header {
 }
 .sf-footer-heading {
   font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 400;
+  font-size: var(--text-based);
+  font-weight: 500;
   letter-spacing: var(--tracking-widest);
   text-transform: lowercase;
   color: var(--color-ink-muted);
@@ -610,19 +666,6 @@ body:has(.sf-main[data-bound]) .sf-header {
   font-size: var(--text-sm);
   color: var(--color-ink-muted);
   margin-top: var(--space-4);
-}
-/* The archive signs off: the wordmark at landscape scale, faint, pixel. */
-.sf-footer-wordmark {
-  font-family: var(--font-display);
-  font-size: min(var(--text-5xl), 14vw);
-  line-height: var(--leading-none);
-  letter-spacing: var(--tracking-tightest);
-  text-transform: lowercase;
-  color: var(--color-ink-faint);
-  padding-block: var(--space-8) var(--space-4);
-  overflow: hidden;
-  white-space: nowrap;
-  user-select: none;
 }
 .sf-footer-bottom {
   display: flex;
@@ -845,23 +888,54 @@ body:has(.sf-main[data-bound]) .sf-header {
   gap: calc(var(--space-1) / 2);
   color: var(--color-accent);
 }
-.sf-reviews-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 78%;
-  gap: var(--space-4);
+/* Mobile: a native snap row. Desktop: an overflow-hidden viewport whose
+   track slides one card at a time; the cloned head slides only exist there,
+   so the wrap through them never shows a seam. */
+.sf-reviews-viewport {
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   padding-bottom: var(--space-2);
 }
+.sf-reviews-track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: var(--space-4);
+}
+.sf-reviews-track > [data-clone] {
+  display: none;
+}
+.sf-review {
+  flex: 0 0 78%;
+}
 @media (min-width: 768px) {
-  .sf-reviews-list {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(3, 1fr);
-    overflow-x: visible;
+  .sf-reviews-viewport {
+    overflow: hidden;
+    scroll-snap-type: none;
+  }
+  .sf-reviews-track {
+    transition: transform var(--duration-slow) var(--ease-out);
+  }
+  .sf-reviews-track[data-instant] {
+    transition: none;
+  }
+  .sf-reviews-track > [data-clone] {
+    display: grid;
+  }
+  .sf-review {
+    flex: 0 0 calc((100% - 3 * var(--space-4)) / 4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-reviews-viewport {
+    overflow-x: auto;
+  }
+  .sf-reviews-track {
+    transition: none;
+  }
+  .sf-reviews-track > [data-clone] {
+    display: none;
   }
 }
 .sf-review {
@@ -932,8 +1006,35 @@ body:has(.sf-main[data-bound]) .sf-header {
   inset: 0;
   width: 100%;
   height: 100%;
-  /* Purely decorative: the garden takes no input, so it takes no pointer. */
+  /* The canvas still takes no pointer: planting clicks bubble up from the
+     section and are hit-tested in the island, so content stays clickable. */
   pointer-events: none;
+}
+/* The lab switcher: rendered only in development or behind ?lab=1, so it is
+   never part of what a visitor sees. Hairline and radius 0, like the rest. */
+.sf-gate-lab {
+  position: absolute;
+  right: var(--space-4);
+  /* Pinned to the first viewport, not the section: the panel can push the
+     gate past 100svh and a bottom-anchored control would fall off the fold. */
+  top: calc(100svh - var(--space-12));
+  z-index: 2;
+  display: inline-flex;
+  touch-action: manipulation;
+}
+.sf-gate-lab select {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-ink-muted);
+  background: var(--color-bg-subtle);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-none);
+  padding: var(--space-1) var(--space-2);
+}
+.sf-gate-lab select:hover {
+  color: var(--color-ink);
+  border-color: var(--color-border-strong);
 }
 .sf-gate-panel {
   position: relative;
@@ -944,6 +1045,67 @@ body:has(.sf-main[data-bound]) .sf-header {
   text-align: center;
   padding: var(--space-8) var(--space-4);
 }
+/* The mark: a wireframe box with one wall missing and a machine inside.
+   touch-action is the load-bearing line — a drag has to turn the box, not
+   scroll the page out from under it. */
+.sf-logobox {
+  width: var(--logo-box-size);
+  height: var(--logo-box-size);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.sf-logobox[data-grabbed] {
+  cursor: grabbing;
+}
+.sf-logobox-stage {
+  width: 100%;
+  height: 100%;
+  perspective: var(--logo-box-perspective);
+}
+.sf-logobox-cube {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.sf-logobox-face {
+  position: absolute;
+  inset: 0;
+  border: var(--border-width) solid var(--color-ink);
+  background: color-mix(in oklch, var(--color-ink) 5%, transparent);
+}
+.sf-logobox-face--front {
+  transform: translateZ(calc(var(--logo-box-size) / 2));
+}
+.sf-logobox-face--left {
+  transform: rotateY(-90deg) translateZ(calc(var(--logo-box-size) / 2));
+}
+.sf-logobox-face--right {
+  transform: rotateY(90deg) translateZ(calc(var(--logo-box-size) / 2));
+}
+.sf-logobox-face--top {
+  transform: rotateX(90deg) translateZ(calc(var(--logo-box-size) / 2));
+}
+.sf-logobox-face--bottom {
+  transform: rotateX(-90deg) translateZ(calc(var(--logo-box-size) / 2));
+}
+/* Where the back wall would be, facing out through the gap. Its backface is
+   hidden, so from the front there is nothing to see — the gimmick only pays
+   out to someone who turns the box right round. */
+.sf-logobox-inside {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  backface-visibility: hidden;
+  transform: rotateY(180deg) translateZ(calc(var(--logo-box-size) / 2));
+}
+.sf-logobox-machine {
+  width: 100%;
+  height: 100%;
+}
+
 .sf-gate-logo {
   font-size: var(--text-xl);
   font-weight: 400;
@@ -1203,25 +1365,16 @@ body:has(.sf-main[data-bound]) .sf-header {
     display: none;
   }
 }
-/* The specimen sheet's letterhead: record number and status, then the name. */
-.sf-spec-line {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: lowercase;
-  color: var(--color-ink-faint);
-  padding-bottom: var(--space-2);
-  border-bottom: var(--border-width) solid var(--color-border);
-}
 .sf-buybox-name {
   font-size: var(--text-2xl);
 }
 .sf-buybox-subtitle {
   color: var(--color-ink-muted);
+}
+/* Status reads plainly under the name — no letterhead codes. */
+.sf-buybox-status {
+  font-size: var(--text-sm);
+  color: var(--color-ink);
 }
 .sf-buybox-price {
   display: flex;
@@ -2382,3 +2535,40 @@ body:has(.sf-main[data-bound]) .sf-header {
     display: flex;
   }
 }
+/* ── FONT SANDBOX ─ delete this block (and the font vars up top) to revert ─
+   Last in the file on purpose: these override earlier per-selector tuning.
+   The pixel font earned wide tracking and lowercase; script and humanist
+   faces read broken under that tuning, so pull it back where they land. */
+h1,
+h2,
+h3 {
+  letter-spacing: var(--tracking-normal);
+}
+.sf-logo,
+.sf-nav-link,
+.sf-footer-logo,
+.sf-footer-heading,
+.sf-archive-name,
+.sf-summary-title,
+.sf-fieldset-legend,
+.sf-pay-countdown-time {
+  letter-spacing: var(--tracking-wide);
+}
+/* The artistic voice: only the editorial asides speak Rochester now. */
+.sf-editorial-heading,
+.sf-hero-subheading {
+  font-family: var(--font-script);
+  letter-spacing: var(--tracking-normal);
+  text-transform: none;
+}
+/* Sofia for the signage: the named section headings, the footer's column
+   heads, and the document pages' titles. Tracking comes from the rules
+   above — normal on headings, wide on the small footer heads. */
+[data-section="faq"] .sf-section-title,
+[data-section="reviews"] .sf-section-title,
+[data-section="newsletter"] .sf-section-title,
+.sf-footer-heading,
+.sf-doc-title {
+  font-family: "Sofia", var(--font-sans);
+}
+/* ── end FONT SANDBOX ── */

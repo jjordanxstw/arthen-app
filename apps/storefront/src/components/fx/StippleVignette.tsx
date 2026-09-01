@@ -191,12 +191,10 @@ export function StippleVignette({ mode = "grow" }: { mode?: "grow" | "wilt" }) {
             cleared += 1
           }
           if (cleared >= field.count && eraseElapsed >= field.eraseMs + cycle.pauseMs) {
-            generation += 1
-            build()
-            lastCut = 0
-            elapsedBase = 0
-            resumedAt = now
-            raf = requestAnimationFrame(frame)
+            // Same as the gate: hold the bare frame, re-plan off the loop.
+            stop()
+            ctx.clearRect(0, 0, width, height)
+            scheduleRebuild()
             return
           }
         }
@@ -245,7 +243,34 @@ export function StippleVignette({ mode = "grow" }: { mode?: "grow" | "wilt" }) {
           raf = 0
         }
       }
+      let rebuildHandle = 0
+      let rebuildViaTimeout = false
+      const scheduleRebuild = () => {
+        const rebuild = () => {
+          rebuildHandle = 0
+          if (disposed || dead) return
+          generation += 1
+          if (!build()) return
+          lastCut = 0
+          elapsedBase = 0
+          start()
+        }
+        const hasIdle = typeof window.requestIdleCallback === "function"
+        rebuildViaTimeout = !hasIdle
+        rebuildHandle = hasIdle
+          ? window.requestIdleCallback(rebuild, { timeout: bloomConfig.cycle.pauseMs })
+          : window.setTimeout(rebuild, 1)
+      }
+      const cancelRebuild = () => {
+        if (!rebuildHandle) return
+        if (rebuildViaTimeout) window.clearTimeout(rebuildHandle)
+        else if (typeof window.cancelIdleCallback === "function") {
+          window.cancelIdleCallback(rebuildHandle)
+        }
+        rebuildHandle = 0
+      }
       const plant = (replay: boolean) => {
+        cancelRebuild()
         if (!build()) return
         lastCut = 0
         if (still || !replay) {
@@ -286,6 +311,7 @@ export function StippleVignette({ mode = "grow" }: { mode?: "grow" | "wilt" }) {
 
       cleanup = () => {
         stop()
+        cancelRebuild()
         document.removeEventListener("visibilitychange", onVisibility)
         io.disconnect()
         ro.disconnect()

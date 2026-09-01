@@ -158,12 +158,14 @@ because the states it replaced were invisible: a hover that only nudges
 opacity, or that swaps a background for the one already underneath it
 (`--color-bg-hover` *is* the dropdown popup's background), reads to a
 visitor as a dead zone. The wordmark is the exception — it takes no plate
-at all; its hover is the scramble, and nothing else in the chrome does
-that.
+at all, and it no longer animates: the text scramble has been retired
+everywhere (wordmark, hero heading, product and archive names, search
+placeholder, 404 title) — text now just reads as text. `useScramble`
+stays in `fx/` unused, for whoever wants it back.
 
 Every effect passes the shared guard chain in `fx/motion-guards.ts` —
 reduced motion, saveData, idle-armed — exactly as the gate does. The
-reusable pieces: `useScramble` (mount/inview/hover text resolve),
+reusable pieces: `useScramble` (retired, see above),
 `RevealObserver` (arms `[data-section]`, `[data-reveal]`, and staggered
 `[data-reveal-stagger]` anywhere), `StippleVignette` (one flower from the
 gate engine, `grow` or `wilt` — the 404's wilting record), `DitheredImage`
@@ -228,9 +230,18 @@ Three things run on their own, no interaction needed:
   a **fresh garden**; the rebuild lands during the pause, on an empty screen,
   where it cannot be seen. `cycle.loop: false` fills once and stays.
 
-The gate takes **no pointer input at all** — the canvas is
-`pointer-events: none` and nothing reacts to hover. The twinkle is the only
-thing moving once the garden is full.
+The gate takes **exactly one pointer input**: a click on bare ground plants a
+flower, which blooms dot by dot, holds, and wilts away (`bloom/planter.ts` —
+at most three alive, spam-clicks debounced, clicks on the panel or links pass
+through untouched; under reduced motion the flower appears complete instead
+of animating). The canvas itself stays `pointer-events: none` — clicks bubble
+up from the section and are hit-tested in the island — and nothing reacts to
+hover. The twinkle is otherwise the only thing moving once the garden is full.
+
+The garden lives **only in the gate** — an experiment that grew sprigs of it
+through the other dark sections was tried and rolled back; the rest of the
+page stays bare black on purpose. The footer's social links, in the same
+spirit of colour, are the platforms' own marks (`chrome/social-icons.tsx`).
 
 The panel is **held clear** of ink, row by row: the garden reads each row's
 box from the DOM and fades its dots out inside it, corners rounded by the
@@ -329,7 +340,7 @@ spinners) · **empty** · **error + retry** · **success** · **sold out** ·
 
 | Route | Purpose | States to check | `data-*` hooks |
 | --- | --- | --- | --- |
-| `/` | Home composed of admin-ordered sections (10 types) | loading skeleton; each section type; gate (flowers drawing themselves in one at a time in scattered order, dots twinkling, the field erasing itself and redrawing, black fallback, landscape phone above the fold); marquee pins under the header once scrolled past, constant speed, pause-on-hover + reduced-motion; scroll reveal | `data-section="gate\|hero\|marquee\|product_grid\|editorial\|image_banner\|feature_row\|faq\|reviews\|newsletter"` |
+| `/` | Home composed of admin-ordered sections | loading skeleton; each section type; gate (flowers drawing themselves in one at a time in scattered order, dots twinkling, the field erasing itself and redrawing, a click on bare ground planting one, black fallback, landscape phone above the fold); scroll reveal | `data-section="gate\|hero\|product_grid\|editorial\|image_banner\|feature_row\|faq\|reviews\|newsletter"` |
 | `/products/varuna-pants` | PDP — 60/40 split ≥1024 (scrolling image stack + sticky buybox), full-bleed gallery on mobile | size selected (white fill); **XXL diagonal strike**; "Only N left" (mono, <5); pre-order notice + MOQ bar; plus-icon accordions; loading | `product-page` `gallery` `buybox` `size-selector` `low-stock` `moq-progress` `preorder-notice` `size-chart` `also-like` `add-to-cart` |
 | `/lookbook` (+`?collection=slug`) | Chrome-free vertical image sequence from the first active collection | frames + mono caption chips; empty (no products); loading | `lookbook` `lookbook-empty` |
 | `/collections` · `/collections/all` · `/collections/drop-01` | Index, virtual all-products, real collection with hero | filters change URL + results; empty (filter to nothing); loading | `collection` `filter-bar` `product-grid` `product-card` |
@@ -341,7 +352,7 @@ spinners) · **empty** · **error + retry** · **success** · **sold out** ·
 | `/waitlist` | Capture with size interest | success; error; busy | `waitlist` |
 | `/search?q=pants` | Full-text search | results; no-results | `search` |
 | any bad URL | 404 with a way back (renders inside the chrome via the catch-all) | — | `not-found` |
-| Global | header (hidden at top on gate pages; solid on scroll), announcement marquee (pins under the header once scrolled past), full-screen mobile menu, cart drawer, footer + DBD badge slot | — | `header` `logo` `footer` `dbd-badge` |
+| Global | header (hidden at top on gate pages; solid on scroll), full-screen mobile menu, cart drawer, footer + DBD badge slot | — | `header` `logo` `footer` `dbd-badge` |
 
 ## Admin screens (`http://localhost:5173`, owner@arthen.local / arthen-dev-password)
 
@@ -368,7 +379,6 @@ Storefront, at 375px and 1280px unless noted:
 
 - [ ] Home — gate first paint (bare black + panel), a flower mid-draw with the head burning, the full field with the sky twinkling, mid-erase, and the empty screen between cycles
 - [ ] Home — full page below the gate (all section types), reveal mid-scroll
-- [ ] Home — marquee pinned under the header after scrolling out of the gate, and static under reduced-motion
 - [ ] Home — loading skeleton (throttle network)
 - [ ] PDP — default, size selected, XXL struck, "Only N left", desktop scrolling stack with the buy box staying pinned
 - [ ] Lookbook — frames + caption chips, back button, empty state

@@ -21,7 +21,16 @@ import type { Plot } from "./garden"
 import type { Bloom, BloomPart, Species } from "./species"
 import { seededRandom } from "./species"
 
-type Config = typeof bloomConfig
+/**
+ * Widened from `typeof bloomConfig` the same way garden.ts widens its own
+ * dials: the config is `as const`, and pinning the reveal to today's literals
+ * would stop a caller — a test, a future tuning — from handing this a
+ * different drawing rate.
+ */
+type Config = Omit<typeof bloomConfig, "reveal" | "twinkle"> & {
+  readonly reveal: Readonly<Record<keyof (typeof bloomConfig)["reveal"], number>>
+  readonly twinkle: Readonly<Record<keyof (typeof bloomConfig)["twinkle"], number>>
+}
 
 export interface DotField {
   readonly count: number
@@ -447,6 +456,83 @@ export function buildField(
     ...scheduleTwinkle(count, config.twinkle),
     ...scheduleErase(count, flowerFrom, config),
     durationMs: Math.max(0, clock - config.reveal.bloomGapMs),
+  }
+}
+
+/**
+ * Screens one extra flower into a *live* field's lattice — the click-to-plant
+ * path. The host field's `cellIndex` does the negotiating: cells the garden
+ * already claimed are skipped (a planted flower grows around its neighbours,
+ * never through them), and the new dots write their own claims in, so two
+ * quick clicks cannot stack. The result is a self-contained mini-field with
+ * its own reveal/erase schedule, sharing the host's lattice and claim table;
+ * the host's typed arrays are never touched.
+ *
+ * The claim values it writes are its own indices — they collide with the
+ * host's numbering, which is safe because occupancy (`!== -1`) is the only
+ * thing anything reads. `releaseCells` hands the cells back when the flower
+ * is gone.
+ */
+export function buildSingle(
+  plot: Plot,
+  maker: Species,
+  host: DotField,
+  view: { width: number; height: number },
+  ctx: CanvasRenderingContext2D,
+  config: Config,
+  keepOut?: Box[],
+): DotField | null {
+  const { spacing, cols, rows } = host
+  const out = {
+    x: [] as number[],
+    y: [] as number[],
+    r: [] as number[],
+    ink: [] as number[],
+  }
+  const frame = { width: view.width, height: view.height, spacing, cols, rows }
+  const added = screenBloom(
+    maker(seededRandom(plot.seed)),
+    plot,
+    ctx,
+    frame,
+    config,
+    host.cellIndex,
+    out,
+    keepOut,
+  )
+  if (added === 0) return null
+
+  const msPerDot = 1000 / Math.max(config.reveal.dotsPerSecond, 1)
+  const appearAt: number[] = []
+  for (let k = 0; k < added; k += 1) appearAt.push(k * msPerDot)
+  const count = out.x.length
+  const flowerFrom = [0, count]
+  return {
+    count,
+    x: Float32Array.from(out.x),
+    y: Float32Array.from(out.y),
+    r: Float32Array.from(out.r),
+    appearAt: Float32Array.from(appearAt),
+    cellIndex: host.cellIndex,
+    cols,
+    rows,
+    spacing,
+    flowerFrom: Int32Array.from(flowerFrom),
+    ink: Uint8Array.from(out.ink),
+    // A planted flower does not join the sky: share 0 keeps its slots empty.
+    ...scheduleTwinkle(count, { ...config.twinkle, share: 0 }),
+    ...scheduleErase(count, flowerFrom, config),
+    durationMs: count * msPerDot,
+  }
+}
+
+/** Hands a disposed mini-field's lattice cells back to the claim table. */
+export function releaseCells(field: DotField, cellIndex: Int32Array): void {
+  for (let k = 0; k < field.count; k += 1) {
+    const gx = Math.floor((field.x[k] as number) / field.spacing)
+    const gy = Math.floor((field.y[k] as number) / field.spacing)
+    const cell = gy * field.cols + gx
+    if (cell >= 0 && cell < cellIndex.length) cellIndex[cell] = -1
   }
 }
 

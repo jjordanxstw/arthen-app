@@ -242,7 +242,7 @@ export const reviewsSeed = [
 export const pagesSeed = [
   {
     slug: "about",
-    title: "About ARTHEN",
+    title: "About Us",
     body: `ARTHEN is a small clothing label based in Bangkok.
 
 We make few things, slowly. Each release is one silhouette developed over months with a two-person sewing workshop on Charoen Krung Road, using fabric milled to our own weight specification in Samut Prakan. Nothing is mass-produced; most pieces are made to order through pre-order drops.

@@ -4,14 +4,7 @@ import Link from "next/link"
 import { copy } from "@/copy"
 import { headerRooms } from "@/lib/rooms"
 import { NewsletterForm } from "../shared/NewsletterForm"
-import { Folio } from "./Folio"
-
-const SOCIAL_LABELS: Record<string, string> = {
-  instagram: "Instagram",
-  tiktok: "TikTok",
-  line: "LINE",
-  facebook: "Facebook",
-}
+import { SocialLinks } from "./SocialLinks"
 
 export function Footer({ site }: { site: SiteView }) {
   const year = new Date().getFullYear()
@@ -19,16 +12,20 @@ export function Footer({ site }: { site: SiteView }) {
     <footer className="sf-footer" data-hook="footer">
       <div className="sf-container sf-footer-grid">
         <div className="sf-footer-brand">
-          <p className="sf-footer-logo">{site.brandName}</p>
+          <p className="sf-footer-logo">
+            {/* unoptimized: a static app asset, not an R2 object key. */}
+            <Image
+              src="/logos/arthen-mark.png"
+              alt={site.brandName}
+              width={842}
+              height={209}
+              unoptimized
+              className="sf-logo-mark"
+            />
+          </p>
           {site.tagline ? <p className="sf-footer-tagline">{site.tagline}</p> : null}
           <div className="sf-footer-social">
-            {Object.entries(site.socialLinks).map(([key, href]) =>
-              href ? (
-                <a key={key} href={href} target="_blank" rel="noreferrer" className="sf-text-link">
-                  {SOCIAL_LABELS[key] ?? key}
-                </a>
-              ) : null,
-            )}
+            <SocialLinks links={site.socialLinks} idPrefix="footer" />
           </div>
         </div>
 
@@ -68,19 +65,10 @@ export function Footer({ site }: { site: SiteView }) {
         </div>
       </div>
 
-      <div className="sf-container sf-footer-wordmark" aria-hidden="true">
-        {site.brandName}
-      </div>
-
-      {/* Inside the volume this row is all that is left of the footer — the
-          running foot of a book: imprint, folio, the fine print, badge. The
-          policy links only appear there, because that is the only place the
-          columns above are not on screen. */}
       <div className="sf-container sf-footer-bottom">
         <p>
           © {year} {site.brandName}. {copy.footer.rights}
         </p>
-        <Folio rooms={headerRooms(site.nav)} />
         <nav className="sf-colophon-links" aria-label={copy.footer.helpColumn}>
           <Link href="/pages/shipping-policy">{copy.footer.shippingPolicy}</Link>
           <Link href="/pages/returns-policy">{copy.footer.returnsPolicy}</Link>

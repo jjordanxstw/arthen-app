@@ -27,7 +27,7 @@ export default async function ContentPage({ params }: Props) {
   if (!page) notFound()
   return (
     <article className="sf-container sf-page sf-page--narrow" data-hook="content-page">
-      <WallLabel title={page.title} />
+      <h1 className="sf-page-title sf-doc-title">{page.title}</h1>
       <Markdown source={page.body} />
     </article>
   )
