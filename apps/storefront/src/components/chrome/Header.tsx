@@ -1,13 +1,12 @@
 "use client"
 
 import type { SiteView } from "@arthen/contracts"
-import { IconCart, IconMenu, IconSearch, VisuallyHidden } from "@arthen/ui"
+import { IconCart, IconSearch, VisuallyHidden } from "@arthen/ui"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useEffect, useState } from "react"
 import { copy } from "@/copy"
-import { currentRoom, headerRooms, isCover } from "@/lib/rooms"
+import { currentRoom, headerRooms } from "@/lib/rooms"
 import { CartDrawer } from "../cart/CartDrawer"
 import { useCart } from "../cart/CartProvider"
 
@@ -36,27 +35,13 @@ function Wordmark({ brandName }: { brandName: string }) {
 
 export function Header({ site }: { site: SiteView }) {
   const cart = useCart()
-  const [scrolled, setScrolled] = useState(false)
   const pathname = usePathname()
   const rooms = headerRooms(site.nav)
   const open = currentRoom(rooms, pathname)
-  const bound = !isCover(pathname)
-
-  // Only the cover scrolls. Inside the bound volume the document cannot move,
-  // so there is no scroll to listen for — the binding is drawn opaque in CSS
-  // instead, and this listener would sit there for the life of the page
-  // waiting on an event that never fires.
-  useEffect(() => {
-    if (bound) return
-    const onScroll = () => setScrolled(window.scrollY > 8)
-    onScroll()
-    window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
-  }, [bound])
 
   return (
     <>
-      <header className="sf-header" data-scrolled={scrolled || undefined} data-hook="header">
+      <header className="sf-header" data-hook="header">
         <div className="sf-header-inner sf-container">
           <div className="sf-masthead">
             <Wordmark brandName={site.brandName} />
@@ -83,9 +68,8 @@ export function Header({ site }: { site: SiteView }) {
           </div>
         </div>
 
-        {/* Rooms are numbered the way a gallery numbers its walls, and given
-            their own rule under the masthead so the whole floor fits on one
-            line instead of crowding the wordmark. */}
+        {/* The rooms get their own rule under the masthead so the whole floor
+            fits on one line instead of crowding the wordmark. */}
         <div className="sf-rooms">
           <nav className="sf-nav sf-container" aria-label={copy.a11y.mainNav}>
             {rooms.map((room, index) => (
@@ -95,9 +79,6 @@ export function Header({ site }: { site: SiteView }) {
                 className="sf-nav-link"
                 aria-current={index === open ? "page" : undefined}
               >
-                <span className="sf-nav-index" aria-hidden="true">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
                 {room.label}
               </Link>
             ))}

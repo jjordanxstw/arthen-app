@@ -94,6 +94,7 @@ export const collectionViewSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   heroKey: z.string().nullable(),
+  releasedAt: z.iso.date().nullable(),
   seo: z.object({ title: z.string().nullable(), description: z.string().nullable() }),
 })
 export type CollectionView = z.infer<typeof collectionViewSchema>

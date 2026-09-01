@@ -95,7 +95,7 @@ export const gateContentSchema = z.preprocess(
     navItems: z
       .array(z.string().min(1).max(40))
       .max(8)
-      .default(["shop", "lookbook", "archive", "about", "contact"]),
+      .default(["shop", "lookbook", "shipping", "contact"]),
     density: z.enum(["auto", "low", "high"]).default("auto"),
   }),
 )

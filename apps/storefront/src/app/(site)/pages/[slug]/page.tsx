@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
-import { WallLabel } from "@/components/chrome/WallLabel"
 import { Markdown } from "@/components/shared/Markdown"
 import { fetchPage } from "@/lib/api"
 

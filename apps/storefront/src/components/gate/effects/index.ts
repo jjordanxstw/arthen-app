@@ -1,10 +1,10 @@
 /**
  * The gate effect registry.
  *
- * Every entry is lazily imported, so only the effect actually selected ever
- * enters a chunk — eight candidate gates cost the same first load as one.
- * Ids are stable and appear in `?gate=<id>`, so a particular gate can be
- * linked to and compared side by side.
+ * One entry, and it is empty on purpose — the background animation has not
+ * been designed yet. The registry shape is kept rather than collapsed into a
+ * bare import so adding the next effect stays a one-line change, and so the
+ * lazy `import()` keeps whatever it grows into off the first load.
  */
 
 import type { GateEffectFactory } from "./types"
@@ -18,63 +18,20 @@ export interface GateEffectEntry {
 
 export const GATE_EFFECTS: readonly GateEffectEntry[] = [
   {
-    id: "bloom",
-    label: "Garden",
-    labelTh: "สวนดอกไม้",
-    load: () => import("./bloom"),
-  },
-  {
-    id: "register",
-    label: "Register",
-    labelTh: "ตรงพิมพ์",
-    load: () => import("./register"),
-  },
-  {
-    id: "separation",
-    label: "Separation",
-    labelTh: "สีแตก",
-    load: () => import("./separation"),
-  },
-  {
-    id: "crock",
-    label: "Crock",
-    labelTh: "สีตก",
-    load: () => import("./crock"),
-  },
-  {
-    id: "burn",
-    label: "Burn Test",
-    labelTh: "ทดสอบเส้นใย",
-    load: () => import("./burn"),
-  },
-  {
-    id: "tape",
-    label: "The Tape",
-    labelTh: "เทปเจาะรู",
-    load: () => import("./tape"),
-  },
-  {
-    id: "marker",
-    label: "The Marker",
-    labelTh: "ผังวางแบบ",
-    load: () => import("./marker"),
-  },
-  {
-    id: "pull",
-    label: "One Pull",
-    labelTh: "ปาดสี",
-    load: () => import("./pull"),
-  },
-  {
-    id: "wearing",
-    label: "The Wearing",
-    labelTh: "ทรงจำ",
-    load: () => import("./wearing"),
+    id: "backdrop",
+    label: "Backdrop",
+    labelTh: "ฉากหลัง",
+    load: () => import("./backdrop"),
   },
 ]
 
-export const DEFAULT_GATE_EFFECT = "bloom"
+export const DEFAULT_GATE_EFFECT = "backdrop"
 
+/**
+ * Falls back to the first entry, which is also the only entry — so a stale id
+ * left in a returning visitor's storage resolves to the backdrop rather than
+ * to nothing, and no migration is needed.
+ */
 export function findEffect(id: string | null | undefined): GateEffectEntry {
   const found = id ? GATE_EFFECTS.find((entry) => entry.id === id) : undefined
   return found ?? (GATE_EFFECTS[0] as GateEffectEntry)

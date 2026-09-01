@@ -13,6 +13,7 @@ interface CollectionRow {
     name: string
     description: string | null
     heroR2Key: string | null
+    releasedAt: string | null
     isActive: boolean
     sortOrder: number
     seoTitle: string | null
@@ -109,6 +110,7 @@ function CollectionDialog({
     name: row?.collection.name ?? "",
     description: row?.collection.description ?? "",
     heroKey: row?.collection.heroR2Key ?? "",
+    releasedAt: row?.collection.releasedAt ?? "",
     isActive: row?.collection.isActive ?? true,
     seoTitle: row?.collection.seoTitle ?? "",
     seoDescription: row?.collection.seoDescription ?? "",
@@ -123,6 +125,7 @@ function CollectionDialog({
         name: form.name,
         description: form.description || null,
         heroKey: form.heroKey || null,
+        releasedAt: form.releasedAt || null,
         isActive: form.isActive,
         sortOrder: row?.collection.sortOrder ?? 0,
         seoTitle: form.seoTitle || null,
@@ -189,6 +192,16 @@ function CollectionDialog({
                 {...props}
                 value={form.heroKey}
                 onChange={(e) => setForm({ ...form, heroKey: e.target.value })}
+              />
+            )}
+          </Field>
+          <Field label={copy.collections.releasedAt}>
+            {(props) => (
+              <Input
+                {...props}
+                type="date"
+                value={form.releasedAt}
+                onChange={(e) => setForm({ ...form, releasedAt: e.target.value })}
               />
             )}
           </Field>

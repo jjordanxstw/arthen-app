@@ -19,10 +19,14 @@
  *     the panel and the lab switcher keep working untouched
  */
 
-import { bloomConfig, resolveBreakpoint } from "./bloom/config"
-import { readPalette } from "./bloom/renderer"
-import { type Box, createScratch } from "./bloom/stipple"
 import type { GateEffect } from "./effects/types"
+import {
+  type Box,
+  createScratch,
+  readPalette,
+  resolveBreakpoint,
+  surfaceConfig,
+} from "./surface-config"
 
 export interface GateSurfaceOptions {
   density: "auto" | "low" | "high"
@@ -30,7 +34,7 @@ export interface GateSurfaceOptions {
   ignoreSelector?: string
 }
 
-const DEFAULT_IGNORE = "a,button,input,select,textarea,label,.sf-gate-panel,.sf-gate-lab"
+const DEFAULT_IGNORE = "a,button,input,select,textarea,label,.sf-gate-panel,.sf-plate"
 
 export function mountGateSurface(
   section: HTMLElement,
@@ -110,7 +114,7 @@ export function mountGateSurface(
     width = section.clientWidth
     height = section.clientHeight
     if (width < 1 || height < 1) return false
-    const dpr = Math.min(window.devicePixelRatio || 1, bloomConfig.dprCap)
+    const dpr = Math.min(window.devicePixelRatio || 1, surfaceConfig.dprCap)
     for (const target of [canvas, layer]) {
       target.width = Math.round(width * dpr)
       target.height = Math.round(height * dpr)
@@ -162,11 +166,11 @@ export function mountGateSurface(
     windowFrames += 1
     if (windowStart === 0) windowStart = now
     const ran = now - windowStart
-    if (ran >= bloomConfig.fpsWindowMs) {
+    if (ran >= surfaceConfig.fpsWindowMs) {
       const fps = (windowFrames / ran) * 1000
       windowStart = now
       windowFrames = 0
-      badWindows = fps < bloomConfig.fpsFloor ? badWindows + 1 : 0
+      badWindows = fps < surfaceConfig.fpsFloor ? badWindows + 1 : 0
       if (badWindows >= 2) {
         dead = true
         stop()
@@ -226,7 +230,7 @@ export function mountGateSurface(
       // guard every scroll would rebuild.
       if (section.clientWidth === width && section.clientHeight === height) return
       plant()
-    }, bloomConfig.resizeDebounceMs)
+    }, surfaceConfig.resizeDebounceMs)
   }
   window.addEventListener("resize", onResize, { passive: true })
   const ro = new ResizeObserver(onResize)

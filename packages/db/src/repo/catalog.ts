@@ -7,7 +7,7 @@ import type {
   VariantView,
 } from "@arthen/contracts"
 import { AppError, availableUnits, money } from "@arthen/core"
-import { and, asc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import type { DbLike } from "../client"
 import { collectionProducts, collections, productImages, products, variants } from "../schema"
 
@@ -243,12 +243,13 @@ export async function getVariantAvailabilityView(
   }
 }
 
+/** Newest drop first — the lookbook opens on whichever comes back first. */
 export async function listActiveCollections(db: DbLike) {
   return db
     .select()
     .from(collections)
     .where(eq(collections.isActive, true))
-    .orderBy(asc(collections.sortOrder))
+    .orderBy(desc(collections.releasedAt), asc(collections.sortOrder))
 }
 
 export async function getCollectionBySlug(db: DbLike, slug: string) {

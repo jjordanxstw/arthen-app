@@ -104,6 +104,8 @@ export const collections = pgTable("collections", {
   name: text().notNull(),
   description: text(),
   heroR2Key: text(),
+  /** When the drop went out. Shown beside the name in the lookbook switcher. */
+  releasedAt: date(),
   isActive: boolean().notNull().default(true),
   sortOrder: integer().notNull().default(0),
   seoTitle: text(),

@@ -3,68 +3,28 @@
  * Deleting this file leaves the storefront functional, just unstyled.
  * Every value is a token: no hardcoded colour/spacing/radius/font-size.
  */
-
 @font-face {
-  font-family: "Geist Pixel";
+  font-family: "Oxygen Mono";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/geist-pixel-latin-400-normal.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Geist Mono Variable";
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url("/fonts/geist-mono-latin-wght-normal.woff2") format("woff2-variations");
-}
-
-@font-face {
-  font-family: "Sofia";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/sofia-latin-400-normal.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Rochester";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/rochester-latin-400-normal.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Andika";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/andika-latin-400-normal.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Andika";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/andika-latin-700-normal.woff2") format("woff2");
+  src: url("/fonts/oxygen-mono-latin-400-normal.woff2") format("woff2");
 }
 
 :root {
   /* Storefront-only override — the shared tokens (packages/ui/tokens.css)
-     still point admin at Inter/JetBrains Mono. Sandbox voices, round two:
-     display AND body = Andika (titles, nav, buttons, paragraphs — one plain
-     face everywhere); script = Rochester, held for the few artistic lines
-     (editorial heading, hero subheading); mono stays Geist Mono (prices,
-     order codes, the terminal — those rows need tabular alignment a
-     proportional face cannot give). Rochester ships one weight, so block
-     synthetic bold — a faux-bolded script just looks smudged. */
-  --font-display: "Andika", system-ui, sans-serif;
-  --font-sans: "Andika", system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
-  --font-script: "Rochester", cursive;
+     still point admin at Inter/JetBrains Mono. The storefront speaks in one
+     voice, and that voice is Oxygen Mono: titles, nav, buttons, body, prices
+     and codes alike. Every role variable is kept (the components address them
+     by name) but they all resolve to the same face, so hierarchy comes from
+     size, tracking and ink — never from a change of typeface.
+
+     One weight ships. A monospace at 400 already carries enough colour, and
+     synthesising a bold out of it would only smear the grid. */
+  --font-display: "Oxygen Mono", ui-monospace, monospace;
+  --font-sans: "Oxygen Mono", ui-monospace, monospace;
+  --font-mono: "Oxygen Mono", ui-monospace, monospace;
+  --font-script: "Oxygen Mono", ui-monospace, monospace;
   font-synthesis-weight: none;
 }
 
@@ -159,7 +119,6 @@ img {
 .sf-banner-image,
 .sf-gallery-slide img,
 .sf-collection-hero-image,
-.sf-collection-image,
 .sf-cart-line-image,
 .sf-lookbook-image {
   filter: contrast(var(--image-contrast)) brightness(var(--image-brightness));
@@ -168,8 +127,8 @@ img {
 h1,
 h2,
 h3 {
-  /* Headings speak in the display voice. Geist Pixel has exactly one
-     weight — hierarchy comes from size, tracking, and ink, never boldness. */
+  /* Headings speak in the display voice — the same face as the body.
+     Hierarchy comes from size, tracking, and ink, never boldness. */
   font-family: var(--font-display);
   font-weight: 400;
   letter-spacing: var(--tracking-tightest);
@@ -297,16 +256,6 @@ a {
 
 /* ── fx primitives ────────────────────────────────────────────────── */
 
-/* Single-flower canvas (StippleVignette) — the host box gives it a size. */
-.sf-vignette {
-  pointer-events: none;
-}
-.sf-vignette-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
 /* Dithered photograph: the shader sits over the real image and gets out of
    the way — reveal fades it off after a beat, hover brings it under the
    cursor only. Reduced motion never mounts the shader at all. */
@@ -388,11 +337,6 @@ a {
   min-height: 60svh;
   align-content: center;
 }
-.sf-state--notfound .sf-vignette {
-  position: absolute;
-  inset: 0;
-  opacity: 0.55;
-}
 .sf-notfound-code {
   font-family: var(--font-display);
   font-size: min(var(--text-5xl), 22vw);
@@ -408,33 +352,15 @@ a {
 
 /* ── header ───────────────────────────────────────────────────────── */
 
+/* The masthead no longer has a cover to yield to — the gate moved to its own
+   chrome-free route — so it is simply always there, opaque, on every page it
+   appears on. */
 .sf-header {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: transparent;
-  transition:
-    background-color var(--duration-base) var(--ease-out),
-    opacity var(--duration-base) var(--ease-out),
-    visibility var(--duration-base) var(--ease-out);
-}
-/* A gate page owns the first viewport: chrome yields until the visitor scrolls. */
-body:has(.sf-gate) .sf-header:not([data-scrolled]) {
-  opacity: 0;
-  visibility: hidden;
-}
-.sf-header[data-scrolled] {
   background: var(--color-bg);
   border-bottom: var(--border-width) solid var(--color-border);
-}
-/* On the cover the masthead floats rather than taking a band off the top:
-   a sticky header still reserves its row even while invisible, and the
-   garden has to reach the first pixel of the viewport. Once the visitor
-   scrolls it materialises over the flowers instead of pushing them down. */
-body:has(.sf-gate) .sf-header {
-  position: fixed;
-  inset-inline: 0;
-  top: 0;
 }
 .sf-header-inner {
   display: flex;
@@ -498,7 +424,6 @@ body:has(.sf-gate) .sf-header {
   position: relative;
   display: inline-flex;
   align-items: baseline;
-  gap: var(--space-2);
   flex: none;
   white-space: nowrap;
   font-family: var(--font-display);
@@ -523,14 +448,6 @@ body:has(.sf-gate) .sf-header {
   transform-origin: left;
   transition: scale var(--duration-fast) var(--ease-out);
 }
-/* The room number: dim beside the name, and brought up with it. */
-.sf-nav-index {
-  font-family: var(--font-mono);
-  letter-spacing: var(--tracking-normal);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink-faint);
-  transition: color var(--duration-fast) var(--ease-out);
-}
 .sf-nav-link[aria-current="page"] {
   color: var(--color-ink);
 }
@@ -543,11 +460,6 @@ body:has(.sf-gate) .sf-header {
 .sf-nav-link:hover::after,
 .sf-nav-link:focus-visible::after {
   scale: 1 1;
-}
-.sf-nav-link[aria-current="page"] .sf-nav-index,
-.sf-nav-link:hover .sf-nav-index,
-.sf-nav-link:focus-visible .sf-nav-index {
-  color: var(--color-ink);
 }
 .sf-header-actions {
   display: flex;
@@ -592,36 +504,6 @@ body:has(.sf-main[data-bound]) .sf-header {
   font-weight: 500;
 }
 
-/* ── footer ───────────────────────────────────────────────────────── */
-
-.sf-footer {
-  border-top: var(--border-width) solid var(--color-border);
-  background: var(--color-bg);
-}
-.sf-footer-grid {
-  display: grid;
-  gap: var(--space-8);
-  padding-block: var(--space-16);
-}
-@media (min-width: 768px) {
-  .sf-footer-grid {
-    grid-template-columns: 1.4fr 1fr 1fr 1fr 1.4fr;
-  }
-}
-.sf-footer-logo .sf-logo-mark {
-  height: var(--logo-mark-height-footer);
-}
-.sf-footer-tagline {
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-  margin-top: var(--space-2);
-}
-.sf-footer-social {
-  display: flex;
-  gap: var(--space-4);
-  margin-top: var(--space-4);
-  flex-wrap: wrap;
-}
 /* Brand marks carry their own color inside the SVG; hover only lifts them. */
 .sf-social-link {
   display: inline-flex;
@@ -637,60 +519,6 @@ body:has(.sf-main[data-bound]) .sf-header {
   width: 100%;
   height: 100%;
 }
-.sf-footer-column {
-  display: grid;
-  gap: var(--space-2);
-  align-content: start;
-}
-.sf-footer-column a {
-  text-decoration: none;
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
-.sf-footer-column a:hover {
-  color: var(--color-ink);
-}
-.sf-footer-heading {
-  font-family: var(--font-display);
-  font-size: var(--text-based);
-  font-weight: 500;
-  letter-spacing: var(--tracking-widest);
-  text-transform: lowercase;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
-}
-.sf-footer-contact {
-  display: grid;
-  gap: var(--space-1);
-  font-style: normal;
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  margin-top: var(--space-4);
-}
-.sf-footer-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding-block: var(--space-6);
-  border-top: var(--border-width) solid var(--color-border);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-/* Hidden by the full footer, which already lists these in its columns; the
-   volume switches it on, because there the columns are not on screen. */
-.sf-colophon-links {
-  display: none;
-  gap: var(--space-4);
-}
-.sf-colophon-links a {
-  text-decoration: none;
-  color: var(--color-ink-muted);
-}
-.sf-colophon-links a:hover,
-.sf-colophon-links a:focus-visible {
-  color: var(--color-ink);
-}
 /* The folio — a page number where a book keeps one, centred in the foot. */
 .sf-folio {
   font-family: var(--font-mono);
@@ -699,14 +527,67 @@ body:has(.sf-main[data-bound]) .sf-header {
   color: var(--color-ink-faint);
   margin-inline: auto;
 }
+/* One bordered row, a borderless field inside it and the arrow that submits.
+   The form is a stack so an error can sit under the box rather than in it. */
 .sf-newsletter-form {
-  display: flex;
+  display: grid;
   gap: var(--space-2);
-  flex-wrap: wrap;
 }
-.sf-newsletter-form .ui-input {
+.sf-newsletter-row {
+  display: flex;
+  align-items: center;
+  height: var(--control-height);
+  border: var(--border-width) solid var(--color-border-strong);
+}
+/* The whole box takes the focus ring, not the field inside it — the border is
+   the control as far as anyone looking at it is concerned. */
+.sf-newsletter-row:focus-within {
+  border-color: var(--color-ink);
+}
+.sf-newsletter-input {
   flex: 1;
-  min-width: calc(var(--space-32) * 2);
+  min-width: 0;
+  height: 100%;
+  padding-inline: var(--space-3);
+  border: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-wide);
+  /* Carries the same weight as the menu rows it sits under. */
+  font-weight: 700;
+  font-synthesis-weight: auto;
+}
+.sf-newsletter-input::placeholder {
+  font-weight: 700;
+}
+.sf-newsletter-input::placeholder {
+  color: var(--color-ink-faint);
+  text-transform: lowercase;
+}
+.sf-newsletter-input:focus {
+  outline: none;
+}
+.sf-newsletter-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: 100%;
+  flex: none;
+  border: none;
+  background: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+.sf-newsletter-go:hover,
+.sf-newsletter-go:focus-visible {
+  color: var(--color-ink);
+}
+.sf-newsletter-go[disabled] {
+  cursor: default;
+  color: var(--color-ink-faint);
 }
 
 /* ── home sections ────────────────────────────────────────────────── */
@@ -975,26 +856,53 @@ body:has(.sf-main[data-bound]) .sf-header {
 .sf-newsletter-sub {
   color: color-mix(in oklch, var(--color-ink-inverse) 70%, transparent);
 }
-.sf-newsletter .ui-input {
-  background: transparent;
-  color: var(--color-ink-inverse);
+/* The band is an inverse plate, so the row has to invert with it. */
+.sf-newsletter .sf-newsletter-row {
   border-color: var(--color-ink-muted);
 }
-.sf-newsletter .ui-button--secondary {
-  color: var(--color-ink-inverse);
+.sf-newsletter .sf-newsletter-row:focus-within {
   border-color: var(--color-ink-inverse);
 }
+.sf-newsletter .sf-newsletter-input {
+  color: var(--color-ink-inverse);
+}
+.sf-newsletter .sf-newsletter-go {
+  color: var(--color-ink-inverse);
+}
 
-/* ── gate — full-viewport intro panel ─────────────────────────────── */
+/* ── the cover — one screen, the way a game opens on its menu ─────── */
 
+/* Nothing here scrolls. The route has no masthead and no colophon, so the
+   only way off the screen is the menu on it. */
+.sf-cover {
+  height: 100svh;
+  overflow: hidden;
+  position: relative;
+}
+html:has(.sf-cover),
+body:has(.sf-cover) {
+  overflow: hidden;
+}
+/* There is nothing above the fold to sketch — just hold the ground. */
+.sf-cover-loading {
+  height: 100svh;
+  background: var(--bloom-bg);
+}
+
+/* ── gate — the menu screen ───────────────────────────────────────── */
+
+/* Everything sits on the left, vertically centred, and the rest of the frame
+   is deliberately empty: it belongs to the backdrop, which the canvas under
+   the panel is already wired for. */
 .sf-gate {
   position: relative;
-  min-height: 100svh;
+  height: 100svh;
   display: grid;
-  place-items: center;
+  place-items: center start;
+  padding-inline: var(--space-16);
   overflow: hidden;
-  /* The garden is drawn onto black; the section holds that ground itself so
-     there is never a flash of page background before the canvas arrives. */
+  /* The section holds the black itself, so there is never a flash of page
+     background before the canvas arrives — or if it never does. */
   background: var(--bloom-bg);
 }
 .sf-gate-field {
@@ -1006,150 +914,260 @@ body:has(.sf-main[data-bound]) .sf-header {
   inset: 0;
   width: 100%;
   height: 100%;
-  /* The canvas still takes no pointer: planting clicks bubble up from the
-     section and are hit-tested in the island, so content stays clickable. */
+  /* The canvas takes no pointer: clicks bubble up from the section and are
+     hit-tested in the island, so the menu above stays clickable. */
   pointer-events: none;
-}
-/* The lab switcher: rendered only in development or behind ?lab=1, so it is
-   never part of what a visitor sees. Hairline and radius 0, like the rest. */
-.sf-gate-lab {
-  position: absolute;
-  right: var(--space-4);
-  /* Pinned to the first viewport, not the section: the panel can push the
-     gate past 100svh and a bottom-anchored control would fall off the fold. */
-  top: calc(100svh - var(--space-12));
-  z-index: 2;
-  display: inline-flex;
-  touch-action: manipulation;
-}
-.sf-gate-lab select {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-wide);
-  color: var(--color-ink-muted);
-  background: var(--color-bg-subtle);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-none);
-  padding: var(--space-1) var(--space-2);
-}
-.sf-gate-lab select:hover {
-  color: var(--color-ink);
-  border-color: var(--color-border-strong);
 }
 .sf-gate-panel {
   position: relative;
   z-index: 1;
   display: grid;
   gap: var(--space-8);
+  /* The box is full-width here, so centring the panel's items moves only the
+     mark — which lands exactly on the box's centre line. */
   justify-items: center;
-  text-align: center;
-  padding: var(--space-8) var(--space-4);
+  text-align: left;
+  /* One clamped value rather than a width plus a max-width: the box is as wide
+     as it wants until the viewport is narrower, and then it is the viewport.
+     Nothing else has to guard it. */
+  inline-size: min(100%, calc(var(--space-64) + var(--space-8)));
+  /* Pushed off the inline-start edge. This only means anything while the panel
+     is anchored to that edge — on a phone it is centred instead, and the
+     margin is reset there so the centring stays true. */
+  margin-inline-start: var(--space-12);
 }
-/* The mark: a wireframe box with one wall missing and a machine inside.
-   touch-action is the load-bearing line — a drag has to turn the box, not
-   scroll the page out from under it. */
-.sf-logobox {
-  width: var(--logo-box-size);
-  height: var(--logo-box-size);
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-}
-.sf-logobox[data-grabbed] {
-  cursor: grabbing;
-}
-.sf-logobox-stage {
-  width: 100%;
-  height: 100%;
-  perspective: var(--logo-box-perspective);
-}
-.sf-logobox-cube {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-}
-.sf-logobox-face {
-  position: absolute;
-  inset: 0;
-  border: var(--border-width) solid var(--color-ink);
-  background: color-mix(in oklch, var(--color-ink) 5%, transparent);
-}
-.sf-logobox-face--front {
-  transform: translateZ(calc(var(--logo-box-size) / 2));
-}
-.sf-logobox-face--left {
-  transform: rotateY(-90deg) translateZ(calc(var(--logo-box-size) / 2));
-}
-.sf-logobox-face--right {
-  transform: rotateY(90deg) translateZ(calc(var(--logo-box-size) / 2));
-}
-.sf-logobox-face--top {
-  transform: rotateX(90deg) translateZ(calc(var(--logo-box-size) / 2));
-}
-.sf-logobox-face--bottom {
-  transform: rotateX(-90deg) translateZ(calc(var(--logo-box-size) / 2));
-}
-/* Where the back wall would be, facing out through the gap. Its backface is
-   hidden, so from the front there is nothing to see — the gimmick only pays
-   out to someone who turns the box right round. */
-.sf-logobox-inside {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  backface-visibility: hidden;
-  transform: rotateY(180deg) translateZ(calc(var(--logo-box-size) / 2));
-}
-.sf-logobox-machine {
-  width: 100%;
-  height: 100%;
-}
-
+/* The mark itself, not the word. Width follows the height so the brush keeps
+   its proportions whatever the token is set to. */
 .sf-gate-logo {
-  font-size: var(--text-xl);
-  font-weight: 400;
-  letter-spacing: var(--tracking-widest);
-  text-transform: lowercase;
+  height: var(--logo-mark-height-gate);
+  width: auto;
 }
+/* One object, three rooms: the menu, the subscribe field, the two marks. The
+   scrim keeps it legible over whatever the backdrop turns out to be. */
+.sf-gate-box {
+  width: 100%;
+  border: var(--border-width) solid var(--color-border);
+  background: color-mix(in oklch, var(--color-bg) 72%, transparent);
+}
+.sf-gate-box > * + * {
+  border-top: var(--border-width) solid var(--color-border);
+}
+/* No gap — the rows are plates, and they touch. */
 .sf-gate-nav {
   display: grid;
-  gap: var(--space-3);
-  justify-items: center;
 }
 .sf-gate-nav-link {
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-widest);
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding-inline: var(--space-4);
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-wide);
   text-transform: lowercase;
   text-decoration: none;
-  color: var(--color-ink-muted);
-  padding: var(--space-1) var(--space-2);
-  transition: color var(--duration-fast) var(--ease-out);
+  color: var(--color-ink-bright);
+  /* Oxygen Mono ships one weight, and the root turns synthesis off so nothing
+     else on the site fakes a bold. The menu rows are the exception: they are
+     the whole point of this screen, so they get the synthesised weight. */
+  font-weight: 700;
+  font-synthesis-weight: auto;
 }
-.sf-gate-nav-link:hover {
-  color: var(--color-ink);
+/* The plate is simply on or off — no wipe, no fade. That snap is the whole
+   difference between a website nav and a menu screen. */
+.sf-gate-nav-link:hover,
+.sf-gate-nav-link:focus-visible {
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-ink);
+  outline: none;
 }
-/* A phone held sideways leaves very little height. Lay the nav out in a row
-   and tighten the stack, so the shop link still lands above the fold instead
-   of pushing the panel past it. */
-@media (max-height: 560px) {
-  .sf-gate-panel {
-    gap: var(--space-4);
-    padding: var(--space-4);
-  }
-  .sf-gate-nav {
-    grid-auto-flow: column;
-    gap: var(--space-4);
-  }
+.sf-gate-sub {
+  padding: var(--space-3) var(--space-4);
 }
 .sf-gate-social {
   display: flex;
   gap: var(--space-4);
-  flex-wrap: wrap;
-  justify-content: center;
+  padding: var(--space-3) var(--space-4);
 }
-.sf-gate .sf-newsletter-form {
-  justify-content: center;
+.sf-gate-social-link {
+  display: inline-flex;
+  width: var(--space-6);
+  height: var(--space-6);
+  color: var(--color-ink-faint);
+}
+.sf-gate-social-link:hover,
+.sf-gate-social-link:focus-visible {
+  color: var(--color-ink);
+}
+.sf-gate-social-link svg {
+  width: 100%;
+  height: 100%;
+}
+/* ── the small print ──────────────────────────────────────────────
+   One bar along the bottom of the VIEWPORT holding both plates — the
+   copyright at its start, the policies at its end. It replaced the footer, so
+   it rides every route, which is why it is fixed rather than absolute.
+
+   The bar is held to the same width as .sf-container, so the two ends line up
+   with the page's own content instead of the glass. The cover opts out with
+   [data-bleed] and takes the true corners of the window, being full-bleed
+   itself. The bar takes no pointer events so the empty middle of it cannot
+   swallow a click meant for the page underneath. */
+.sf-smallprint {
+  position: fixed;
+  z-index: 40;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+  inline-size: 100%;
+  max-inline-size: var(--container-max);
+  margin-inline: auto;
+  /* The plates carry their own --space-3, so the bar only makes up the
+     difference — the text then sits exactly where .sf-container's does. */
+  padding-inline: calc(var(--space-4) - var(--space-3));
+  pointer-events: none;
+}
+.sf-smallprint[data-bleed] {
+  max-inline-size: none;
+  padding-inline: 0;
+}
+/* .sf-container widens its gutter here, so the bar has to follow or the two
+   ends stop lining up with the content above them. */
+@media (min-width: 768px) {
+  .sf-smallprint {
+    padding-inline: calc(var(--space-8) - var(--space-3));
+  }
+  .sf-smallprint[data-bleed] {
+    padding-inline: 0;
+  }
+}
+/* No border, no margin. The tint is pure black rather than a surface grey, so
+   where nothing is drawn behind them the plate simply IS the ground, and
+   where something is it shows through at 55%. */
+.sf-plate {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  pointer-events: auto;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: lowercase;
+  color: var(--color-ink);
+  background: color-mix(in oklch, var(--bloom-bg) 55%, transparent);
+  backdrop-filter: blur(var(--blur-plate));
+}
+.sf-plate--colophon {
+  flex: none;
+}
+/* wrap-reverse stacks the lines upward, so the first and fullest line sits on
+   the bottom edge and any overflow opens a new line above it. The gap is what
+   the separator is drawn into. */
+.sf-plate--legal {
+  /* Pushed to the end of the bar whatever else is in it, so it stays put once
+     the copyright drops out on a narrow screen. */
+  margin-inline-start: auto;
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  align-items: baseline;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
+}
+.sf-plate--legal a {
+  /* The anchor the separator hangs off. */
+  position: relative;
+  text-decoration: none;
+  color: inherit;
+}
+.sf-plate--legal a:hover,
+.sf-plate--legal a:focus-visible {
+  color: var(--color-ink-bright);
+}
+/* Drawn, never written: a separator in the markup would land in the tab order
+   and in every link's accessible name.
+   A real circle rather than the middot glyph — Oxygen Mono draws its middot as
+   a SQUARE, which is invisible at text size and unmistakable once enlarged.
+   And it is positioned out of flow, centred in the column gap, so showing or
+   hiding one cannot shift where the line breaks. That is what stops the
+   row-end measurement and the layout chasing each other. */
+.sf-plate--legal a:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(100% + var(--space-4) / 2);
+  top: 50%;
+  translate: -50% -50%;
+  inline-size: 0.42em;
+  block-size: 0.42em;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  pointer-events: none;
+}
+/* Wherever LegalNav finds a link ending its own wrapped line, its dot is
+   switched off here — the browser is the only thing that knows where a line
+   actually breaks. */
+.sf-plate--legal a.sf-plate-rowend::after {
+  content: none;
+}
+
+/* The two plates share one edge now that both are flush to it. The strip is the
+   one that must survive, so the copyright goes as soon as they would meet.
+   The breakpoint below is measured, not guessed: the strip runs about 552
+   wide and the copyright about 300, so they touch just under it. */
+@media (max-width: 900px) {
+  .sf-plate--colophon {
+    display: none;
+  }
+}
+
+/* A phone. The box comes off the left edge and sits in the middle at 80% of
+   the screen, so there is live backdrop down both sides to touch. The
+   copyright goes entirely — on a screen this size it only ever read as a
+   footer — and the policy strip stays pinned to the bottom-right corner. */
+@media (max-width: 640px) {
+  .sf-gate {
+    padding-inline: var(--space-4);
+    place-items: center;
+    /* The strip is pinned, not in flow, so the centred panel has to be told
+       to stop short of it. */
+    padding-block-end: var(--space-16);
+  }
+  .sf-gate-panel {
+    inline-size: min(80%, calc(var(--space-64) + var(--space-8)));
+    /* Centred here, so the inline-start offset would only shift it off centre
+       by half of itself. */
+    margin-inline-start: 0;
+  }
+  /* The box is centred on the screen, so the rows are centred in the box. The
+     hover plate still runs the full width — only the label moves. The social
+     marks are left where they are: a short row of icons reads as a cluster,
+     and centring it would leave it floating with nothing to sit against. */
+  .sf-gate-nav-link {
+    justify-content: center;
+  }
+}
+/* A phone held sideways leaves very little height, and seven rows have to fit
+   without a scroll that this screen does not have. Tighten rather than
+   reflow — laying the menu out in a row would not fit either. */
+@media (max-height: 560px) {
+  .sf-gate {
+    padding-inline: var(--space-6);
+    padding-block-end: var(--space-8);
+  }
+  .sf-gate-panel {
+    gap: var(--space-3);
+  }
+  .sf-gate-logo {
+    height: var(--logo-mark-height);
+  }
+  .sf-gate-nav-link {
+    min-height: var(--control-height-sm);
+    font-size: var(--text-xs);
+  }
+  .sf-gate-sub,
+  .sf-gate-social {
+    padding-block: var(--space-2);
+  }
 }
 /* ── product grid + card ──────────────────────────────────────────── */
 
@@ -1597,16 +1615,18 @@ body:has(.sf-main[data-bound]) .sf-header {
   height: 100%;
   object-fit: cover;
 }
+/* The title and the filters share one row; the filters run to its end. It
+   wraps rather than shrinks, so on a phone they drop under the title whole. */
 .sf-collection-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+.sf-collection-heading {
   display: grid;
   gap: var(--space-3);
-}
-.sf-drawer-label {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-widest);
-  text-transform: lowercase;
-  color: var(--color-ink-faint);
 }
 
 /* ── wall label — the caption beside the work ─────────────────────── */
@@ -1649,79 +1669,13 @@ body:has(.sf-main[data-bound]) .sf-header {
   color: var(--color-ink-muted);
   max-width: 60ch;
 }
-/* ── archive index — every collection as a record row ─────────────── */
-
-.sf-archive-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-}
-.sf-archive-count {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-widest);
-  text-transform: lowercase;
-  color: var(--color-ink-faint);
-  font-variant-numeric: tabular-nums;
-}
-.sf-archive-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: var(--border-width) solid var(--color-border);
-}
-.sf-archive-row {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: var(--space-4);
-  row-gap: var(--space-2);
-  padding-block: var(--space-6);
-  border-bottom: var(--border-width) solid var(--color-border);
-  text-decoration: none;
-  color: var(--color-ink);
-}
-.sf-archive-index {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink-faint);
-  font-variant-numeric: tabular-nums;
-  align-self: start;
-  padding-top: var(--space-2);
-}
-.sf-archive-name {
-  font-family: var(--font-display);
-  font-size: min(var(--text-4xl), 9vw);
-  line-height: var(--leading-none);
-  letter-spacing: var(--tracking-tightest);
-  overflow-wrap: anywhere;
-  transition: translate var(--duration-base) var(--ease-out);
-}
-.sf-archive-row:hover .sf-archive-name,
-.sf-archive-row:focus-visible .sf-archive-name {
-  translate: var(--space-2) 0;
-}
-.sf-archive-meta {
-  grid-column: 2 / -1;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-wide);
-  color: var(--color-ink-muted);
-  max-width: 60ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .sf-filterbar {
   display: flex;
   gap: var(--space-4);
   align-items: end;
   flex-wrap: wrap;
-  padding-block: var(--space-2) var(--space-4);
-  border-bottom: var(--border-width) solid var(--color-border);
+  padding-block: var(--space-2);
 }
 .sf-filter {
   display: grid;
@@ -2336,37 +2290,18 @@ body:has(.sf-main[data-bound]) .sf-header {
   font-size: var(--text-sm);
 }
 
-.sf-waitlist-form {
-  display: grid;
-  gap: var(--space-4);
-}
+/* ── lookbook — one frame held, the rest beside it ────────────────── */
 
-/* ── lookbook — chrome-free vertical sequence ─────────────────────── */
-
+/* The page fills its leaf so the list can be the thing that scrolls. Below
+   the volume's breakpoint this collapses to auto and the page scrolls
+   normally — see the split below. */
 .sf-lookbook {
-  position: relative;
-  background: var(--color-bg);
-  min-height: 100svh;
+  block-size: 100%;
+  min-block-size: 0;
 }
-.sf-lookbook-back {
-  position: fixed;
-  top: var(--space-4);
-  left: var(--space-4);
-  z-index: 50;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-widest);
-  text-transform: lowercase;
-  text-decoration: none;
-  color: var(--color-ink);
-  padding: var(--space-2) var(--space-3);
-  background: color-mix(in oklch, var(--color-bg) 70%, transparent);
-}
-.sf-lookbook-seq {
+.sf-lookbook-split {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-6);
 }
 .sf-lookbook-figure {
   margin: 0;
@@ -2394,11 +2329,112 @@ body:has(.sf-main[data-bound]) .sf-header {
   text-decoration: underline;
   text-underline-offset: var(--space-1);
 }
-.sf-lookbook-empty {
-  min-height: 100svh;
+.sf-lookbook-aside {
   display: grid;
-  place-items: center;
+  gap: var(--space-3);
+  align-content: start;
+  min-block-size: 0;
+}
+.sf-lookbook-switcher {
+  display: grid;
+  gap: var(--space-1);
+}
+/* Three across on a phone, four beside the stage — dense enough to read as a
+   contact sheet rather than a second gallery. */
+.sf-lookbook-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+/* A plain button, so the whole tile is the hit target and the pressed state
+   is announced rather than only drawn. */
+.sf-lookbook-thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  /* The image sets the height; this only guarantees the target on a phone. */
+  min-height: var(--control-height);
+}
+.sf-lookbook-thumb-image {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: var(--color-bg-subtle);
+  opacity: 0.55;
+}
+.sf-lookbook-thumb:hover .sf-lookbook-thumb-image,
+.sf-lookbook-thumb:focus-visible .sf-lookbook-thumb-image {
+  opacity: 0.85;
+}
+/* The chosen one is the only one at full strength — that is the selection. */
+.sf-lookbook-thumb[aria-pressed="true"] .sf-lookbook-thumb-image {
+  opacity: 1;
+  outline: var(--border-width) solid var(--color-ink);
+  outline-offset: calc(var(--border-width) * -1);
+}
+.sf-lookbook-empty {
   color: var(--color-ink-muted);
+}
+
+/* The split proper. Above the volume's breakpoint the document is already
+   locked and only the leaf scrolls, so the stage is pinned to the frame and
+   the list takes the overflow — scrolling here moves the list alone. */
+@media (min-width: 1024px) {
+  .sf-lookbook-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--space-64) + var(--space-24)));
+    block-size: 100%;
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  /* The stage is exactly the frame, and the frame is what the image has to
+     fit inside — otherwise it runs past the fold and takes its caption with
+     it, which is the one thing `overflow: hidden` above would then eat. */
+  /* The stage is exactly the frame, and the figure shrink-wraps the image
+     inside it — the height drives, the width follows the aspect ratio. That
+     keeps the caption pinned to the picture's own corner instead of floating
+     in the letterbox gutter beside it. */
+  .sf-lookbook-stage {
+    min-block-size: 0;
+    block-size: 100%;
+  }
+  .sf-lookbook-stage .sf-lookbook-figure {
+    min-block-size: 0;
+    block-size: 100%;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    margin-inline: auto;
+  }
+  .sf-lookbook-stage .sf-lookbook-image {
+    block-size: 100%;
+    inline-size: auto;
+    max-inline-size: 100%;
+    object-fit: contain;
+  }
+  .sf-lookbook-aside {
+    min-block-size: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .sf-lookbook-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .sf-lookbook-list::-webkit-scrollbar {
+    width: var(--space-2);
+  }
+  .sf-lookbook-list::-webkit-scrollbar-thumb {
+    background: var(--color-border-strong);
+  }
+  .sf-lookbook-list::-webkit-scrollbar-track {
+    background: var(--color-bg-subtle);
+  }
 }
 
 .sf-btn-row {
@@ -2456,32 +2492,16 @@ body:has(.sf-main[data-bound]) .sf-header {
   body:has(.sf-main[data-bound]) {
     block-size: 100%;
     display: grid;
-    /* Explicit rows: the directory and cart drawer are body children too,
-       and must never be able to claim a band of the spread. */
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    /* Explicit rows: the directory, the cart drawer and the two small-print
+       plates are body children too, and must never be able to claim a band of
+       the spread. The plates are fixed, so they sit outside this entirely. */
+    grid-template-rows: auto minmax(0, 1fr);
     overflow: hidden;
   }
   /* Nothing scrolls past the binding any more, so it need not stick. */
   body:has(.sf-main[data-bound]) .sf-header {
     grid-row: 1;
     position: static;
-  }
-  body:has(.sf-main[data-bound]) .sf-footer {
-    grid-row: 3;
-    position: relative;
-  }
-  /* The fold. A leaf that runs past the binding has to say so, and a book
-     says it by letting the last line slip under the edge rather than
-     stopping dead. Where a room ends short this gradient lies over empty
-     background and shows nothing, so it costs nothing to leave on. */
-  body:has(.sf-main[data-bound]) .sf-footer::before {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    inset-block-end: 100%;
-    block-size: var(--space-8);
-    pointer-events: none;
-    background: linear-gradient(to top, var(--color-bg), transparent);
   }
   .sf-main[data-bound] {
     grid-row: 2;
@@ -2520,55 +2540,30 @@ body:has(.sf-main[data-bound]) .sf-header {
   .sf-main[data-bound] .sf-summary--sticky {
     top: var(--space-4);
   }
-  /* The full footer is a page in its own right; inside the volume it thins
-     to a colophon, and the fine print it would otherwise drop moves onto
-     that one line rather than off the site. */
-  body:has(.sf-main[data-bound]) .sf-footer-grid,
-  body:has(.sf-main[data-bound]) .sf-footer-wordmark {
-    display: none;
-  }
-  body:has(.sf-main[data-bound]) .sf-footer-bottom {
-    padding-block: var(--space-3);
-    border-top: 0;
-  }
-  body:has(.sf-main[data-bound]) .sf-colophon-links {
-    display: flex;
-  }
 }
-/* ── FONT SANDBOX ─ delete this block (and the font vars up top) to revert ─
-   Last in the file on purpose: these override earlier per-selector tuning.
-   The pixel font earned wide tracking and lowercase; script and humanist
-   faces read broken under that tuning, so pull it back where they land. */
+/* ── Oxygen Mono tuning ─ last in the file on purpose: these override earlier
+   per-selector tuning. A monospace already sets every glyph on the same wide
+   advance, so the tracking the earlier faces needed now reads as gaps between
+   letters rather than as tracking. Everything below steps down one notch. */
 h1,
 h2,
 h3 {
-  letter-spacing: var(--tracking-normal);
+  letter-spacing: var(--tracking-tight);
 }
 .sf-logo,
 .sf-nav-link,
-.sf-footer-logo,
-.sf-footer-heading,
-.sf-archive-name,
 .sf-summary-title,
 .sf-fieldset-legend,
 .sf-pay-countdown-time {
+  letter-spacing: var(--tracking-normal);
+}
+/* The two places the widest tracking still earns its keep: short, all-caps
+   labels that have to read as signage rather than as words. */
+.sf-wall-note {
   letter-spacing: var(--tracking-wide);
 }
-/* The artistic voice: only the editorial asides speak Rochester now. */
 .sf-editorial-heading,
 .sf-hero-subheading {
-  font-family: var(--font-script);
   letter-spacing: var(--tracking-normal);
   text-transform: none;
 }
-/* Sofia for the signage: the named section headings, the footer's column
-   heads, and the document pages' titles. Tracking comes from the rules
-   above — normal on headings, wide on the small footer heads. */
-[data-section="faq"] .sf-section-title,
-[data-section="reviews"] .sf-section-title,
-[data-section="newsletter"] .sf-section-title,
-.sf-footer-heading,
-.sf-doc-title {
-  font-family: "Sofia", var(--font-sans);
-}
-/* ── end FONT SANDBOX ── */

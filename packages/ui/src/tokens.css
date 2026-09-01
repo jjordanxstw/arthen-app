@@ -24,6 +24,9 @@
 
   /* ── ink — off-white, never pure white ──────────────── */
   --color-ink: oklch(0.94 0 0);
+  /* The one deliberate exception to "never pure white": the cover's menu rows,
+     which are the only thing on that screen meant to be read first. */
+  --color-ink-bright: oklch(1 0 0);
   --color-ink-muted: oklch(0.62 0 0);
   --color-ink-faint: oklch(0.42 0 0);
   --color-ink-inverse: oklch(0 0 0);
@@ -47,7 +50,7 @@
   --font-sans: "Inter Variable", -apple-system, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --font-display: var(--font-sans); /* the loud voice — storefront remaps it */
-  --font-script: var(--font-display); /* the artistic voice — storefront remaps to Rochester */
+  --font-script: var(--font-display); /* the artistic voice — an alias while apps run one face */
 
   --text-2xs: 0.6875rem; /* nav, labels, meta */
   --text-xs: 0.75rem;
@@ -96,65 +99,25 @@
   --image-brightness: 0.96;
   --grain-opacity: 0.05; /* site-wide static grain overlay (storefront) */
 
-  /* ── gate bloom — halftone garden on black ────────────
-     Tone is still carried by dot SIZE — that is the halftone trick and it
-     does not change. Colour is a second, independent channel laid over it:
-     every dot is dealt its own ink, so one bloom is a mosaic of many hues
-     the way a pixel-art flower is, rather than a flat spot-colour plate.
-     Which inks a flower draws from is dealt per flower, so no species is
-     fixed to a palette. Roles are wired in gate/bloom/config.ts `palette`:
-     ember = the hot centre, petal = the body, pale = the burning-out tips,
-     leaf = stems and leaves (never recoloured), spark = rare loud specks.
-     --dot is the fallback ink; --glow is a dot at the top of its twinkle. */
+  /* ── gate ground — the canvas behind the menu screen ──
+     The halftone garden is gone; what remains is the ground the gate paints
+     itself and the two inks `readPalette` hands whatever effect is mounted
+     on the surface next. */
   --bloom-bg: oklch(0 0 0); /* pure black, no exceptions */
   --bloom-dot: oklch(0.93 0 0);
   --bloom-glow: oklch(1 0 0);
 
-  /* The fabric the garden is embroidered onto: the one monochrome layer, so
-     every colour on the gate belongs to a flower. --lit is the thread under
-     the cursor, the one a click would cut. */
-  --bloom-thread: oklch(0.38 0 0);
-  --bloom-thread-lit: oklch(0.62 0.21 25);
-  --bloom-needle: oklch(0.97 0 0);
-
-  /* ember — the core, hottest at the middle of a bloom */
-  --bloom-ink-gold: oklch(0.86 0.17 92);
-  --bloom-ink-amber: oklch(0.78 0.18 68);
-  --bloom-ink-flame: oklch(0.7 0.2 42);
-
-  /* petal — a flower's body, dealt two or three at a time */
-  --bloom-ink-blush: oklch(0.8 0.12 12);
-  --bloom-ink-rose: oklch(0.7 0.18 6);
-  --bloom-ink-magenta: oklch(0.65 0.22 348);
-  --bloom-ink-violet: oklch(0.62 0.19 305);
-  --bloom-ink-periwinkle: oklch(0.68 0.15 275);
-  --bloom-ink-cerulean: oklch(0.64 0.16 245);
-  --bloom-ink-peach: oklch(0.84 0.1 55);
-
-  /* pale — where petals burn out at the tips */
-  --bloom-ink-cream: oklch(0.94 0.06 95);
-  --bloom-ink-ivory: oklch(0.95 0.02 85);
-  --bloom-ink-white: oklch(0.99 0 0);
-
-  /* leaf — stems and leaves, held out of the bouquet on purpose */
-  --bloom-ink-leaf: oklch(0.66 0.15 145);
-  --bloom-ink-fern: oklch(0.55 0.13 155);
-  --bloom-ink-moss: oklch(0.72 0.14 128);
-
-  /* spark — the loud minority that makes the mosaic read as pixels */
-  --bloom-ink-teal: oklch(0.72 0.13 195);
-  --bloom-ink-crimson: oklch(0.58 0.22 22);
-  --bloom-ink-orchid: oklch(0.75 0.16 330);
-
-  /* The brush mark used as the wordmark in the chrome. */
+  /* The brush mark used as the wordmark in the chrome, and standing alone
+     above the menu box on the cover. */
   --logo-mark-height: 1.75rem;
   --logo-mark-height-footer: 2.25rem;
+  --logo-mark-height-gate: 3rem;
 
-  /* The gate's logo cube — a wireframe box with one wall missing. */
-  --logo-box-size: 5.5rem;
-  --logo-box-perspective: 24rem;
+  /* The acrylic plates in the cover's bottom corners: how far the ground
+     behind them is smeared. A length, so it cannot live in a component file. */
+  --blur-plate: 14px;
 
-  --container-max: 1600px;
+  --container-max: 1180px;
   --duration-fast: 120ms;
   --duration-base: 300ms;
   --duration-slow: 600ms;
@@ -164,8 +127,8 @@
      Adjust these rather than editing component CSS. */
   --control-height: 2.75rem; /* inputs, buttons — 44px touch target */
   --control-height-sm: 2rem;
-  --header-height: 5rem; /* the masthead row alone */
-  --rooms-height: 3.25rem; /* the numbered room rule under it (storefront) */
+  --header-height: 4rem; /* the masthead row alone */
+  --rooms-height: 3rem; /* the numbered room rule under it (storefront) */
   /* What actually sits above the page — anything sticky measures off this.
      The storefront widens it when the room rule appears at ≥1024px. */
   --chrome-height: var(--header-height);
