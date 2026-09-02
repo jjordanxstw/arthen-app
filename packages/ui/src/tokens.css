@@ -119,7 +119,10 @@
 
   /* The brush mark used as the wordmark in the chrome, and standing alone
      above the menu box on the cover. */
-  --logo-mark-height: 1.75rem;
+  --logo-mark-height: 2.25rem;
+  /* A phone gives the mark a slab of its own out of a very small pane, so it
+     steps down there rather than taking half the glass. */
+  --logo-mark-height-sm: 1.75rem;
   --logo-mark-height-footer: 2.25rem;
   --logo-mark-height-gate: 3rem;
 
@@ -141,11 +144,32 @@
   --sheet-fluid: 62vw;
   --sheet-measure: min(100%, max(var(--container-max), var(--sheet-fluid)));
 
-  /* One hairline does two jobs: the gutter between tiles and the frame's
-     own inset. Declared once so the two can never drift apart — raise it and
-     the sheet opens up on every edge at once, picture to picture and picture
-     to glass. */
-  --frame-inset: calc(var(--border-width) * 4);
+  /* The shell's inset from the glass: the sheet's, the chrome's, and the gap
+     between the two slabs of the masthead. One figure, so a slab's edge can
+     never land anywhere but on a picture's edge. */
+  --frame-inset: calc(var(--border-width) * 8);
+  /* Between one picture and the next, though, the sheet closes up: a contact
+     sheet is a block of pictures, and the gutter inside it is deliberately
+     thinner than the margin around it. */
+  --tile-gutter: calc(var(--border-width) * 4);
+
+  /* The chrome draws in a heavier line than the rest of the site: the slabs
+     and everything boxed inside them share it, so a room's box and the slab
+     it sits in read as one drawing rather than two weights of pen. */
+  --slab-border: calc(var(--border-width) * 3);
+  /* How far the chrome stands off the glass — the same at the head of the
+     page and at its foot, so the masthead and the policy strip frame the
+     sheet evenly rather than one sitting tighter than the other. It matches
+     the inset at the SIDES, which is the sheet's own hairline until the
+     bound volume reserves a scrollbar gutter at 1024 and widens it; the
+     storefront raises this to match there. */
+  --chrome-gap: var(--frame-inset);
+  /* The slab's own inset. Everything inside a slab keeps this distance from
+     its frame, on every side: it is the padding of the two rows AND, via
+     --header-height below, the slack above and below them. That is what
+     stops a room's box sitting eight pixels from the frame at its left and
+     five at its foot. */
+  --slab-pad: var(--space-3);
 
   --duration-fast: 120ms;
   --duration-base: 300ms;
@@ -156,8 +180,12 @@
      Adjust these rather than editing component CSS. */
   --control-height: 2.75rem; /* inputs, buttons — 44px touch target */
   --control-height-sm: 2rem;
-  --header-height: 4rem; /* the masthead row alone */
-  --rooms-height: 3rem; /* the numbered room rule under it (storefront) */
+  /* The masthead slab: two control rows, so the cart can say its own count
+     and total above the floor plan. Spelled out from its parts rather than
+     rounded to a figure, so the slack above and below the rows stays equal
+     to --slab-pad whichever of them is changed. */
+  --slab-rows: calc(var(--control-height-sm) * 2 + var(--space-2));
+  --header-height: calc(var(--slab-rows) + (var(--slab-pad) + var(--slab-border)) * 2);
   --subchrome-height: 3rem; /* the shop bar's band under the chrome */
   --smallprint-height: 2.5rem; /* the band the fixed plates own at the foot */
   /* What actually sits above the page — anything sticky measures off this.

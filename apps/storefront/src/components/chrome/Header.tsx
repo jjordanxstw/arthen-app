@@ -1,14 +1,15 @@
 "use client"
 
 import type { SiteView } from "@arthen/contracts"
-import { IconCart, IconClose, IconMenu, VisuallyHidden } from "@arthen/ui"
+import { money } from "@arthen/core"
+import { IconClose, IconMenu, Listbox } from "@arthen/ui"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useRef, useState } from "react"
 import { copy } from "@/copy"
+import { price } from "@/lib/format"
 import { allRooms, currentRoom, headerRooms } from "@/lib/rooms"
-import { CartDrawer } from "../cart/CartDrawer"
 import { useCart } from "../cart/CartProvider"
 import { LegalNav } from "./LegalNav"
 import { Panel } from "./Panel"
@@ -16,17 +17,26 @@ import { Colophon, LEGAL_LINKS } from "./SmallPrint"
 import { SocialLinks } from "./SocialLinks"
 
 const MENU_PANEL_ID = "sf-menu-panel"
+const CURRENCY_LABEL_ID = "sf-currency-label"
 /** The width at which the room rule is drawn and the burger has nothing left
  *  to hold. Kept in step with the media queries in app.css. */
 const ROOMS_QUERY = "(min-width: 768px)"
 
 /**
- * The brush mark, standing in for the name. The link carries the accessible
- * name so the image itself stays decorative and nothing is announced twice.
+ * The brush mark, standing in for the name — and the slab itself is the link,
+ * not just the mark inside it. The whole white plate is the way back to the
+ * cover, so a click anywhere on it lands rather than falling on the ground
+ * beside a small image. The link carries the accessible name so the image
+ * itself stays decorative and nothing is announced twice.
  */
 function Wordmark({ brandName }: { brandName: string }) {
   return (
-    <Link href="/" className="sf-logo" data-hook="logo" aria-label={brandName}>
+    <Link
+      href="/"
+      className="sf-slab--fill sf-masthead sf-logo"
+      data-hook="logo"
+      aria-label={brandName}
+    >
       {/* unoptimized on purpose: the project loader treats every src as an
           R2 object key for product photography, and this is a fixed static
           asset that ships with the app. */}
@@ -44,11 +54,16 @@ function Wordmark({ brandName }: { brandName: string }) {
 }
 
 /**
- * The masthead, and — below 768px, where the room rule is folded away — the
- * menu that carries everything the rule and the small print used to: the whole
- * floor plan, the policies, the handles and the colophon. The menu hangs from
- * the masthead rather than covering it, so the wordmark and the cart are still
- * there while it is open.
+ * The chrome, as a set of slabs: the mark in one, the cart in another, the
+ * rooms in a third. They are white plates on a black page — the only light
+ * surfaces in the chrome — laid out on the sheet's measure so a slab's edge
+ * falls on the first and last picture's edge. The shop bar below is untouched;
+ * it belongs to the sheet rather than to the header.
+ *
+ * Below 768px the room slab folds into the menu panel, which carries what the
+ * rooms and the small print used to: the whole floor plan, the policies, the
+ * handles and the colophon. The menu hangs from the masthead rather than
+ * covering it, so the mark and the cart are still there while it is open.
  *
  * `year` arrives as a prop because this is a client component: reading the
  * clock here would make the colophon a hydration mismatch waiting to happen.
@@ -67,33 +82,56 @@ export function Header({ site, year }: { site: SiteView; year: number }) {
   const closeMenu = () => setMenuOpen(false)
 
   return (
-    <>
-      <header className="sf-header" data-hook="header">
-        <div className="sf-header-inner sf-container">
-          <div className="sf-masthead">
-            <Wordmark brandName={site.brandName} />
+    <header className="sf-header" data-hook="header">
+      <div className="sf-header-inner">
+        <Wordmark brandName={site.brandName} />
+
+        {/* The cart leads to its own page on the upper row and says what it
+              holds beside it; the floor plan and the currency read along the
+              lower one. */}
+        <div className="sf-slab--frame sf-slab--cart">
+          <div className="sf-slab-head">
+            {/* The cart is a room now, not a drawer: it leads to the page
+                  that opens the checkout flow rather than sliding a panel
+                  over the one you are on. */}
+            <Link href="/cart" className="sf-slab-action" onClick={closeMenu}>
+              {copy.cart.title}
+            </Link>
+            <span className="sf-slab-meta">
+              {copy.cart.items(cart.count)} · {price(money(cart.subtotalMinor, cart.currency))}
+            </span>
           </div>
 
-          <div className="sf-header-actions">
-            {/* The cart first, then the menu: the menu is the outermost
-                control and sits at the very corner of the sheet. */}
-            <button
-              type="button"
-              className="sf-icon-button sf-cart-button"
-              aria-label={`${copy.nav.cart}${cart.count > 0 ? ` (${cart.count})` : ""}`}
-              onClick={() => {
-                closeMenu()
-                cart.openDrawer()
-              }}
-            >
-              <IconCart size={24} />
-              {cart.count > 0 ? (
-                <span className="sf-cart-count" aria-hidden="true">
-                  {cart.count}
-                </span>
-              ) : null}
-              <VisuallyHidden>{copy.nav.cart}</VisuallyHidden>
-            </button>
+          <div className="sf-slab-foot">
+            {/* The floor plan reads from the front of the row; below the
+                  collapse CSS folds it away and the burger stands in. */}
+            <nav className="sf-nav" aria-label={copy.a11y.mainNav}>
+              {rooms.map((room, index) => (
+                <Link
+                  key={room.href}
+                  href={room.href}
+                  className="sf-nav-link"
+                  aria-current={index === open ? "page" : undefined}
+                >
+                  {room.label}
+                </Link>
+              ))}
+            </nav>
+
+            {/* One currency ships, so the list holds one code. It is a real
+                  control rather than a label because the second currency is a
+                  data change, not a redesign. */}
+            <span className="ui-visually-hidden" id={CURRENCY_LABEL_ID}>
+              {copy.nav.currency}
+            </span>
+            <Listbox
+              id="header-currency"
+              className="sf-slab-currency"
+              labelledBy={CURRENCY_LABEL_ID}
+              value={cart.currency}
+              options={[{ value: cart.currency, label: cart.currency }]}
+              onChange={() => {}}
+            />
 
             <button
               type="button"
@@ -108,67 +146,48 @@ export function Header({ site, year }: { site: SiteView; year: number }) {
             </button>
           </div>
         </div>
+      </div>
 
-        {/* The rooms get their own rule under the masthead so the whole floor
-            fits on one line instead of crowding the wordmark. */}
-        <div className="sf-rooms">
-          <nav className="sf-nav sf-container" aria-label={copy.a11y.mainNav}>
-            {rooms.map((room, index) => (
-              <Link
-                key={room.href}
-                href={room.href}
-                className="sf-nav-link"
-                aria-current={index === open ? "page" : undefined}
-              >
-                {room.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-
-        {/* Exactly one "Main navigation" exists at any width: CSS hides the
+      {/* Exactly one "Main navigation" exists at any width: CSS hides the
             rule below 768 and this panel at and above it, and display:none
             takes an element out of the accessibility tree entirely. */}
-        <Panel
-          id={MENU_PANEL_ID}
-          variant="menu"
-          open={menuOpen}
-          onClose={closeMenu}
-          triggerRef={menuRef}
-          lockScroll
-          closeAbove={ROOMS_QUERY}
-        >
-          <nav className="sf-menu-rooms" aria-label={copy.a11y.mainNav}>
-            {floor.map((room, index) => (
-              <Link
-                key={room.href}
-                href={room.href}
-                className="sf-nav-link"
-                aria-current={index === here ? "page" : undefined}
-              >
-                {room.label}
-              </Link>
-            ))}
-          </nav>
+      <Panel
+        id={MENU_PANEL_ID}
+        variant="menu"
+        open={menuOpen}
+        onClose={closeMenu}
+        triggerRef={menuRef}
+        lockScroll
+        closeAbove={ROOMS_QUERY}
+      >
+        <nav className="sf-menu-rooms" aria-label={copy.a11y.mainNav}>
+          {floor.map((room, index) => (
+            <Link
+              key={room.href}
+              href={room.href}
+              className="sf-nav-link"
+              aria-current={index === here ? "page" : undefined}
+            >
+              {room.label}
+            </Link>
+          ))}
+        </nav>
 
-          <div className="sf-menu-foot">
-            {Object.values(site.socialLinks).some(Boolean) ? (
-              <div className="sf-menu-socials">
-                <SocialLinks links={site.socialLinks} idPrefix="menu" withHandles />
-              </div>
-            ) : null}
-            {site.contact.email ? (
-              <a className="sf-menu-contact" href={`mailto:${site.contact.email}`}>
-                {site.contact.email}
-              </a>
-            ) : null}
-            <LegalNav items={LEGAL_LINKS} ariaLabel={copy.footer.legalNav} />
-            <Colophon brandName={site.brandName} year={year} />
-          </div>
-        </Panel>
-      </header>
-
-      <CartDrawer />
-    </>
+        <div className="sf-menu-foot">
+          {Object.values(site.socialLinks).some(Boolean) ? (
+            <div className="sf-menu-socials">
+              <SocialLinks links={site.socialLinks} idPrefix="menu" withHandles />
+            </div>
+          ) : null}
+          {site.contact.email ? (
+            <a className="sf-menu-contact" href={`mailto:${site.contact.email}`}>
+              {site.contact.email}
+            </a>
+          ) : null}
+          <LegalNav items={LEGAL_LINKS} ariaLabel={copy.footer.legalNav} />
+          <Colophon brandName={site.brandName} year={year} />
+        </div>
+      </Panel>
+    </header>
   )
 }

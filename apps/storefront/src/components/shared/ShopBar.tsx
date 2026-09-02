@@ -181,7 +181,9 @@ export function ShopBar({
             }
           >
             <IconFilter size={16} />
-            {copy.collections.filter.open}
+            {/* The label is its own element so the hover rule can be drawn
+                under the word alone, leaving the sliders above it clear. */}
+            <span className="sf-shopbar-filter-label">{copy.collections.filter.open}</span>
             {activeCount > 0 ? <span className="sf-shopbar-count">{activeCount}</span> : null}
           </button>
         </div>
