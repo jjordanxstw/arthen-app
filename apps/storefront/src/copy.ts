@@ -10,6 +10,7 @@ export const copy = {
     open: "Open menu",
     close: "Close menu",
     cart: "Cart",
+    currency: "Currency",
     search: "Search",
     lookbook: "Lookbook",
     skipToContent: "Skip to content",
@@ -63,11 +64,21 @@ export const copy = {
 
   cart: {
     title: "Cart",
+    /** The cart's own page — the first step of the checkout flow. */
+    pageTitle: "Your cart",
+    /** The masthead slab says what the cart holds before it leads to it. */
+    items: (n: number) => (n === 1 ? "1 item" : `${n} items`),
     empty: "Your cart is empty.",
     emptyCta: "Back to the shop",
-    remove: "Remove",
+    remove: "remove",
     increase: "Increase quantity",
     decrease: "Decrease quantity",
+    /** The ledger's column heads, and the line the receipt closes on. */
+    columnProduct: "Product",
+    columnTotal: "Total",
+    taxNote: "Tax included.",
+    shippingLink: "Shipping",
+    shippingCalc: "calculated at checkout",
     subtotal: "Subtotal",
     shipping: "Shipping",
     shippingNote: "Calculated from the items above — flat rate per order.",
@@ -79,6 +90,8 @@ export const copy = {
 
   checkout: {
     title: "Checkout",
+    /** The way back to step one, printed above the form. */
+    backToCart: "Back to cart",
     contact: "Contact",
     email: "Email",
     phone: "Phone (Thai number)",
