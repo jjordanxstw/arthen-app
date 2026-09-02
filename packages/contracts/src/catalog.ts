@@ -99,12 +99,22 @@ export const collectionViewSchema = z.object({
 })
 export type CollectionView = z.infer<typeof collectionViewSchema>
 
+export const productSortSchema = z.enum(["featured", "newest", "price_asc", "price_desc"])
+export type ProductSort = z.infer<typeof productSortSchema>
+
 export const productListQuerySchema = z.object({
   collection: slugSchema.optional(),
   q: z.string().max(120).optional(),
   availability: z.enum(["in_stock", "all"]).optional(),
   size: z.string().max(10).optional(),
-  sort: z.enum(["featured", "newest", "price_asc", "price_desc"]).default("featured"),
+  /** Narrow to the featured slice — what the shop's "popular" view asks for.
+   *  Arrives as a query string, so it is parsed rather than coerced: plain
+   *  z.coerce.boolean() would read "false" as true. */
+  featured: z
+    .enum(["true", "false", "1", "0"])
+    .transform((value) => value === "true" || value === "1")
+    .optional(),
+  sort: productSortSchema.default("featured"),
   page: z.coerce.number().int().min(1).default(1),
 })
 export type ProductListQuery = z.infer<typeof productListQuerySchema>

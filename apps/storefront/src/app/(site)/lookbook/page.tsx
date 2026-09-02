@@ -34,6 +34,10 @@ export default async function LookbookPage({ searchParams }: Props) {
   )
 
   return (
+    // The one picture surface that keeps the container: this is an editorial
+    // split, a held frame beside its contact strip, and the split is composed
+    // against a measure. Let it out to the full glass and it becomes a small
+    // picture with two dead bands beside it.
     <div className="sf-container sf-page sf-lookbook">
       <h1 className="ui-visually-hidden">
         {copy.lookbook.title}

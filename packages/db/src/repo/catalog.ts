@@ -151,6 +151,9 @@ export async function listProductCards(
   if (query.availability === "in_stock") {
     cards = cards.filter((c) => !c.isSoldOut)
   }
+  if (query.featured) {
+    cards = cards.filter((c) => c.isFeatured)
+  }
   if (query.size) {
     const size = query.size
     const okProducts = new Set(

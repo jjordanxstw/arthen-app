@@ -1,4 +1,16 @@
-import { Button, Checkbox, Field, Input, Skeleton, Textarea, toast } from "@arthen/ui"
+import type { ListingView } from "@arthen/contracts"
+import {
+  Button,
+  Checkbox,
+  Field,
+  IconPlus,
+  IconTrash,
+  Input,
+  Select,
+  Skeleton,
+  Textarea,
+  toast,
+} from "@arthen/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { LoadError, ScreenHeader } from "@/components/shared"
@@ -22,7 +34,10 @@ interface SiteSettingsRow {
   shippingNote: string | null
   dbdBadgeR2Key: string | null
   dbdBadgeUrl: string | null
+  listingViews: ListingView[]
 }
+
+const SORTS: ListingView["sort"][] = ["featured", "newest", "price_asc", "price_desc"]
 
 export function SettingsScreen() {
   const queryClient = useQueryClient()
@@ -78,6 +93,7 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
         shippingNote: form.shippingNote,
         dbdBadgeKey: form.dbdBadgeR2Key,
         dbdBadgeUrl: form.dbdBadgeUrl,
+        listingViews: form.listingViews,
       }),
     onSuccess: () => {
       toast(copy.common.saved)
@@ -88,6 +104,14 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
 
   const setSocial = (key: keyof SiteSettingsRow["socialLinks"], value: string) =>
     setForm({ ...form, socialLinks: { ...form.socialLinks, [key]: value || undefined } })
+
+  const setView = (index: number, patch: Partial<ListingView>) =>
+    setForm({
+      ...form,
+      listingViews: form.listingViews.map((view, i) =>
+        i === index ? { ...view, ...patch } : view,
+      ),
+    })
 
   return (
     <div className="adm-screen" data-hook="settings">
@@ -258,6 +282,85 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
                 />
               )}
             </Field>
+          </div>
+        </section>
+
+        <section className="adm-panel adm-form">
+          <h2 className="adm-panel-title">{copy.settings.listingViews}</h2>
+          <p className="adm-muted">{copy.settings.listingViewsHelp}</p>
+          {form.listingViews.map((view, index) => (
+            // Rows have no id of their own and reorder only by the buttons
+            // below, so position is the only stable key there is.
+            // biome-ignore lint/suspicious/noArrayIndexKey: no stable id on a jsonb row
+            <div className="adm-listing-view" key={index}>
+              <div className="adm-form-row">
+                <Field label={copy.settings.listingViewLabel} required>
+                  {(props) => (
+                    <Input
+                      {...props}
+                      value={view.label}
+                      maxLength={24}
+                      onChange={(e) => setView(index, { label: e.target.value })}
+                    />
+                  )}
+                </Field>
+                <Field label={copy.settings.listingViewSort}>
+                  {(props) => (
+                    <Select
+                      {...props}
+                      value={view.sort}
+                      onChange={(e) =>
+                        setView(index, { sort: e.target.value as ListingView["sort"] })
+                      }
+                    >
+                      {SORTS.map((sort) => (
+                        <option key={sort} value={sort}>
+                          {copy.settings.listingViewSorts[sort]}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              </div>
+              <div className="adm-listing-view-foot">
+                <Checkbox
+                  label={copy.settings.listingViewFeatured}
+                  checked={view.featuredOnly}
+                  onChange={(e) => setView(index, { featuredOnly: e.target.checked })}
+                />
+                <Button
+                  variant="ghost"
+                  disabled={form.listingViews.length <= 1}
+                  aria-label={copy.settings.listingViewRemove}
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      listingViews: form.listingViews.filter((_, i) => i !== index),
+                    })
+                  }
+                >
+                  <IconTrash size={16} />
+                </Button>
+              </div>
+            </div>
+          ))}
+          <div>
+            <Button
+              variant="secondary"
+              disabled={form.listingViews.length >= 6}
+              onClick={() =>
+                setForm({
+                  ...form,
+                  listingViews: [
+                    ...form.listingViews,
+                    { label: "", sort: "featured", featuredOnly: false },
+                  ],
+                })
+              }
+            >
+              <IconPlus size={16} />
+              {copy.settings.listingViewAdd}
+            </Button>
           </div>
         </section>
 

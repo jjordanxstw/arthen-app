@@ -56,6 +56,7 @@ export const fetchProducts = (params: {
   q?: string
   availability?: string
   size?: string
+  featured?: string
   sort?: string
   page?: number
 }): Promise<ProductList> => {
