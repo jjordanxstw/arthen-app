@@ -2,7 +2,7 @@ import { z } from "zod"
 import { thaiAddressSchema } from "./address"
 import { productStatusSchema, sellingModeSchema, sizeChartSchema } from "./catalog"
 import { emptyToUndefined, moneySchema, slugSchema, uuidSchema } from "./common"
-import { socialLinksSchema } from "./content"
+import { listingViewSchema, socialLinksSchema } from "./content"
 import { orderItemViewSchema, orderStatusSchema } from "./orders"
 
 // ── Auth ────────────────────────────────────────────────────────────
@@ -148,6 +148,7 @@ export const siteSettingsUpdateSchema = z.object({
   shippingNote: nullableText(1000).optional(),
   dbdBadgeKey: emptyToUndefined(z.string().optional()).nullable().optional(),
   dbdBadgeUrl: emptyToUndefined(z.url().optional()).nullable().optional(),
+  listingViews: z.array(listingViewSchema).min(1).max(6).optional(),
 })
 export type SiteSettingsUpdate = z.infer<typeof siteSettingsUpdateSchema>
 

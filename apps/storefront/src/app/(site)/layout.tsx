@@ -14,7 +14,9 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <a className="sf-skip-link" href="#main">
         {copy.nav.skipToContent}
       </a>
-      <Header site={site} />
+      {/* The clock is read here, on the server, so the menu's colophon cannot
+          disagree with the small print's after hydration. */}
+      <Header site={site} year={new Date().getFullYear()} />
       <Leaf>{children}</Leaf>
       <SmallPrint site={site} />
       <GrainOverlay />

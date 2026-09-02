@@ -36,6 +36,15 @@ export const IconSearch = (p: IconProps) => (
   </Svg>
 )
 
+/** Two sliders, the shop bar's filter affordance. */
+export const IconFilter = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 8h11M19 8h1M4 16h5M13 16h7" />
+    <circle cx="17" cy="8" r="2" />
+    <circle cx="11" cy="16" r="2" />
+  </Svg>
+)
+
 export const IconMenu = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 7h16M4 12h16M4 17h16" />

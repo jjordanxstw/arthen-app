@@ -1,0 +1,1 @@
+ALTER TABLE "site_settings" ADD COLUMN "listing_views" jsonb DEFAULT '[{"label":"all","sort":"featured","featuredOnly":false},{"label":"popular","sort":"featured","featuredOnly":true}]'::jsonb NOT NULL;

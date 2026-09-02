@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { productSortSchema } from "./catalog"
 import { slugSchema, uuidSchema } from "./common"
 
 // ── Home section content shapes (jsonb) ─────────────────────────────
@@ -191,6 +192,26 @@ export const pageViewSchema = z.object({
 })
 export type PageView = z.infer<typeof pageViewSchema>
 
+/**
+ * One entry in the view dropdown that sits above the shop grid. The owner
+ * names them and says what each one shows, so "all" and "popular" are data
+ * rather than hard-coded labels. `sort` is the ordering a view arrives with;
+ * a shopper who picks their own sort in the filter drawer overrides it.
+ */
+export const listingViewSchema = z.object({
+  label: z.string().min(1).max(24),
+  sort: productSortSchema.default("featured"),
+  /** Narrow to products flagged featured — how "popular" differs from "all". */
+  featuredOnly: z.boolean().default(false),
+})
+export type ListingView = z.infer<typeof listingViewSchema>
+
+/** What a shop that has never been configured shows. */
+export const DEFAULT_LISTING_VIEWS: ListingView[] = [
+  { label: "all", sort: "featured", featuredOnly: false },
+  { label: "popular", sort: "featured", featuredOnly: true },
+]
+
 export const socialLinksSchema = z.object({
   instagram: z.url().optional(),
   tiktok: z.url().optional(),
@@ -217,5 +238,8 @@ export const siteViewSchema = z.object({
   shippingNote: z.string().nullable(),
   dbdBadge: z.object({ imageKey: z.string(), href: z.url() }).nullable(),
   nav: z.array(z.object({ label: z.string(), href: z.string() })),
+  /** The shop's view dropdown, owner-defined. Never empty — the reader falls
+   *  back to DEFAULT_LISTING_VIEWS rather than rendering a dead control. */
+  listingViews: z.array(listingViewSchema).min(1),
 })
 export type SiteView = z.infer<typeof siteViewSchema>

@@ -508,6 +508,7 @@ export async function updateSiteSettings(db: Db, patch: Record<string, unknown>)
     shippingNote: "shippingNote",
     dbdBadgeKey: "dbdBadgeR2Key",
     dbdBadgeUrl: "dbdBadgeUrl",
+    listingViews: "listingViews",
   }
   for (const [key, value] of Object.entries(patch)) {
     const column = columnByKey[key]
