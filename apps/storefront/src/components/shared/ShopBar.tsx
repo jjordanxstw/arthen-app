@@ -137,8 +137,12 @@ function FilterBox({
           <span className="sf-filter-box-name">{label}</span>
           {count === null ? null : (
             <>
+              {/* Bracketed, so the figure reads as an aside about the answer
+                  beside it rather than as a second thing to choose. Hidden
+                  from a screen reader, which gets the spelled-out count in
+                  the label below instead. */}
               <span className="sf-filter-box-count" aria-hidden="true">
-                {count}
+                ({count})
               </span>
               <span className="ui-visually-hidden">{copy.collections.filter.count(count)}</span>
             </>
