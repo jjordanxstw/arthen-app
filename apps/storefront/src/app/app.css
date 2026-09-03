@@ -418,6 +418,13 @@ a {
      no air against it. It is painted in the page's own black, so what
      scrolls under it stays hidden. */
   padding-block: var(--chrome-gap);
+  /* One hairline of that same ground carried past the bottom edge, over the
+     leaf's own top edge. The two meet exactly there — the binding ends where
+     the scrollport begins — and at a fractional device scale they round apart
+     and the sheet shows through the joint. The chrome is the one that can
+     close it: it is OUTSIDE the leaf, so unlike anything within, its paint is
+     not clipped away at that very edge. */
+  box-shadow: 0 var(--border-width) 0 var(--color-bg);
 }
 /* Held to the sheet's measure and inset by the sheet's own hairline, so a
    slab's edge lands exactly on the first and last picture's edge. */
@@ -2009,6 +2016,21 @@ body:has(.sf-cover) {
      to the dock it travels with the bar, so the distance from the bar to the
      first picture is the same at every scroll position. */
   padding-block-end: var(--tile-gutter);
+  /* The band's ground, carried one hairline past its foot — the joint where
+     the first picture begins. Pinned, the band and the sheet share that edge
+     exactly; at a fractional device scale (125% and 175% display scaling, and
+     DevTools' responsive mode, which resamples to whatever fits the panel)
+     the two round apart and a row of pictures bleeds through the band as a
+     line across its whole width, broken where the gutters between the tiles
+     are the ground either way. At the foot of the scroll the last row parks
+     on the joint and lights it end to end, which is where it shows worst.
+
+     The hairline absorbs the round-off. It takes one device pixel off the top
+     of the first picture, pinned to the band, so the gap it makes is the same
+     at every scroll position. The band's OTHER edge is the leaf's own clip,
+     which nothing inside the scrollport can paint past — the masthead closes
+     that one from outside (see .sf-header). */
+  box-shadow: 0 var(--border-width) 0 var(--color-bg);
 }
 /* ...and the sheet gives it up, so the pair still measures what it did. The
    search page's frame follows a container'd block instead and keeps its own. */
