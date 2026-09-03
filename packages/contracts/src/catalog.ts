@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { moneySchema, slugSchema, uuidSchema } from "./common"
+import { moneySchema, multiValue, slugSchema, uuidSchema } from "./common"
 
 export const sellingModeSchema = z.enum(["preorder", "stocked"])
 export type SellingModeDto = z.infer<typeof sellingModeSchema>
@@ -102,11 +102,37 @@ export type CollectionView = z.infer<typeof collectionViewSchema>
 export const productSortSchema = z.enum(["featured", "newest", "price_asc", "price_desc"])
 export type ProductSort = z.infer<typeof productSortSchema>
 
+/**
+ * The availability facet. Three independent questions rather than a partition:
+ * whether a product is sold out and how it is sold are separate facts in the
+ * schema, and a quota'd pre-order can be sold out like anything else. So the
+ * values are OR'd and "preorder" deliberately overlaps the other two — it
+ * answers "when does this ship", not "can I have it".
+ *
+ * The consequence to design around: the three counts do not sum to the total,
+ * and ticking all three shows what ticking none shows. Which is exactly why
+ * there is no "everything" option — an empty facet already means that.
+ */
+export const availabilityFilterSchema = z.enum(["in_stock", "out_of_stock", "preorder"])
+export type AvailabilityFilter = z.infer<typeof availabilityFilterSchema>
+
+const AVAILABILITY_VALUES: readonly string[] = availabilityFilterSchema.options
+const isAvailabilityFilter = (value: string): value is AvailabilityFilter =>
+  AVAILABILITY_VALUES.includes(value)
+
+/** variants.size is free text, so the facet takes anything short and non-empty
+ *  rather than a fixed ladder — the panel gets its vocabulary from the data. */
+const isSizeValue = (value: string): value is string => value.length > 0 && value.length <= 10
+
 export const productListQuerySchema = z.object({
   collection: slugSchema.optional(),
   q: z.string().max(120).optional(),
-  availability: z.enum(["in_stock", "all"]).optional(),
-  size: z.string().max(10).optional(),
+  /* Both facets stay .optional() rather than taking .default([]). This is the
+     OUTPUT type, and a default would make the field required on it — which
+     breaks every internal caller that builds a query literal without one
+     (relatedProducts, getCardsBySlugs, resolveHomeSections). */
+  availability: multiValue(isAvailabilityFilter),
+  size: multiValue(isSizeValue),
   /** Narrow to the featured slice — what the shop's "popular" view asks for.
    *  Arrives as a query string, so it is parsed rather than coerced: plain
    *  z.coerce.boolean() would read "false" as true. */
@@ -118,6 +144,23 @@ export const productListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
 })
 export type ProductListQuery = z.infer<typeof productListQuerySchema>
+
+export const facetBucketSchema = z.object({
+  value: z.string(),
+  count: z.number().int().nonnegative(),
+})
+export type FacetBucket = z.infer<typeof facetBucketSchema>
+
+/** How many products each unticked box would bring in. Lists rather than a
+ *  record: the order is the order the panel prints them in, and JSON keys have
+ *  none worth relying on. */
+export const productFacetsSchema = z.object({
+  availability: z.array(facetBucketSchema.extend({ value: availabilityFilterSchema })),
+  /** Every size the current shelf carries, zero counts kept — a row that
+   *  disappears as you tick a box takes the next box you wanted with it. */
+  size: z.array(facetBucketSchema),
+})
+export type ProductFacets = z.infer<typeof productFacetsSchema>
 
 export const availabilityViewSchema = z.object({
   variantId: uuidSchema,

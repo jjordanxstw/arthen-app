@@ -68,8 +68,8 @@ export const copy = {
     pageTitle: "Your cart",
     /** The masthead slab says what the cart holds before it leads to it. */
     items: (n: number) => (n === 1 ? "1 item" : `${n} items`),
-    empty: "Your cart is empty.",
-    emptyCta: "Back to the shop",
+    empty: "Sorry, your cart is empty",
+    emptyCta: "Return to shop",
     remove: "remove",
     increase: "Increase quantity",
     decrease: "Decrease quantity",
@@ -224,13 +224,15 @@ export const copy = {
     button: "run",
     found: (n: number, q: string) =>
       n === 1 ? `1 specimen found · “${q}”` : `${n} specimens found · “${q}”`,
-    noResults: (q: string) => `Nothing found for “${q}”. Try a different word, or browse the shop.`,
-    browseAll: "Browse all products",
+    noResults: "Sorry, we couldn't find that",
+    browseAll: "Return to shop",
   },
 
   collections: {
     all: "All products",
-    empty: "No products here yet — check back soon.",
+    /** One line for both a filtered-to-nothing sheet and an empty shelf: the
+        visitor cannot tell the two apart and does not need to. */
+    empty: "Sorry, we couldn't find that",
     filter: {
       search: "Search the shop",
       searchPlaceholder: "search",
@@ -240,10 +242,14 @@ export const copy = {
       collection: "Collection",
       collectionAll: "All products",
       availability: "Availability",
-      availabilityAll: "Everything",
-      availabilityInStock: "Available now",
+      availabilityInStock: "In stock",
+      availabilityOutOfStock: "Sold out",
+      /** Not a rival to the two above but a different question — when it ships —
+          so it can be true alongside either of them. */
+      availabilityPreorder: "Pre-order",
       size: "Size",
-      sizeAll: "All sizes",
+      /** Read out to a screen reader when a box says how many it would add. */
+      count: (n: number) => (n === 1 ? "1 product" : `${n} products`),
       sort: "Sort",
       sortDefault: "Default",
       sortFeatured: "Featured",
@@ -274,10 +280,11 @@ export const copy = {
     body: "The shop hit an error loading this page. It is on our side, not yours.",
     retry: "Try again",
     errorCode: "err · load_failed",
-    notFoundTitle: "Page not found",
-    notFoundBody: "That page does not exist — it may have moved with a new drop.",
-    notFoundCode: "err · record_not_found",
-    emptyCode: "no records",
+    notFoundTitle: "404 page not found",
+    notFoundBody: "Sorry about this empty page, let's head back",
+    /** The 404's own way out goes home; backHome is the checkout's, and says
+        something different because it is offered from a different place. */
+    returnHome: "Return to home",
     backHome: "Back to the shop",
   },
 

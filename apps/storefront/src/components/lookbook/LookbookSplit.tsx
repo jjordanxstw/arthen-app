@@ -56,7 +56,7 @@ export function LookbookSplit({
             alt={frame.image.alt}
             width={frame.image.width}
             height={frame.image.height}
-            sizes="(min-width: 1024px) 62vw, 100vw"
+            sizes="(min-width: 1024px) 74vw, 100vw"
             priority
             className="sf-lookbook-image"
           />
@@ -71,7 +71,7 @@ export function LookbookSplit({
       <aside className="sf-lookbook-aside">
         {collections.length > 1 ? (
           <div className="sf-lookbook-switcher">
-            <span className="sf-filter-label" id="lookbook-collection-label">
+            <span className="sf-lookbook-label" id="lookbook-collection-label">
               {copy.lookbook.title}
             </span>
             <Listbox
@@ -100,7 +100,7 @@ export function LookbookSplit({
                   alt=""
                   width={item.image.width}
                   height={item.image.height}
-                  sizes="(min-width: 1024px) 12vw, 30vw"
+                  sizes="(min-width: 1024px) 7vw, 34vw"
                   loading={index < 8 ? undefined : "lazy"}
                   className="sf-lookbook-thumb-image"
                 />

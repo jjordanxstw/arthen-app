@@ -334,12 +334,11 @@ a {
 
 /* ── states ───────────────────────────────────────────────────────── */
 
-/* One frame, four voices — every state opens with a lowercase mono code
-   line, like a record in the archive reporting its own condition.
-   empty    a dashed outline with nothing kept inside it
+/* Two voices left in the box — the error still opens with a lowercase mono
+   code line, like a record in the archive reporting its own condition.
    error    a danger-edged terminal report with a retry
    success  confirmation, not celebration
-   notfound no box at all — an oversized pixel code over a wilting record */
+   The empty and not-found states left the box entirely; see .sf-notice. */
 .sf-state {
   display: grid;
   gap: var(--space-4);
@@ -357,11 +356,6 @@ a {
 .sf-state--success {
   border-color: var(--color-success);
 }
-.sf-state--empty {
-  border-style: dashed;
-  background: transparent;
-  color: var(--color-ink-muted);
-}
 .sf-state-code {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
@@ -373,26 +367,97 @@ a {
   color: var(--color-danger);
 }
 
-.sf-state--notfound {
-  position: relative;
-  border: none;
-  background: transparent;
-  padding-block: var(--space-16);
-  max-width: none;
-  min-height: 60svh;
+/* ── the notice — what a page says when it has nothing to give ─────
+   A dashed box with "no records" printed in its corner was the archive
+   talking to itself. This talks to the visitor instead: one line of type,
+   a shrug, and the way back — set in the middle of the room rather than
+   boxed against its top edge, because there is nothing else on the page
+   for it to sit beside.
+
+   One shape serves all three rooms that can come up empty: the shop, the
+   cart, and the 404. Only the 404 carries a second line, and only two of
+   them carry a way out — the shop keeps its search field directly above,
+   which is a better way back than any link. */
+/* The notice takes whatever the page has left over, so it is centred in the
+   room rather than merely inside a box of its own height. Where there is a
+   title above it — the cart keeps its own — that title stays put at the top
+   and only the notice grows. The 404 has no title, so its notice is the first
+   row and that one has to grow instead. */
+.sf-page:has(> .sf-notice) {
+  block-size: 100%;
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.sf-page:has(> .sf-notice:only-child) {
+  grid-template-rows: minmax(0, 1fr);
+}
+.sf-notice {
+  display: grid;
+  justify-items: center;
   align-content: center;
+  gap: var(--space-4);
+  padding-block: var(--space-8);
+  border: 0;
+  background: none;
+  max-width: none;
+  text-align: center;
+  /* The same figure the 404 has always stood on. It is asked for rather than
+     inherited because the surfaces this lands on — the sheet, the page — are
+     both packed to the start, so nothing above it would give it the room. */
+  min-block-size: 60svh;
 }
-.sf-notfound-code {
+.sf-notice-title {
   font-family: var(--font-display);
-  font-size: min(var(--text-5xl), 22vw);
-  line-height: var(--leading-none);
-  letter-spacing: var(--tracking-tightest);
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  text-transform: uppercase;
+  color: var(--color-ink);
+}
+.sf-notice-note {
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  max-width: 40ch;
+}
+/* The loop is square, and its box is a share of the measure — so it never
+   outgrows the line of type above it and never collapses on a phone. */
+.sf-notice-figure {
+  display: block;
+  inline-size: min(100%, calc(var(--space-64) + var(--space-4)));
+}
+.sf-notice-image {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.sf-notice-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--color-ink);
+}
+/* The rule belongs to the WORDS. Drawn across the whole link it would
+   underline the arrow as well, which reads as a rule under a button rather
+   than under a phrase — the same reasoning as the shop bar's filter label,
+   and the same mechanism. */
+.sf-notice-action-label {
   position: relative;
 }
-.sf-state--notfound h1,
-.sf-state--notfound p,
-.sf-state--notfound a {
-  position: relative;
+.sf-notice-action-label::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(var(--border-width) * -2);
+  border-block-start: var(--border-width) solid currentColor;
+  /* No draw-out: the rule is simply there or it is not. */
+  opacity: 0;
+}
+.sf-notice-action:hover .sf-notice-action-label::after,
+.sf-notice-action:focus-visible .sf-notice-action-label::after {
+  opacity: 1;
 }
 
 /* ── header ───────────────────────────────────────────────────────
@@ -1237,15 +1302,24 @@ body:has(.sf-cover) {
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
 }
+/* Set at the rows' own ink, not three steps under it. These are two more ways
+   off this screen, standing in the same short list as the words above them —
+   held at the faint grey they read as a watermark under the menu rather than
+   as part of it. The marks are outlines in currentColor precisely so this is
+   one declaration (see social-icons.tsx). */
 .sf-gate-social-link {
   display: inline-flex;
   width: var(--space-6);
   height: var(--space-6);
-  color: var(--color-ink-faint);
+  color: var(--color-ink-bright);
 }
+/* And they answer a pointer the way a row does — the plate is simply on, no
+   wipe — rather than by getting brighter, which from pure white it cannot. */
 .sf-gate-social-link:hover,
 .sf-gate-social-link:focus-visible {
-  color: var(--color-ink);
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-ink);
+  outline: none;
 }
 .sf-gate-social-link svg {
   width: 100%;
@@ -1609,6 +1683,46 @@ body:has(.sf-cover) {
   .sf-card:focus-visible .sf-card-info {
     opacity: 1;
     translate: 0 0;
+  }
+}
+/* On a pointer at desk width the caption stops being a band along the foot of
+   the picture and becomes a plate ACROSS it: the question a hovered card is
+   being asked is "what are you", and the answer belongs where the eye already
+   is rather than at the bottom edge. The plate is white, like the band it
+   replaces and like the backdrop the garment is shot on, but held short of
+   opaque so the garment reads through its own label.
+
+   Strictly a desk behaviour. A phone and a tablet keep the printed band above,
+   untouched — there is no hover there to ask the question with. */
+@media (hover: hover) and (min-width: 1024px) {
+  .sf-card-info {
+    inset: 0;
+    place-content: center;
+    gap: var(--space-2);
+    background: color-mix(in oklch, var(--color-card-caption) 62%, transparent);
+  }
+  /* One step up each: set in the middle of a picture rather than in a band of
+     its own, the caption has the room and needs the weight. */
+  .sf-card-name {
+    font-size: var(--text-base);
+  }
+  .sf-card-price {
+    font-size: var(--text-sm);
+  }
+  /* Sold out gives way to the answer. The badge says what the card cannot do;
+     hovering asks what it IS, and the name and the price say it — two plates
+     over one picture would only fight. The picture comes back up to full ink
+     with it, so the hover image is seen as itself. */
+  .sf-card-soldout {
+    transition: opacity var(--duration-base) var(--ease-out);
+  }
+  .sf-card:hover .sf-card-soldout,
+  .sf-card:focus-visible .sf-card-soldout {
+    opacity: 0;
+  }
+  .sf-card[data-sold-out]:hover .sf-card-image,
+  .sf-card[data-sold-out]:focus-visible .sf-card-image {
+    opacity: 1;
   }
 }
 
@@ -2075,10 +2189,18 @@ body:has(.sf-cover) {
      one does, at every width. */
   padding-inline: var(--frame-inset);
 }
+/* The landmark only names the region; the band's geometry belongs to the
+   form inside it, which stays a flex item of the row. */
+.sf-shopbar-landmark {
+  display: contents;
+}
 .sf-shopbar-search {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  /* A form now, so Enter commits the query; a form is a block with a margin
+     in some user agents and this one is a flex item on a fixed-height band. */
+  margin: 0;
   /* A narrow basis so the band survives the smallest phone without wrapping. */
   flex: 1 1 var(--space-24);
   min-inline-size: 0;
@@ -2263,6 +2385,51 @@ body:has(.sf-cover) {
   font-variant-numeric: tabular-nums;
 }
 
+/* ── the chrome's dropdowns ───────────────────────────────────────
+   The view and the currency are set type on the band with a list behind
+   them, and the list is now drawn the way the rest of the chrome is: the
+   slab's own heavy pen, the page's own black, no shadow and no lift. A box
+   hanging off a word, not a card floating over the sheet.
+
+   The primitive's default is a soft elevated menu with a rounded hairline,
+   which is the right drawing for the admin and the wrong one here: the face
+   is a bitmap face and the page is pure black, so a grey card reads as a
+   different application. Scoped to these two, so the admin keeps its own. */
+.sf-shopbar-view .ui-listbox-popup,
+.sf-slab-currency .ui-listbox-popup {
+  margin-top: 0;
+  padding: 0;
+  background: var(--color-bg);
+  border: var(--slab-border) solid var(--color-ink);
+  box-shadow: none;
+}
+/* One voice with the band above: the same size, the same caps, set close —
+   a menu of the word it dropped out of, not a caption list under it. */
+.sf-shopbar-view .ui-listbox-option,
+.sf-slab-currency .ui-listbox-option {
+  min-height: var(--control-height-sm);
+  padding-inline: var(--space-6) var(--space-3);
+  font-size: var(--text-base);
+  letter-spacing: var(--tracking-normal);
+  text-transform: uppercase;
+}
+/* The row under the pointer or the caret takes the plate whole — the same
+   inversion a menu row takes on the cover, simply on, no wipe. */
+.sf-shopbar-view .ui-listbox-option[data-active],
+.sf-slab-currency .ui-listbox-option[data-active] {
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-ink);
+}
+/* And the one already chosen keeps a mark in the gutter that the plate cannot
+   take from it: a filled square, where the primitive ships a hairline dot
+   that vanishes beside type set at this size. */
+.sf-shopbar-view .ui-listbox-option[aria-selected="true"]::after,
+.sf-slab-currency .ui-listbox-option[aria-selected="true"]::after {
+  left: var(--space-2);
+  width: var(--space-2);
+  height: var(--space-2);
+}
+
 /* ── panels — the chrome, continued downward ───────────────────────
    Both the filter and the menu open as a panel rather than a drawer: same
    ground as the chrome above them, no backdrop, nothing covered. They push
@@ -2291,10 +2458,10 @@ html[data-panel-locked] {
 /* The filter reads as the bar carrying on: the bar's own bottom rule is the
    panel's top rule, and the panel's carries the line down to the sheet.
 
-   No overflow here, deliberately. The Listbox popup is absolutely positioned
-   rather than portalled, so any scroll container on this panel would clip a
-   dropdown the moment it opened. The fields lie out in columns instead, which
-   keeps the panel short enough that it never needs to scroll. */
+   The questions used to be dropdowns, and a scroll container on this panel
+   would have clipped an open one — the Listbox popup is positioned rather
+   than portalled. They are boxes now, so the column may scroll inside itself
+   at desk width, where it stands beside the sheet rather than across it. */
 /* No rule under the band: the panel below carries the only line the pair
    needs, so the band and the sheet meet on black.
 
@@ -2312,25 +2479,82 @@ html[data-panel-locked] {
   padding: var(--space-4) var(--frame-inset) var(--space-6);
   inline-size: var(--sheet-measure);
   margin-inline: auto;
+  /* Drawn in the chrome's own pen — the heavier line the masthead slab and
+     everything boxed inside it share, so the panel reads as a piece of the
+     chrome hanging off the band rather than as a card laid on the sheet.
+     As a band it carries that rule at its foot and nowhere else: its sides
+     are the sheet's sides, and the band above closes its top. */
+  border-block-end: var(--slab-border) solid var(--color-ink);
+  /* One height, always. Folding a question open used to grow the panel, which
+     moved the two buttons at its foot every time — so the thing the visitor
+     was reaching for was never twice in the same place. It is now as tall as
+     the room it hangs in allows, the questions scroll inside it, and clear and
+     apply are nailed to its bottom edge. Spelled out from the same parts the
+     leaf is: the chrome above, the band it hangs from, and the policy strip
+     the leaf already stops short of. */
+  block-size: calc(
+    100svh -
+    var(--chrome-height) -
+    var(--subchrome-height) -
+    var(--smallprint-height) -
+    var(--tile-gutter)
+  );
+  grid-template-rows: minmax(0, 1fr) auto;
 }
-/* One field to a line. Read downward they are a list of questions; laid out
-   across they read as a toolbar, and a toolbar is what the button already is. */
+/* One question to a line. Read downward they are a list of questions; laid out
+   across they read as a toolbar, and a toolbar is what the button already is.
+   This is the box that scrolls once the questions outgrow the panel. */
 .sf-filter-fields {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  align-content: start;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Reserved whether or not it is drawn, so opening a question never shifts
+     the words beside it sideways. */
+  scrollbar-gutter: stable;
 }
-@media (min-width: 768px) {
-  /* Held to a readable width once the panel is as wide as the sheet — a
-     dropdown a thousand pixels across is not easier to use, only wider — and
-     the actions are held to the same column, so clear and apply sit under the
-     questions they answer instead of stranded at the far edge. */
+/* The same drawn scrollbar the leaf and the lookbook's strip take, so the one
+   inside the chrome is not a different object from the one beside it. */
+.sf-filter-fields::-webkit-scrollbar {
+  width: var(--space-2);
+}
+.sf-filter-fields::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+}
+.sf-filter-fields::-webkit-scrollbar-track {
+  background: var(--color-bg-subtle);
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  /* Held to a readable width while the panel is still a band as wide as the
+     sheet, and the actions to the same column, so clear and apply sit under
+     the questions they answer instead of stranded at the far edge. Above this
+     the panel IS a column and states its own width. */
   .sf-filter-fields,
   .sf-filter-actions {
     max-inline-size: var(--space-64);
   }
 }
-.sf-filter-fields {
-  display: grid;
-  gap: var(--space-4);
+/* At desk width the questions stand in a column against the sheet's right
+   edge instead of lying across it: the pictures stay in view while they are
+   being narrowed, so the answer to "what did that do" is a glance to the left
+   rather than a scroll.
+
+   Pinned to the SHEET's edge and not the glass. The dock runs the whole
+   window while what is written on it is held to the measure, and
+   (100% - measure) / 2 is exactly the margin between the two — so the panel
+   ends where the last picture ends, at every width. */
+@media (min-width: 1024px) {
+  .sf-panel--filter {
+    inset-inline: auto max(0px, calc((100% - var(--sheet-measure)) / 2));
+    inline-size: min(100%, calc(var(--space-64) + var(--space-24)));
+    margin-inline: 0;
+    /* Two edges only: the band above closes the top and the sheet's own edge
+       closes the right, so drawing either again would double the line. */
+    border-inline-start: var(--slab-border) solid var(--color-ink);
+  }
 }
 
 /* The menu hangs from the masthead and takes the rest of the window. It is
@@ -2428,29 +2652,178 @@ html[data-panel-locked] {
   display: block;
   color: var(--color-ink-faint);
 }
+/* ── the filter's questions ───────────────────────────────────────
+   Four of them, each folding. A shop with a dozen collections and five sizes
+   is a very long column with every answer on show at once, and the question
+   being answered is the only one worth the room. */
 .sf-filter {
   display: grid;
   gap: var(--space-1);
+  border-block-start: var(--border-width) solid var(--color-border);
+  padding-block-start: var(--space-1);
 }
-.sf-filter-label {
-  font-size: var(--text-2xs);
-  color: var(--color-ink-muted);
-  letter-spacing: var(--tracking-widest);
+.sf-filter:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+.sf-filter-heading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+/* The question is set at the band's own size, so the panel and the bar it
+   hangs off read as one control rather than as a caption under a toolbar. */
+.sf-filter-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  letter-spacing: var(--tracking-normal);
   text-transform: lowercase;
+  text-align: start;
+  cursor: pointer;
 }
-.sf-filter .ui-input,
-.sf-filter .ui-listbox-trigger {
-  height: var(--control-height-sm);
+/* The same rule-under-the-word the band's controls take, and drawn under the
+   word alone so the caret beside it stays clear. */
+.sf-filter-summary-label {
+  position: relative;
+}
+.sf-filter-summary-label::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(var(--border-width) * -2);
+  border-block-start: var(--border-width) solid currentColor;
+  opacity: 0;
+}
+.sf-filter-summary:hover .sf-filter-summary-label::after,
+.sf-filter-summary:focus-visible .sf-filter-summary-label::after {
+  opacity: 1;
+}
+/* Drawn at the doubled hairline every other mark in the chrome uses — the
+   icon set's own stroke was set for marks standing alone at 24. */
+.sf-filter-caret {
+  flex: none;
+  stroke-width: calc(var(--border-width) * 2);
+  transition: rotate var(--duration-fast) var(--ease-out);
+}
+.sf-filter-summary[aria-expanded="true"] .sf-filter-caret {
+  rotate: 180deg;
+}
+.sf-filter-options {
+  display: grid;
+  gap: var(--space-1);
+  padding-block-end: var(--space-2);
+}
+/* Load-bearing, exactly as on .sf-panel: the rule above sets `display`, and a
+   class rule beats the user agent's [hidden] { display: none } — without this
+   a folded question is simply drawn open with its caret pointing the wrong
+   way, and aria-expanded lies. */
+.sf-filter-options[hidden] {
+  display: none;
+}
+
+/* An answer: the box, the word, and — pushed to the far edge — how many
+   products it would bring in. That number is what turns a list of boxes into
+   a map of the shelf: an unticked one says what ticking it would add, which
+   is the whole reason the boxes replaced a dropdown. */
+.sf-filter-box,
+.sf-filter-radio {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
   font-size: var(--text-sm);
+  text-transform: lowercase;
+  cursor: pointer;
+}
+.sf-filter-box .ui-checkbox-box {
+  margin-top: 0;
+}
+.sf-filter-box .ui-checkbox-label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.sf-filter-box-name {
+  flex: 1;
+  min-inline-size: 0;
+}
+.sf-filter-box-count {
+  flex: none;
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* A box that would bring in nothing is left standing rather than removed —
+   a list that reflows as it is used is a list you cannot aim at — but it is
+   plainly not an offer. */
+.sf-filter-box:has(.ui-checkbox-input:disabled) {
+  color: var(--color-ink-faint);
+  cursor: not-allowed;
+}
+.sf-filter-box:has(.ui-checkbox-input:disabled) .ui-checkbox-box {
+  border-color: var(--color-ink-faint);
+}
+
+/* The one-answer questions. There is no Radio primitive and this is drawn on
+   the Checkbox's own geometry, square and at the same size — nothing in this
+   system carries a radius. What tells them apart is what lands inside: a tick
+   fills the box, a choice sets a smaller square in the middle of it. */
+.sf-filter-radio-input {
+  position: absolute;
+  opacity: 0;
+  width: var(--space-4);
+  height: var(--space-4);
+}
+.sf-filter-radio-box {
+  flex: none;
+  display: inline-flex;
+  width: var(--space-4);
+  height: var(--space-4);
+  border: var(--border-width) solid var(--color-ink-muted);
+  background: var(--color-surface);
+}
+.sf-filter-radio-box::after {
+  content: "";
+  margin: auto;
+  width: var(--space-2);
+  height: var(--space-2);
+  background: transparent;
+}
+.sf-filter-radio-input:checked + .sf-filter-radio-box {
+  border-color: var(--color-ink);
+}
+.sf-filter-radio-input:checked + .sf-filter-radio-box::after {
+  background: var(--color-ink);
+}
+.sf-filter-radio-input:focus-visible + .sf-filter-radio-box {
+  box-shadow: var(--focus-ring);
 }
 /* At the foot of the panel and at its end — two buttons the width of their
    labels, not a split bar. A drawer's actions had a drawer to fill; these
-   sit under a full-width band and would read as a toolbar if they stretched. */
+   sit under a full-width band and would read as a toolbar if they stretched.
+
+   The rule above them is the floor the questions scroll against: without it a
+   row cut in half by the scroll boundary reads as a drawing error rather than
+   as a list carrying on below. */
 .sf-filter-actions {
   display: grid;
   grid-template-columns: max-content max-content;
   justify-content: end;
   gap: var(--space-2);
+  border-block-start: var(--border-width) solid var(--color-border);
+  padding-block-start: var(--space-4);
 }
 .sf-filter-action {
   padding-inline: var(--space-6);
@@ -3203,16 +3576,44 @@ html[data-panel-locked] {
 
 /* ── lookbook — one frame held, the rest beside it ────────────────── */
 
-/* The page fills its leaf so the list can be the thing that scrolls. Below
+/* Held to the shell's own measure and inset by its own hairline — the same
+   two figures the masthead and the policy strip take — so the stage's left
+   edge lands under the wordmark slab and over the colophon, and the strip's
+   right edge lands under the cart. It used to keep the CONTAINER's measure,
+   which is narrower than the chrome's and left the split floating inside a
+   frame it did not share with anything.
+
+   Vertically it is still flush: the stage runs from the top of the leaf to
+   its foot, and the only line drawn across it is the hairline between the
+   stage and its strip.
+
+   The page fills its leaf so the strip can be the thing that scrolls. Below
    the volume's breakpoint this collapses to auto and the page scrolls
    normally — see the split below. */
 .sf-lookbook {
   block-size: 100%;
   min-block-size: 0;
+  inline-size: var(--sheet-measure);
+  margin-inline: auto;
+  padding-inline: var(--frame-inset);
+  /* Below the volume the policy strip is not drawn and the document scrolls,
+     so the strip needs a foot of its own to stop against. Above it the leaf
+     already keeps one — see the bound block at the end of the file. */
+  padding-block-end: var(--space-8);
 }
 .sf-lookbook-split {
   display: grid;
-  gap: var(--space-6);
+  /* The same hairline the contact sheet keeps between one picture and the
+     next: the stage and the strip are two blocks of picture, not two panels. */
+  gap: var(--tile-gutter);
+}
+/* The collection this strip belongs to. Its own class, not the filter's — the
+   two look alike and answer to nobody in common. */
+.sf-lookbook-label {
+  font-size: var(--text-2xs);
+  color: var(--color-ink-muted);
+  letter-spacing: var(--tracking-widest);
+  text-transform: lowercase;
 }
 .sf-lookbook-figure {
   margin: 0;
@@ -3258,7 +3659,10 @@ html[data-panel-locked] {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-1);
+  /* Nothing between them at all. A contact strip is a block of frames, and
+     the moment there is a gutter it reads as a second gallery beside the
+     first rather than as the roll the stage was pulled from. */
+  gap: 0;
 }
 /* A plain button, so the whole tile is the hit target and the pressed state
    is announced rather than only drawn. */
@@ -3269,47 +3673,62 @@ html[data-panel-locked] {
   border: none;
   background: none;
   cursor: pointer;
-  /* The image sets the height; this only guarantees the target on a phone. */
+  /* A square frame, so the strip packs with nothing between the frames and
+     nothing under them either. */
+  aspect-ratio: 1 / 1;
+  /* Which on the narrowest phone would still clear the touch floor; this
+     only guarantees it. */
   min-height: var(--control-height);
 }
+/* One crop for every frame. Left at their natural ratios with no gutter the
+   rows still align to the tallest cell in each, which opens exactly the slack
+   the gutter was removed to close — and a masonry column would pack them at
+   the cost of the order they were shot in. */
 .sf-lookbook-thumb-image {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
+  object-fit: cover;
   background: var(--color-bg-subtle);
-  opacity: 0.55;
+  opacity: 0.7;
 }
 .sf-lookbook-thumb:hover .sf-lookbook-thumb-image,
 .sf-lookbook-thumb:focus-visible .sf-lookbook-thumb-image {
-  opacity: 0.85;
+  opacity: 0.9;
 }
-/* The chosen one is the only one at full strength — that is the selection. */
+/* The chosen one is the only one at full strength — that is the selection.
+   Its rule is drawn inside the frame, which is the only place left for it
+   now that the frames touch. */
 .sf-lookbook-thumb[aria-pressed="true"] .sf-lookbook-thumb-image {
   opacity: 1;
-  outline: var(--border-width) solid var(--color-ink);
-  outline-offset: calc(var(--border-width) * -1);
+  outline: calc(var(--border-width) * 2) solid var(--color-ink);
+  outline-offset: calc(var(--border-width) * -2);
 }
+/* The only line of type on a surface that otherwise has no inset of its own,
+   so it brings one. */
 .sf-lookbook-empty {
   color: var(--color-ink-muted);
+  padding: var(--space-8) var(--frame-inset);
 }
 
 /* The split proper. Above the volume's breakpoint the document is already
    locked and only the leaf scrolls, so the stage is pinned to the frame and
    the list takes the overflow — scrolling here moves the list alone. */
 @media (min-width: 1024px) {
+  .sf-lookbook {
+    padding-block-end: 0;
+  }
   .sf-lookbook-split {
     grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--space-64) + var(--space-24)));
     block-size: 100%;
     min-block-size: 0;
     overflow: hidden;
   }
-  /* The stage is exactly the frame, and the frame is what the image has to
-     fit inside — otherwise it runs past the fold and takes its caption with
-     it, which is the one thing `overflow: hidden` above would then eat. */
-  /* The stage is exactly the frame, and the figure shrink-wraps the image
-     inside it — the height drives, the width follows the aspect ratio. That
-     keeps the caption pinned to the picture's own corner instead of floating
-     in the letterbox gutter beside it. */
+  /* The stage IS the frame now: the picture takes the whole of it and is
+     cropped to fit, rather than being fitted inside it and leaving a band
+     down one side. The figure no longer shrink-wraps, so the caption is
+     pinned to the frame's own corner — which is the picture's corner, since
+     the two are the same rectangle. */
   .sf-lookbook-stage {
     min-block-size: 0;
     block-size: 100%;
@@ -3317,15 +3736,13 @@ html[data-panel-locked] {
   .sf-lookbook-stage .sf-lookbook-figure {
     min-block-size: 0;
     block-size: 100%;
-    inline-size: fit-content;
-    max-inline-size: 100%;
-    margin-inline: auto;
+    inline-size: 100%;
+    margin-inline: 0;
   }
   .sf-lookbook-stage .sf-lookbook-image {
     block-size: 100%;
-    inline-size: auto;
-    max-inline-size: 100%;
-    object-fit: contain;
+    inline-size: 100%;
+    object-fit: cover;
   }
   .sf-lookbook-aside {
     min-block-size: 0;
@@ -3333,6 +3750,7 @@ html[data-panel-locked] {
   }
   .sf-lookbook-list {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-content: start;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;

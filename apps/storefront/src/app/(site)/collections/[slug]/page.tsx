@@ -16,8 +16,10 @@ interface Props {
   searchParams: Promise<{
     q?: string
     view?: string
-    availability?: string
-    size?: string
+    /* Facets: the same key repeated, so a scalar here would be a lie the
+       moment a visitor ticks a second box. */
+    availability?: string | string[]
+    size?: string | string[]
     sort?: string
     page?: string
   }>
@@ -98,12 +100,19 @@ export default async function CollectionPage({ params, searchParams }: Props) {
           </div>
         }
       >
-        <ShopBar views={views} collections={collections.items} activeSlug={slug} />
+        <ShopBar
+          views={views}
+          collections={collections.items}
+          activeSlug={slug}
+          facets={products.facets}
+        />
       </Suspense>
 
       <div className="sf-frame">
         {products.items.length === 0 ? (
-          <EmptyState title={copy.collections.empty} cta={copy.errors.backHome} href="/" />
+          /* No way out offered: the search field and the filter are directly
+             above, and either is a better answer than a link home. */
+          <EmptyState title={copy.collections.empty} />
         ) : (
           <RevealObserver>
             <ProductGrid products={products.items} priorityCount={2} />

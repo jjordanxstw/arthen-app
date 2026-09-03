@@ -27,8 +27,12 @@
   /* The one deliberate exception to "never pure white": the cover's menu rows,
      which are the only thing on that screen meant to be read first. */
   --color-ink-bright: oklch(1 0 0);
-  --color-ink-muted: oklch(0.62 0 0);
-  --color-ink-faint: oklch(0.42 0 0);
+  /* Lifted from 0.62 / 0.42. At those values the meta tier — captions, hints,
+     filter labels, order facts — read as fine print beside the policy strip,
+     which is set in full ink along the foot of every page. The ROLES are
+     unchanged and the ladder still steps down; only the contrast moved. */
+  --color-ink-muted: oklch(0.72 0 0);
+  --color-ink-faint: oklch(0.56 0 0);
   --color-ink-inverse: oklch(0 0 0);
 
   /* ── borders — barely visible by design ─────────────── */
@@ -52,11 +56,17 @@
   --font-display: var(--font-sans); /* the loud voice — storefront remaps it */
   --font-script: var(--font-display); /* the artistic voice — an alias while apps run one face */
 
-  --text-2xs: 0.6875rem; /* nav, labels, meta */
-  --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
+  /* The floor of the scale is the policy strip: nothing is set smaller than
+     the line of small print along the foot of the page, so the bottom three
+     steps all resolve to it. They stay distinct tokens — the tiers can be
+     pulled apart again — but what tells these roles apart is ink, tracking and
+     family, never a two-pixel difference nobody can see. --text-base is the
+     shop band's own size and is deliberately left where it was. */
+  --text-2xs: 0.8125rem; /* nav, labels, meta */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.8125rem; /* the policy strip — the floor */
   --text-base: 0.9375rem; /* smaller than default — reads technical */
-  --text-lg: 1.125rem;
+  --text-lg: 1.25rem;
   --text-xl: 1.5rem;
   --text-2xl: 2.25rem;
   --text-3xl: 3.5rem;
@@ -101,7 +111,9 @@
      dark scale, since nothing on this band sits on the black ground. */
   --color-card-caption: oklch(1 0 0);
   --color-caption-ink: oklch(0 0 0);
-  --color-caption-ink-muted: oklch(0.45 0 0);
+  /* Darkened from 0.45: on a wide screen the caption no longer lies on solid
+     white but on a scrim over the photograph, and a mid grey gave up there. */
+  --color-caption-ink-muted: oklch(0.38 0 0);
   --color-caption-ink-faint: oklch(0.62 0 0);
 
   /* ── treatment — designer-tunable ───────────────────── */

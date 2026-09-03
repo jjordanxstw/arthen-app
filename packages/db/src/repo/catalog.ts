@@ -1,11 +1,14 @@
 import type {
+  AvailabilityFilter,
   AvailabilityView,
   ProductCard,
   ProductDetail,
+  ProductFacets,
   ProductImageView,
   ProductListQuery,
   VariantView,
 } from "@arthen/contracts"
+import { availabilityFilterSchema } from "@arthen/contracts"
 import { AppError, availableUnits, money } from "@arthen/core"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import type { DbLike } from "../client"
@@ -91,6 +94,57 @@ async function loadCatalog(db: DbLike, productIds: string[]) {
   return { variantRows, imageRows }
 }
 
+/** A product with the rows it was built from kept beside it. The facets have
+ *  to ask questions of the variants (which sizes can still be bought) and of
+ *  the product row (how it sorts) long after the card has been assembled, and
+ *  looking either back up by slug is how the sort used to go quadratic. */
+interface ProductEntry {
+  product: ProductRow
+  variants: VariantRow[]
+  card: ProductCard
+}
+
+/** OR within the facet; see availabilityFilterSchema for why these three are
+ *  not a partition. Nothing ticked means no question asked. */
+const matchesAvailability = (entry: ProductEntry, filters: AvailabilityFilter[]): boolean =>
+  filters.length === 0 ||
+  filters.some((filter) => {
+    if (filter === "in_stock") return !entry.card.isSoldOut
+    if (filter === "out_of_stock") return entry.card.isSoldOut
+    return entry.card.sellingMode === "preorder"
+  })
+
+/** A size counts only while it can still be bought in — the rule the
+ *  single-size filter has always used, kept deliberately. */
+const hasSellableSize = (entry: ProductEntry, size: string): boolean =>
+  entry.variants.some((v) => {
+    if (v.size !== size || !v.isActive) return false
+    const available = variantAvailability(entry.product, v)
+    return available === null || available > 0
+  })
+
+const matchesSize = (entry: ProductEntry, sizes: string[]): boolean =>
+  sizes.length === 0 || sizes.some((size) => hasSellableSize(entry, size))
+
+/** The order the panel prints sizes in. variants.size is free text, so a size
+ *  off this ladder is kept and sorted after it rather than dropped. */
+const SIZE_ORDER = ["S", "M", "L", "XL", "XXL"]
+
+const sizeVocabulary = (entries: ProductEntry[]): string[] => {
+  const seen = new Set<string>()
+  for (const entry of entries) {
+    for (const v of entry.variants) if (v.isActive) seen.add(v.size)
+  }
+  return [...seen].sort((a, b) => {
+    const ia = SIZE_ORDER.indexOf(a)
+    const ib = SIZE_ORDER.indexOf(b)
+    if (ia !== -1 && ib !== -1) return ia - ib
+    if (ia !== -1) return -1
+    if (ib !== -1) return 1
+    return a.localeCompare(b)
+  })
+}
+
 const bySort: Record<ProductListQuery["sort"], (a: ProductRow, b: ProductRow) => number> = {
   featured: (a, b) => Number(b.isFeatured) - Number(a.isFeatured) || a.sortOrder - b.sortOrder,
   newest: (a, b) =>
@@ -107,7 +161,13 @@ const bySort: Record<ProductListQuery["sort"], (a: ProductRow, b: ProductRow) =>
 export async function listProductCards(
   db: DbLike,
   query: ProductListQuery & { pageSize?: number },
-): Promise<{ items: ProductCard[]; total: number; page: number; pageSize: number }> {
+): Promise<{
+  items: ProductCard[]
+  total: number
+  page: number
+  pageSize: number
+  facets: ProductFacets
+}> {
   const pageSize = query.pageSize ?? 24
   const conditions = [eq(products.status, "active" as const)]
   if (query.q) {
@@ -144,41 +204,54 @@ export async function listProductCards(
   const variantsByProduct = groupBy(variantRows, (v) => v.productId)
   const imagesByProduct = groupBy(imageRows, (i) => i.productId)
 
-  let cards = rows.map((p) =>
-    toCard(p, variantsByProduct.get(p.id) ?? [], imagesByProduct.get(p.id) ?? []),
-  )
+  const entries: ProductEntry[] = rows.map((p) => {
+    const vs = variantsByProduct.get(p.id) ?? []
+    return { product: p, variants: vs, card: toCard(p, vs, imagesByProduct.get(p.id) ?? []) }
+  })
 
-  if (query.availability === "in_stock") {
-    cards = cards.filter((c) => !c.isSoldOut)
-  }
-  if (query.featured) {
-    cards = cards.filter((c) => c.isFeatured)
-  }
-  if (query.size) {
-    const size = query.size
-    const okProducts = new Set(
-      rows
-        .filter((p) =>
-          (variantsByProduct.get(p.id) ?? []).some((v) => {
-            if (v.size !== size || !v.isActive) return false
-            const available = variantAvailability(p, v)
-            return available === null || available > 0
-          }),
-        )
-        .map((p) => p.slug),
-    )
-    cards = cards.filter((c) => okProducts.has(c.slug))
+  // q and collection were applied in SQL, before any card existed, and
+  // `featured` is the owner's view rather than a shopper's filter — a scope
+  // like the collection. So all three belong to every facet's population.
+  const base = query.featured ? entries.filter((e) => e.card.isFeatured) : entries
+
+  const availability = query.availability ?? []
+  const sizes = query.size ?? []
+
+  // Disjunctive faceting: each facet is counted with the OTHER facets applied
+  // but not its own, so an unticked box still says what ticking it would add.
+  // Count a facet against its own selection and ticking "M" drives every other
+  // size to zero — the second box the visitor was reaching for is dead before
+  // they get there, which defeats the point of a multi-select facet.
+  const forAvailability = base.filter((e) => matchesSize(e, sizes))
+  const forSize = base.filter((e) => matchesAvailability(e, availability))
+  const matched = forAvailability.filter((e) => matchesAvailability(e, availability))
+
+  // Counted before the slice: these describe the whole result, not the page.
+  const facets: ProductFacets = {
+    availability: availabilityFilterSchema.options.map((value) => ({
+      value,
+      count: forAvailability.filter((e) => matchesAvailability(e, [value])).length,
+    })),
+    // Vocabulary from `base`, not from `forSize`: a size that vanishes the
+    // moment "sold out" is ticked takes the panel's rows with it. Zero counts
+    // are kept for the same reason — the list must not reflow as it is used.
+    size: sizeVocabulary(base).map((value) => ({
+      value,
+      count: forSize.filter((e) => hasSellableSize(e, value)).length,
+    })),
   }
 
-  const sorted = rows
+  // Sorted directly, rather than sorting the rows and then looking each card's
+  // slug up in that order — which was quadratic. Same comparator over the same
+  // incoming order, and Array#sort is stable, so ties resolve as they did.
+  const cards = matched
     .slice()
-    .sort(bySort[query.sort])
-    .map((p) => p.slug)
-  cards.sort((a, b) => sorted.indexOf(a.slug) - sorted.indexOf(b.slug))
+    .sort((a, b) => bySort[query.sort](a.product, b.product))
+    .map((e) => e.card)
 
   const total = cards.length
   const start = (query.page - 1) * pageSize
-  return { items: cards.slice(start, start + pageSize), total, page: query.page, pageSize }
+  return { items: cards.slice(start, start + pageSize), total, page: query.page, pageSize, facets }
 }
 
 export async function getProductDetail(db: DbLike, slug: string): Promise<ProductDetail | null> {
