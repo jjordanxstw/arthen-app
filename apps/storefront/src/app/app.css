@@ -2487,17 +2487,24 @@ html[data-panel-locked] {
   border-block-end: var(--slab-border) solid var(--color-ink);
   /* One height, always. Folding a question open used to grow the panel, which
      moved the two buttons at its foot every time — so the thing the visitor
-     was reaching for was never twice in the same place. It is now as tall as
-     the room it hangs in allows, the questions scroll inside it, and clear and
-     apply are nailed to its bottom edge. Spelled out from the same parts the
-     leaf is: the chrome above, the band it hangs from, and the policy strip
-     the leaf already stops short of. */
+     was reaching for was never twice in the same place. The questions scroll
+     inside it instead, and clear and apply are nailed to its bottom edge.
+
+     Half the room it could take, and no more: at full height it was a black
+     column the length of the sheet with four folded questions at the top of
+     it. Half holds them all with the buttons under them, and leaves the rest
+     of the pictures it is narrowing in view behind it. The room itself is
+     spelled out from the same parts the leaf is — the chrome above, the band
+     it hangs from, and the policy strip the leaf already stops short of. */
   block-size: calc(
-    100svh -
-    var(--chrome-height) -
-    var(--subchrome-height) -
-    var(--smallprint-height) -
-    var(--tile-gutter)
+    (
+      100svh -
+      var(--chrome-height) -
+      var(--subchrome-height) -
+      var(--smallprint-height) -
+      var(--tile-gutter)
+    ) /
+    2
   );
   grid-template-rows: minmax(0, 1fr) auto;
 }
@@ -2515,6 +2522,9 @@ html[data-panel-locked] {
   /* Reserved whether or not it is drawn, so opening a question never shifts
      the words beside it sideways. */
   scrollbar-gutter: stable;
+  /* And the counts stand off it: a bracketed figure hard against a scrollbar
+     reads as part of the scrollbar. */
+  padding-inline-end: var(--space-2);
 }
 /* The same drawn scrollbar the leaf and the lookbook's strip take, so the one
    inside the chrome is not a different object from the one beside it. */
@@ -2527,16 +2537,6 @@ html[data-panel-locked] {
 .sf-filter-fields::-webkit-scrollbar-track {
   background: var(--color-bg-subtle);
 }
-@media (min-width: 768px) and (max-width: 1023px) {
-  /* Held to a readable width while the panel is still a band as wide as the
-     sheet, and the actions to the same column, so clear and apply sit under
-     the questions they answer instead of stranded at the far edge. Above this
-     the panel IS a column and states its own width. */
-  .sf-filter-fields,
-  .sf-filter-actions {
-    max-inline-size: var(--space-64);
-  }
-}
 /* At desk width the questions stand in a column against the sheet's right
    edge instead of lying across it: the pictures stay in view while they are
    being narrowed, so the answer to "what did that do" is a glance to the left
@@ -2546,7 +2546,7 @@ html[data-panel-locked] {
    window while what is written on it is held to the measure, and
    (100% - measure) / 2 is exactly the margin between the two — so the panel
    ends where the last picture ends, at every width. */
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .sf-panel--filter {
     inset-inline: auto max(0px, calc((100% - var(--sheet-measure)) / 2));
     inline-size: min(100%, calc(var(--space-64) + var(--space-24)));
@@ -2659,12 +2659,6 @@ html[data-panel-locked] {
 .sf-filter {
   display: grid;
   gap: var(--space-1);
-  border-block-start: var(--border-width) solid var(--color-border);
-  padding-block-start: var(--space-1);
-}
-.sf-filter:first-child {
-  border-block-start: 0;
-  padding-block-start: 0;
 }
 .sf-filter-heading {
   margin: 0;
@@ -2812,21 +2806,15 @@ html[data-panel-locked] {
 }
 /* At the foot of the panel and at its end — two buttons the width of their
    labels, not a split bar. A drawer's actions had a drawer to fill; these
-   sit under a full-width band and would read as a toolbar if they stretched.
-
-   The rule above them is the floor the questions scroll against: without it a
-   row cut in half by the scroll boundary reads as a drawing error rather than
-   as a list carrying on below. */
+   sit at the foot of a column and are the last thing in it, so they take its
+   full width and split it evenly. Their own weight is the floor the questions
+   scroll against — apply is a filled plate, which draws a harder edge than
+   any rule would, and one more rule in a panel that has none left would read
+   as a divider rather than as a boundary. */
 .sf-filter-actions {
   display: grid;
-  grid-template-columns: max-content max-content;
-  justify-content: end;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
-  border-block-start: var(--border-width) solid var(--color-border);
-  padding-block-start: var(--space-4);
-}
-.sf-filter-action {
-  padding-inline: var(--space-6);
 }
 .sf-filter-action {
   height: var(--control-height);
