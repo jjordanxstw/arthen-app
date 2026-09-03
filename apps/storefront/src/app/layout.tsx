@@ -35,7 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <link
           rel="preload"
-          href="/fonts/oxygen-mono-latin-400-normal.woff2"
+          href="/fonts/win95fa-latin-400-normal.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"

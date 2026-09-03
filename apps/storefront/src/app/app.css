@@ -3,28 +3,32 @@
  * Deleting this file leaves the storefront functional, just unstyled.
  * Every value is a token: no hardcoded colour/spacing/radius/font-size.
  */
+/* W95FA — Alina Sava's recreation of the aliased Windows 95 UI face,
+   SIL OFL 1.1 (see public/fonts/OFL.txt, shipped beside the file the browser
+   downloads, which is what the licence asks of anyone redistributing it). */
 @font-face {
-  font-family: "Oxygen Mono";
+  font-family: "W95FA";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/oxygen-mono-latin-400-normal.woff2") format("woff2");
+  src: url("/fonts/win95fa-latin-400-normal.woff2") format("woff2");
 }
 
 :root {
   /* Storefront-only override — the shared tokens (packages/ui/tokens.css)
      still point admin at Inter/JetBrains Mono. The storefront speaks in one
-     voice, and that voice is Oxygen Mono: titles, nav, buttons, body, prices
-     and codes alike. Every role variable is kept (the components address them
+     voice, and that voice is W95FA: titles, nav, buttons, body, prices and
+     codes alike. Every role variable is kept (the components address them
      by name) but they all resolve to the same face, so hierarchy comes from
      size, tracking and ink — never from a change of typeface.
 
-     One weight ships. A monospace at 400 already carries enough colour, and
-     synthesising a bold out of it would only smear the grid. */
-  --font-display: "Oxygen Mono", ui-monospace, monospace;
-  --font-sans: "Oxygen Mono", ui-monospace, monospace;
-  --font-mono: "Oxygen Mono", ui-monospace, monospace;
-  --font-script: "Oxygen Mono", ui-monospace, monospace;
+     One weight ships, and the face is a bitmap drawing scaled up rather than
+     an outline with real weights: synthesising a bold out of it thickens the
+     stems unevenly and breaks the pixel grid. */
+  --font-display: "W95FA", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "W95FA", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "W95FA", ui-monospace, monospace;
+  --font-script: "W95FA", ui-sans-serif, system-ui, sans-serif;
   font-synthesis-weight: none;
 }
 
@@ -690,7 +694,7 @@ a {
   translate: none;
 }
 /* The room you are standing in is the box turned over — and the only place
-   in the storefront chrome that asks for a heavier weight. Oxygen Mono ships
+   in the storefront chrome that asks for a heavier weight. W95FA ships
    one, so this is the third and last deliberate exception to the root's
    font-synthesis-weight: none (the cover's menu rows and the subscribe field
    are the other two): the word has to carry the row on its own now that
@@ -1186,7 +1190,7 @@ body:has(.sf-cover) {
   text-transform: uppercase;
   text-decoration: none;
   color: var(--color-ink-bright);
-  /* Oxygen Mono ships one weight, and the root turns synthesis off so nothing
+  /* W95FA ships one weight, and the root turns synthesis off so nothing
      else on the site fakes a bold. The menu rows are the exception: they are
      the whole point of this screen, so they get the synthesised weight. */
   font-weight: 700;
@@ -1287,7 +1291,7 @@ body:has(.sf-cover) {
      things line up against, it has to hug its text instead. */
   padding: var(--space-1) var(--plate-gutter, var(--space-3));
   pointer-events: auto;
-  font-size: var(--text-2xs);
+  font-size: var(--text-sm);
   letter-spacing: var(--tracking-wide);
   text-transform: lowercase;
   color: var(--color-ink);
@@ -1330,8 +1334,8 @@ body:has(.sf-cover) {
 }
 /* Drawn, never written: a separator in the markup would land in the tab order
    and in every link's accessible name.
-   A real circle rather than the middot glyph — Oxygen Mono draws its middot as
-   a SQUARE, which is invisible at text size and unmistakable once enlarged.
+   A real circle rather than the middot glyph — the bitmap face draws its
+   middot square, invisible at text size and unmistakable once enlarged.
    And it is positioned out of flow, centred in the column gap, so showing or
    hiding one cannot shift where the line breaks. That is what stops the
    row-end measurement and the layout chasing each other. */
@@ -3433,10 +3437,11 @@ html[data-panel-locked] {
     max-height: calc(100svh - var(--chrome-height) - var(--space-16));
   }
 }
-/* ── Oxygen Mono tuning ─ last in the file on purpose: these override earlier
-   per-selector tuning. A monospace already sets every glyph on the same wide
-   advance, so the tracking the earlier faces needed now reads as gaps between
-   letters rather than as tracking. Everything below steps down one notch. */
+/* ── W95FA tuning ─ last in the file on purpose: these override earlier
+   per-selector tuning. The face is drawn on a pixel grid and already carries
+   a whole pixel of sidebearing on most glyphs, so the tracking the earlier
+   outline faces needed now reads as gaps between letters rather than as
+   tracking. Everything below steps down one notch. */
 h1,
 h2,
 h3 {
