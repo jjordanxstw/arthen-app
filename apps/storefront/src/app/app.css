@@ -418,13 +418,23 @@ a {
      no air against it. It is painted in the page's own black, so what
      scrolls under it stays hidden. */
   padding-block: var(--chrome-gap);
-  /* One hairline of that same ground carried past the bottom edge, over the
-     leaf's own top edge. The two meet exactly there — the binding ends where
-     the scrollport begins — and at a fractional device scale they round apart
-     and the sheet shows through the joint. The chrome is the one that can
-     close it: it is OUTSIDE the leaf, so unlike anything within, its paint is
-     not clipped away at that very edge. */
-  box-shadow: 0 var(--border-width) 0 var(--color-bg);
+  /* One hairline of that same ground carried past each edge.
+
+     Below, it covers the leaf's own top edge: the two meet exactly there —
+     the binding ends where the scrollport begins — and at a fractional device
+     scale they round apart and the sheet shows through the joint. The chrome
+     is the one that can close it, being OUTSIDE the leaf: unlike anything
+     within, its paint is not clipped away at that very edge.
+
+     Above, it covers the top edge of the glass. Below the bound volume the
+     document scrolls under this slab, and the slab's own box starts on the
+     same line the window does; round that line down and the first device row
+     of the window is the sheet passing behind, not the chrome. The hairline
+     falls outside the window, which is exactly where it has to be drawn from
+     to cover that row. */
+  box-shadow:
+    0 calc(var(--border-width) * -1) 0 var(--color-bg),
+    0 var(--border-width) 0 var(--color-bg);
 }
 /* Held to the sheet's measure and inset by the sheet's own hairline, so a
    slab's edge lands exactly on the first and last picture's edge. */
@@ -3452,6 +3462,16 @@ html[data-panel-locked] {
   /* A leaf ends at the fold, not six rems below it. */
   .sf-main[data-bound] .sf-page {
     padding-block: var(--space-8) var(--space-12);
+  }
+  /* And a sheet of pictures ends ON the last picture. Its own bottom gutter
+     is inside the scrollport, so it is invisible for the whole scroll and
+     then opens up at the very end — the block of pictures looks like its edge
+     shifted the moment the scroll stopped. The margin below the sheet is the
+     leaf's, held outside the scrollport (see the body's foot above), and that
+     one is the same at every position. Same reasoning as the sheet's TOP
+     gutter, which the shop band took over for the same reason. */
+  .sf-main[data-bound] .sf-frame {
+    padding-block-end: 0;
   }
   /* The leaf reserves a scrollbar gutter that the chrome above and the plates
      below it do not, so both make the same allowance — otherwise the wordmark
