@@ -58,7 +58,7 @@ keep it that way.
 | Ink | `--color-ink` `--color-ink-muted` `--color-ink-faint` `--color-ink-inverse` |
 | Borders | `--color-border` `--color-border-strong` |
 | Accent + status | `--color-accent` (+`-hover`) `--color-success(-bg)` `--color-danger(-bg)` `--color-warn(-bg)` `--color-plate` (always-light plate: QR + payment slips — keep it light) |
-| Type | `--font-sans` `--font-mono` `--font-display` (the loud voice — storefront remaps it to Geist Pixel; everywhere else it falls back to sans) `--text-2xs…5xl` (`5xl` is for archive rows and the 404 only) `--tracking-tightest/tight/normal/wide/widest` `--leading-none/tight/normal` |
+| Type | `--font-sans` `--font-mono` `--font-display` (the loud voice — storefront remaps it to W95FA; everywhere else it falls back to sans) `--text-2xs…5xl` (`5xl` is for archive rows and the 404 only) `--tracking-tightest/tight/normal/wide/widest` `--leading-none/tight/normal` |
 | Space | `--space-1…64` (4px scale) |
 | Shape | `--radius-none/sm/md/full` (sm/md are 0 by design) `--border-width` |
 | Layout | `--container-max` `--header-height` `--control-height(-sm)` |
@@ -68,18 +68,22 @@ keep it that way.
 | Motion | `--duration-fast/base/slow` `--ease-out` |
 
 Fonts are self-hosted (`public/fonts/` in each app), latin subsets,
-preloaded. The two apps no longer share faces:
+preloaded. The two apps do not share faces:
 
-- **Storefront** — two voices. *Display* = **Geist Pixel** (single weight
-  400, a static face — it has no variable axes, so never fake-bold it and
-  never lean on `font-weight` for hierarchy): headings, nav, micro-labels,
-  buttons, and oversized numerals (countdown, 404, archive rows). *Body* =
-  **Geist Mono Variable** (real 100–900 axis): paragraphs, forms, prices,
-  data. `--font-sans` and `--font-mono` both resolve to Geist Mono on
-  purpose — the whole site is terminal; the split that matters is
-  display vs body, carried by `--font-display`.
+- **Storefront** — one voice: **W95FA** (`@fontsource/win95fa`, latin,
+  single weight 400 — Alina Sava's recreation of the aliased Windows 95 UI
+  face, SIL OFL 1.1, licence text shipped at `public/fonts/OFL.txt`). It
+  has no variable axes, so never fake-bold it and never lean on
+  `font-weight` for hierarchy. Every role variable
+  (`--font-display/-sans/-mono/-script`) resolves to it — headings, nav,
+  micro-labels, buttons, paragraphs, forms, prices, codes and oversized
+  numerals — so hierarchy comes from size, tracking and ink, never from a
+  change of typeface. The root sets `font-synthesis-weight: none`; the
+  three places that deliberately opt back in are marked in `app.css` (the
+  current room, the cover's menu rows, the subscribe field).
 - **Admin** — Inter Variable + JetBrains Mono Variable, unchanged, from
-  its own `public/fonts/`.
+  its own `public/fonts/`. The shared tokens still name those two, so
+  anything that does not override them lands on Inter.
 
 ## The museum (chrome + arrival)
 

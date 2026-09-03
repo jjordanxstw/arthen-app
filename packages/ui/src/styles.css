@@ -12,7 +12,7 @@
   font-family: var(--font-sans);
 }
 /* Buttons and field labels speak in the display voice — on the storefront
-   that resolves to Geist Pixel; admin's --font-display falls back to sans. */
+   that resolves to W95FA; admin's --font-display falls back to sans. */
 .ui-button,
 .ui-accordion-trigger,
 .ui-field-label {
