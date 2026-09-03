@@ -18,9 +18,10 @@ import { SocialLinks } from "./SocialLinks"
 
 const MENU_PANEL_ID = "sf-menu-panel"
 const CURRENCY_LABEL_ID = "sf-currency-label"
-/** The width at which the room rule is drawn and the burger has nothing left
- *  to hold. Kept in step with the media queries in app.css. */
-const ROOMS_QUERY = "(min-width: 768px)"
+/** The width at which the burger has nothing left to hold: the rooms are back
+ *  on the rule from 768, but the policies and the colophon only leave the
+ *  panel at 1024, where the fixed strip takes them. In step with app.css. */
+const ROOMS_QUERY = "(min-width: 1024px)"
 
 /**
  * The brush mark, standing in for the name — and the slab itself is the link,

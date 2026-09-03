@@ -219,15 +219,11 @@ a {
   inline-size: var(--sheet-measure);
   margin-inline: auto;
 }
-/* The policy plates are fixed to the foot of the glass and reserve nothing,
-   so the sheet reserves for them — but only from the width where they are
-   actually drawn. Below that they live in the menu and all four insets are
-   literally equal. */
-@media (min-width: 768px) {
-  .sf-frame {
-    padding-block-end: calc(var(--tile-gutter) + var(--smallprint-height) + var(--chrome-gap));
-  }
-}
+/* The policy plates are fixed to the foot of the glass and reserve nothing —
+   but the only width where they are drawn is now 1024, and there the leaf
+   itself already stops above them (see the bound block at the end of the
+   file). So the sheet reserves nothing either, and all four of its insets are
+   literally equal again. */
 /* Where a container'd block hands off to the frame — the search terminal to
    its results — the block's own deep foot would open a gap the sheet then has
    to fall through. The frame is the end of the page there. */
@@ -719,6 +715,12 @@ a {
   .sf-nav {
     display: flex;
   }
+}
+/* The burger outlives the room row on purpose. From 768 the rooms are back on
+   the rule and it is redundant as a way INTO them — but the panel is also the
+   only place the policies and the colophon are set until the fixed strip takes
+   them at 1024. So the two overlap through the tablet range. */
+@media (min-width: 1024px) {
   .sf-menu-toggle {
     display: none;
   }
@@ -1249,10 +1251,12 @@ body:has(.sf-cover) {
    strip — it is a full screen with nothing to overlap. */
 .sf-smallprint:not([data-bleed]) {
   display: none;
-  /* Lifted off the foot of the glass by half what the masthead stands off at
-     its head — it is one line of small type, not a slab. The cover keeps its
-     plates in the true corners. */
-  inset-block-end: calc(var(--chrome-gap) / 2);
+  /* Flush to the foot of the glass, like the cover's own plates: the strip is
+     the last edge of the page, so it sits on the border of the screen rather
+     than floating a hairline above it. What used to scroll under it now stops
+     above it — see the leaf's foot in the bound block at the end of the
+     file. */
+  inset-block-end: 0;
   /* The plates hug their text here, so the copyright starts on the sheet's left
      edge and the last policy ends on its right. Set as an inherited variable
      rather than as a descendant override, so .sf-plate keeps one padding rule
@@ -1276,8 +1280,12 @@ body:has(.sf-cover) {
   inline-size: 100%;
   padding-inline: 0;
 }
-@media (min-width: 768px) {
-  /* Matched on :not() so it beats the base hide above at equal specificity. */
+@media (min-width: 1024px) {
+  /* Matched on :not() so it beats the base hide above at equal specificity.
+     Drawn from the width where the leaf becomes its own scrollport and can
+     end above it. Below that the document still scrolls and the strip would
+     sit on the last row of every page — the policies stay in the menu panel
+     through the whole tablet range, with the burger that opens it. */
   .sf-smallprint:not([data-bleed]) {
     display: flex;
   }
@@ -1993,6 +2001,19 @@ body:has(.sf-cover) {
   position: relative; /* the filter panel hangs off this */
   z-index: 45; /* under the masthead (50), over the sheet */
   background: var(--color-bg);
+  /* The hairline between the band and the first row of pictures belongs to
+     the BAND, not to the sheet. Left on the frame it was the sheet's own top
+     padding — which scrolls: at rest it stood as a black line under the
+     pinned bar, and on the first notch of the wheel it slid under and the gap
+     shut. Four pixels, once, and the sheet looked like it had jumped. Pinned
+     to the dock it travels with the bar, so the distance from the bar to the
+     first picture is the same at every scroll position. */
+  padding-block-end: var(--tile-gutter);
+}
+/* ...and the sheet gives it up, so the pair still measures what it did. The
+   search page's frame follows a container'd block instead and keeps its own. */
+.sf-shopbar-dock + .sf-frame {
+  padding-block-start: 0;
 }
 @media (min-width: 768px) {
   .sf-shopbar-dock {
@@ -2305,7 +2326,7 @@ html[data-panel-locked] {
 }
 /* Declared here rather than up in the header block so it lands after the
    rule above at equal specificity, where it actually wins. */
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .sf-panel--menu {
     display: none;
   }
@@ -3368,8 +3389,10 @@ html[data-panel-locked] {
     overflow: hidden;
     /* The leaf ends short of the foot of the glass, so a picture scrolling
        past the bottom is cut against a margin rather than against the very
-       edge of the screen — the sheet's own hairline, matching its sides. */
-    padding-block-end: var(--tile-gutter);
+       edge of the screen. That margin is the band the policy strip owns plus
+       the sheet's own hairline, so the leaf stops just above the strip and
+       the two never sit on each other. */
+    padding-block-end: calc(var(--smallprint-height) + var(--tile-gutter));
   }
   /* Nothing scrolls past the binding any more, so it need not stick. */
   body:has(.sf-main[data-bound]) .sf-header {
