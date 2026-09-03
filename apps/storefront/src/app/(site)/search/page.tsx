@@ -37,7 +37,7 @@ export default async function SearchPage({ searchParams }: Props) {
             <p className="sf-search-count">{copy.search.found(hits.length, q)}</p>
           ) : (
             <EmptyState
-              title={copy.search.noResults(q)}
+              title={copy.search.noResults}
               cta={copy.search.browseAll}
               href="/collections/all"
             />

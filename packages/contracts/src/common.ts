@@ -37,3 +37,28 @@ export const paginatedSchema = <T extends z.ZodType>(item: T) =>
 /** "" from env files or form inputs becomes undefined so .optional() applies. */
 export const emptyToUndefined = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === "" ? undefined : v), schema)
+
+/**
+ * A facet: one query key repeated, `?size=S&size=M`. A single occurrence
+ * arrives as a bare string and several as an array — Hono's query validator
+ * normalises to that union, and so does Next's searchParams — so both shapes
+ * are accepted and both come out as a list.
+ *
+ * Unknown values are DROPPED, never rejected. zValidator answers a parse
+ * failure with a bare 400 that never reaches the app's error handler, and the
+ * storefront turns any non-2xx into a failed render: a bookmarked link naming
+ * a facet value we have since retired has to show the shop, not an error page.
+ * The cap is there because the key can be repeated as many times as someone
+ * cares to type it.
+ */
+export const multiValue = <T extends string>(keep: (value: string) => value is T, limit = 20) =>
+  z
+    .union([z.string(), z.array(z.string())])
+    .transform((v) => (Array.isArray(v) ? v : [v]))
+    .transform((values) =>
+      values
+        .map((s) => s.trim())
+        .filter(keep)
+        .slice(0, limit),
+    )
+    .optional()

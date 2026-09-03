@@ -34,11 +34,12 @@ export default async function LookbookPage({ searchParams }: Props) {
   )
 
   return (
-    // The one picture surface that keeps the container: this is an editorial
-    // split, a held frame beside its contact strip, and the split is composed
-    // against a measure. Let it out to the full glass and it becomes a small
-    // picture with two dead bands beside it.
-    <div className="sf-container sf-page sf-lookbook">
+    // No container and no page: the split takes the whole glass. Held to the
+    // measure it was a picture with two dead bands beside it — the frame the
+    // stage needs is the window, and the strip is what the leftover width is
+    // for. The chrome above and the policy strip below still keep their own
+    // standoff, so this is flush without being cropped by anything.
+    <div className="sf-lookbook">
       <h1 className="ui-visually-hidden">
         {copy.lookbook.title}
         {collection ? ` — ${collection.name}` : ""}
