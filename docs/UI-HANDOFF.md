@@ -61,7 +61,7 @@ keep it that way.
 | Type | `--font-sans` `--font-mono` `--font-display` (the loud voice — storefront remaps it to W95FA; everywhere else it falls back to sans) `--text-2xs…5xl` (`5xl` is for archive rows and the 404 only) `--tracking-tightest/tight/normal/wide/widest` `--leading-none/tight/normal` |
 | Space | `--space-1…64` (4px scale) |
 | Shape | `--radius-none/sm/md/full` (sm/md are 0 by design) `--border-width` |
-| Layout | `--container-max` `--header-height` `--control-height(-sm)` |
+| Layout | `--container-max` `--header-height` `--titlebar-height` (the slab's caption bar, counted into `--slab-rows`) `--control-height(-sm)` |
 | Effects | `--focus-ring` `--shadow-soft/raised` `--backdrop` `--image-contrast` `--image-brightness` `--grain-opacity` (the site-wide static film grain) |
 | Light theme | one `[data-theme="light"]` block at the bottom of tokens.css — white canvas, near-black ink, `color-scheme: light`. Admin opts in via `<html data-theme="light">`; the storefront never sets the attribute and stays black. Only colour-ish values are redefined; scale/type/spacing are shared |
 | Gate bloom | `--bloom-bg` (pure black — the garden is drawn on nothing else) `--bloom-dot` (fallback ink) `--bloom-glow` (a dot at the top of its twinkle) · **the bouquet**, grouped by the role each plays in a bloom: `--bloom-ink-gold/amber/flame` (ember — the hot centre) `--bloom-ink-blush/rose/magenta/violet/periwinkle/cerulean/peach` (petal — a flower's body) `--bloom-ink-cream/ivory/white` (pale — the tips) `--bloom-ink-leaf/fern/moss` (leaf — stems, never recoloured) `--bloom-ink-teal/crimson/orchid` (spark — loud flecks). Roles are wired in `gate/bloom/config.ts` `palette` |
@@ -92,15 +92,27 @@ bound like a book: the chrome is the binding and only the page between it
 turns. These pieces carry that, and they are the first thing to protect in
 any redesign:
 
-- **The masthead** (`chrome/Header.tsx`) is two tiers: the wordmark and the
-  cart/search controls, then a rule of numbered rooms beneath it. The room
-  row is the whole of the navigation — there is no menu behind a button —
-  so it is on at every width and becomes a swipeable strip on a phone.
+- **The caption bar** (`chrome/Header.tsx`, `.sf-titlebar`) is the top row
+  INSIDE the cart slab: a white plate hard against the frame on three sides,
+  the site's handle set at its left and two window controls — minimise and
+  close — at its right, so the slab reads as one application window. It is the
+  storefront's W95FA register said out loud. The controls are real buttons with
+  no handler yet; arming them is a handler and an `aria-*`, not a restyle.
+- **The masthead** (`chrome/Header.tsx`) is the caption bar over one row of
+  controls, at every width: the rooms read from the front of that row, and the
+  cart's word, its count and total, and the currency close it. What gives as
+  the window narrows, in order — the room row leaves for the menu panel under
+  1024 (it is only ever on the rule at a width that fits every room WHOLE; a
+  room sliced mid-word reads as a fault, not as an invitation to swipe), the
+  cart's total goes under 640 and its count stands alone as `(5)`, and last
+  the mark's own slab yields, scaling the brush so a 320-wide phone still
+  holds the row. The cart's group itself never shrinks.
   Rooms are the owner's Settings → Navigation entries followed by the rooms
   the building always has, deduped and capped by `headerRooms()` so the row
   can never wrap. The open room is marked with `aria-current="page"` from
-  `currentRoom()`. Anything sticky measures off `--chrome-height` (masthead
-  plus room rule) — never off `--header-height` alone.
+  `currentRoom()`. Anything sticky measures off `--chrome-height` (caption
+  bar plus masthead plus room rule) — never off `--header-height` alone, which
+  is the slab row's own height and nothing more.
 - **The bound volume** (`chrome/Leaf.tsx` + the block at the end of
   `app.css`) is the reading frame: at ≥1024px the document stops scrolling
   and the leaf (`.sf-main[data-bound]`) scrolls inside a fixed spread, so

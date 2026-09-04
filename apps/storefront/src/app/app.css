@@ -516,6 +516,79 @@ a {
   block-size: var(--header-height);
 }
 
+/* ── the caption bar ─────────────────────────────────────────────
+   The chrome names itself the way an application window does. It is the top
+   row INSIDE the frame — a filled plate on a framed slab, which is the only
+   place white ever appears; the page itself never lightens.
+
+   It keeps none of the slab's own inset. What it keeps instead is the pen:
+   the same figure that divides the two controls from each other runs down its
+   sides and along its top, so the plate is separated from the frame by exactly
+   the line the frame is drawn in — a caption bar set into a window, rather
+   than a white band laid across one. It is taken as a margin inside the row,
+   not added to it, so the chrome's height is unchanged. */
+.sf-titlebar {
+  min-inline-size: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  margin-block-start: var(--slab-border);
+  margin-inline: var(--slab-border);
+}
+/* A filename, set exactly as it is written: no capitals, no extra tracking.
+   The bar itself gives up the slab's inset, but the name keeps it — less the
+   line the plate is now held off the frame by, so the name still starts on
+   exactly the line the floor plan starts on underneath. */
+.sf-titlebar-name {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  padding-inline: calc(var(--slab-pad) - var(--slab-border));
+  font-size: var(--text-2xs);
+  line-height: var(--leading-none);
+  text-transform: none;
+  color: var(--color-ink-inverse);
+  /* The name is what gives when the glass is narrow; the controls never do. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Two square cells at the end of the bar. They read as a window's controls
+   because they are square and because they are last — never because anything
+   about them is grey. The chrome's own heavy pen divides them off the plate:
+   one line up the front of each, the way a caption bar divides, rather than a
+   box drawn inside a box.
+
+   The resets are what the user agent would otherwise bring back on a button
+   (see the note at .sf-slab-action). Nothing is bound to a click yet — what
+   these should do is still open — but they are buttons rather than a drawing
+   so that arming them is a handler, not a rewrite. */
+.sf-titlebar-buttons {
+  display: flex;
+  flex: none;
+}
+.sf-titlebar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  block-size: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-inline-start: var(--slab-border) solid var(--color-ink-inverse);
+  background: none;
+  color: var(--color-ink-inverse);
+  cursor: pointer;
+}
+/* The plate is simply on, the way the menu rows answer — and the pair is taken
+   from this slab's own inks, the page's being the wrong way round on white. */
+.sf-titlebar-button:hover,
+.sf-titlebar-button:focus-visible {
+  background: var(--color-ink-inverse);
+  color: var(--color-bg-inverse);
+}
+
 /* ── the two slabs ────────────────────────────────────────────────
    The mark's slab is FILLED: the one light surface in the chrome, and the
    brand's stamp. Everything else is a FRAME — the page's own black, drawn
@@ -547,7 +620,12 @@ a {
 }
 
 .sf-masthead {
-  flex: none;
+  /* It hugs the mark and gives nothing up until the row genuinely runs out —
+     and then it is the first thing that gives, because on a 320-wide phone
+     something has to and everything in the window beside it is either a
+     control or a number. The mark scales inside the slab rather than being
+     cropped by it. */
+  flex: 0 1 auto;
   display: grid;
   min-block-size: 0;
   place-items: center;
@@ -585,6 +663,10 @@ a {
   display: block;
   width: auto;
   height: var(--logo-mark-height-sm);
+  /* Held inside its slab when the slab is the thing giving way: contain keeps
+     the brush's proportions instead of squashing them. */
+  max-inline-size: 100%;
+  object-fit: contain;
   opacity: 0.92;
   filter: invert(1);
   transition: opacity var(--duration-fast) var(--ease-out);
@@ -600,32 +682,37 @@ a {
   }
 }
 
-/* The cart says what it holds before it offers to open: the count and the
-   total on the upper row, the floor plan and the action on the lower one.
-   No rule between them — the frame is the only line the slab needs, and a
-   second one inside it would read as two boxes stacked. */
+/* The slab is a window: its name along the top, and one row under it holding
+   everything the chrome does. No rule between the two — the caption bar is
+   white, and that edge is already the only line the division needs. */
 .sf-slab--cart {
   flex: 1;
-  min-inline-size: 0;
+  /* Not 0: the row inside cannot shrink — the cart's group and the burger both
+     hold their size — so the slab asks for what they need and the mark's slab
+     is what makes way for it. The floor plan contributes nothing to that
+     figure, being a scroller. */
+  min-inline-size: min-content;
   display: grid;
-  /* Two rows of a known height, centred in what is left: the slack above and
-     below them then works out to --slab-pad, the same as at their sides. */
-  grid-template-rows: repeat(2, var(--control-height-sm));
-  align-content: center;
-  gap: var(--space-2);
+  /* The caption bar at a known height against the frame's top edge, and the
+     controls centred in everything left under it — so the slack below the row
+     works out to --slab-pad, the same as at its sides. */
+  grid-template-rows: var(--titlebar-height) 1fr;
 }
-.sf-slab-head {
-  display: flex;
+/* Below 640 the row says only that there is a cart and how much is in it.
+   The total is the first thing to go: a phone's window is barely wider than
+   the mark's slab standing beside it, and a total cut mid-figure reads worse
+   than no total at all — the count is what a header is checked for, and the
+   sum is one tap away, on the page the word leads to. */
+.sf-slab-count {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding-inline: var(--slab-pad);
-  /* A grid item will not shrink under its content unless it is told to, and
-     on the narrowest phone the total would otherwise push the row out past
-     the slab's own frame. The total ellipsises; nothing else gives. */
-  min-inline-size: 0;
+  flex: none;
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
 }
 .sf-slab-meta {
+  display: none;
   font-family: var(--font-mono);
   font-size: var(--text-base);
   letter-spacing: var(--tracking-wide);
@@ -643,7 +730,19 @@ a {
   align-items: center;
   gap: var(--space-4);
   padding-inline: var(--slab-pad);
-  min-inline-size: 0;
+}
+/* What the cart holds, and what prices it, as one statement at the end of the
+   row: the count, the total and the code read together rather than a row
+   apart. It is the group that is pushed to the end, not each control in turn,
+   which is what keeps the three of them touching — and the group never gives,
+   so the floor plan beside it, which is a scroller by design, is what takes
+   the squeeze. */
+.sf-slab-tail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+  margin-inline-start: auto;
 }
 .sf-slab-action {
   flex: none;
@@ -664,9 +763,6 @@ a {
   letter-spacing: var(--tracking-normal);
   text-transform: uppercase;
   cursor: pointer;
-  /* The room below carries its own inline padding, so the button takes the
-     same figure as a margin: the two words then start on one line. */
-  margin-inline-start: var(--space-3);
 }
 /* The burger is the navigation only while the floor plan is folded away —
    and it may never be the thing that gives when the row runs out of room. */
@@ -784,25 +880,49 @@ a {
   font-synthesis-weight: auto;
 }
 /* The chrome is one row of slabs at every width, so anything sticky clears
-   the same hairline and the same slab whatever the room row is doing.
+   the same hairline and the same slab whatever the room row is doing. The
+   caption bar rides inside the slab, so --header-height already carries it.
 
    The other two halves of the collapse — the policy plates and the menu
    panel — are toggled beside their own definitions further down, not here.
    Both are declared after this point in the file, and at equal specificity
    the later rule wins whether or not it sits in a media query. */
 :root {
+  /* On a phone the window keeps the slab's own inset around its one row of
+     controls and nothing more — the slack under the caption bar comes out at
+     --slab-pad, exactly the figure the row keeps from the frame at its sides.
+     The extra breath --slab-rows carries is room for a second row of controls
+     that a phone does not have, and on a small screen the chrome is a much
+     larger share of the glass than it is anywhere else. */
+  --slab-rows: calc(var(--titlebar-height) + var(--control-height-sm));
   --chrome-height: calc(var(--chrome-gap) * 2 + var(--header-height));
 }
-@media (min-width: 768px) {
+/* From 640 the window can carry the cart's total beside its count; under that
+   the count stands alone. The slab takes its full height back at the same
+   width — there is glass enough for it by then. */
+@media (min-width: 640px) {
+  :root {
+    --slab-rows: calc(var(--titlebar-height) + var(--control-height-sm) + var(--space-2));
+  }
+  .sf-slab-count {
+    display: none;
+  }
+  .sf-slab-meta {
+    display: block;
+  }
+}
+/* The room row and the burger now change over at the same width, and it is
+   the width at which the rooms fit WHOLE beside the cart's line — not the
+   width at which they first fit at all. Between 768 and 1024 they did fit at
+   all: the strip scrolled, and what a visitor actually saw was a room sliced
+   down the middle of its own word, hard against the cart. A room half-drawn
+   reads as a fault in the page rather than as an invitation to swipe, so
+   under 1024 the whole floor plan stays in the panel, where every room is
+   named in full and nothing is cut. */
+@media (min-width: 1024px) {
   .sf-nav {
     display: flex;
   }
-}
-/* The burger outlives the room row on purpose. From 768 the rooms are back on
-   the rule and it is redundant as a way INTO them — but the panel is also the
-   only place the policies and the colophon are set until the fixed strip takes
-   them at 1024. So the two overlap through the tablet range. */
-@media (min-width: 1024px) {
   .sf-menu-toggle {
     display: none;
   }
@@ -841,7 +961,7 @@ a {
   display: flex;
   align-items: center;
   height: var(--control-height);
-  border: var(--border-width) solid var(--color-border-strong);
+  border: 2px solid var(--color-border-strong);
 }
 /* The whole box takes the focus ring, not the field inside it — the border is
    the control as far as anyone looking at it is concerned. */
@@ -1250,11 +1370,11 @@ body:has(.sf-cover) {
    scrim keeps it legible over whatever the backdrop turns out to be. */
 .sf-gate-box {
   width: 100%;
-  border: var(--border-width) solid var(--color-border);
+  border: 4px solid var(--color-border);
   background: color-mix(in oklch, var(--color-bg) 72%, transparent);
 }
 .sf-gate-box > * + * {
-  border-top: var(--border-width) solid var(--color-border);
+  border-top: 4px solid var(--color-border);
 }
 /* No gap — the rows are plates, and they touch. */
 .sf-gate-nav {
@@ -1297,10 +1417,16 @@ body:has(.sf-cover) {
 .sf-gate-sub .sf-newsletter-input::placeholder {
   text-transform: uppercase;
 }
+/* The row is ruled into equal cells rather than packed left with a gap: the
+   marks are plates like the menu rows above them, and a plate owns its share
+   of the row. The count is fixed, not the number of links, so the cells stay
+   the same size — and the marks the same size with them — whether the site
+   carries two platforms or five. No padding: the plate has to reach the box's
+   border the way a menu row does. */
 .sf-gate-social {
-  display: flex;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  --gate-social-cells: 5;
+  display: grid;
+  grid-template-columns: repeat(var(--gate-social-cells), 1fr);
 }
 /* Set at the rows' own ink, not three steps under it. These are two more ways
    off this screen, standing in the same short list as the words above them —
@@ -1308,9 +1434,10 @@ body:has(.sf-cover) {
    as part of it. The marks are outlines in currentColor precisely so this is
    one declaration (see social-icons.tsx). */
 .sf-gate-social-link {
-  display: inline-flex;
-  width: var(--space-6);
-  height: var(--space-6);
+  display: grid;
+  place-items: center;
+  /* Square cells, so the division of the row sets the height of it too. */
+  aspect-ratio: 1;
   color: var(--color-ink-bright);
 }
 /* And they answer a pointer the way a row does — the plate is simply on, no
@@ -1321,9 +1448,11 @@ body:has(.sf-cover) {
   color: var(--color-highlight-ink);
   outline: none;
 }
+/* A share of the cell rather than a fixed size: the mark grows and shrinks
+   with the division of the row, and keeps its own margin inside the plate. */
 .sf-gate-social-link svg {
-  width: 100%;
-  height: 100%;
+  width: 60%;
+  height: 60%;
 }
 /* ── the small print ──────────────────────────────────────────────
    One bar along the bottom of the VIEWPORT holding both plates — the
@@ -1511,9 +1640,14 @@ body:has(.sf-cover) {
     min-height: var(--control-height-sm);
     font-size: var(--text-xs);
   }
-  .sf-gate-sub,
-  .sf-gate-social {
+  .sf-gate-sub {
     padding-block: var(--space-2);
+  }
+  /* The social row carries no padding to trim — it is the cells themselves
+     that have to give up height, so they stop being square. */
+  .sf-gate-social-link {
+    aspect-ratio: auto;
+    block-size: var(--control-height-sm);
   }
 }
 /* ── product grid + card ──────────────────────────────────────────── */
@@ -2260,11 +2394,11 @@ body:has(.sf-cover) {
   letter-spacing: var(--tracking-normal);
   text-transform: uppercase;
 }
-/* The currency sits where the cart's own button used to; it is a label with
-   a list behind it, so it takes only the room its longest code needs. */
+/* The currency closes the cart's line; it is a label with a list behind it,
+   so it takes only the room its longest code needs. The group it sits in is
+   what carries the row's auto margin — see .sf-slab-tail. */
 .sf-slab-currency {
   flex: none;
-  margin-inline-start: auto;
   inline-size: max-content;
 }
 

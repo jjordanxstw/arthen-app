@@ -14,6 +14,9 @@ export const copy = {
     search: "Search",
     lookbook: "Lookbook",
     skipToContent: "Skip to content",
+    /* What the caption bar says the chrome has open. Our own handle: a title
+       bar carrying anyone else's brand would be their mark on our chrome. */
+    windowTitle: "arthen_authentic.art",
   },
 
   lookbook: {
@@ -68,6 +71,8 @@ export const copy = {
     pageTitle: "Your cart",
     /** The masthead slab says what the cart holds before it leads to it. */
     items: (n: number) => (n === 1 ? "1 item" : `${n} items`),
+    /* The header's short form, for widths that cannot carry the total. */
+    count: (n: number) => `(${n})`,
     empty: "Sorry, your cart is empty",
     emptyCta: "Return to shop",
     remove: "remove",
@@ -293,6 +298,8 @@ export const copy = {
     pagination: "Pagination",
     mainNav: "Main navigation",
     gateNav: "Gate navigation",
+    minimise: "Minimise",
+    closeWindow: "Close window",
     rating: (n: number) => `${n} out of 5 stars`,
   },
 } as const
