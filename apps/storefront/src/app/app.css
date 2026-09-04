@@ -3603,6 +3603,14 @@ html[data-panel-locked] {
   letter-spacing: var(--tracking-widest);
   text-transform: lowercase;
 }
+/* Horizontal travel across the stage belongs to the gallery — that is the
+   swipe that turns to the next frame (see LookbookSplit). Everything else
+   stays the browser's: pan-y keeps the page scrolling under a finger that
+   started on the picture, and pinch-zoom keeps a garment worth looking at
+   closely worth looking at closely. */
+.sf-lookbook-stage {
+  touch-action: pan-y pinch-zoom;
+}
 .sf-lookbook-figure {
   margin: 0;
   position: relative;
