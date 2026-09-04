@@ -189,6 +189,51 @@ export const IconZoomIn = (p: IconProps) => (
   </Svg>
 )
 
+// ── Window controls, drawn in pixels ────────────────────────────────
+/**
+ * The caption bar's own trio, drawn on a grid instead of with the pen the rest
+ * of this file uses: 8×8 cells, filled, snapped to the device grid, so at a
+ * 16px icon every cell is exactly two pixels and no edge is ever softened.
+ * Chunky on purpose — this is the one place the chrome quotes an old desktop
+ * window, and a hairline glyph there would read as a different family.
+ */
+const Pixels = ({ size = 16, children, ...rest }: IconProps & { children: ReactNode }) => (
+  <svg
+    viewBox="0 0 8 8"
+    width={size}
+    height={size}
+    fill="currentColor"
+    shapeRendering="crispEdges"
+    aria-hidden="true"
+    focusable="false"
+    {...rest}
+  >
+    {children}
+  </svg>
+)
+
+/** One bar, low in the cell: the window folded down to its title. */
+export const IconWindowMinimise = (p: IconProps) => (
+  <Pixels {...p}>
+    <path d="M1 6h6v1H1z" />
+  </Pixels>
+)
+
+/** A window seen from outside — a caption bar twice the weight of its sides,
+    which is what tells this glyph apart from a plain square at 16px. */
+export const IconWindowMaximise = (p: IconProps) => (
+  <Pixels {...p}>
+    <path fillRule="evenodd" d="M1 1h6v6H1zm1 2v3h4V3z" />
+  </Pixels>
+)
+
+/** A cross stepped cell by cell, two cells wide where the arms meet. */
+export const IconWindowClose = (p: IconProps) => (
+  <Pixels {...p}>
+    <path d="M1 1h1v1H1zM6 1h1v1H6zM2 2h1v1H2zM5 2h1v1H5zM3 3h2v2H3zM2 5h1v1H2zM5 5h1v1H5zM1 6h1v1H1zM6 6h1v1H6z" />
+  </Pixels>
+)
+
 // ── Feature-row icons (contracts FEATURE_ICONS) ─────────────────────
 
 export const IconShipping = (p: IconProps) => (

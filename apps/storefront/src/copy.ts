@@ -299,6 +299,7 @@ export const copy = {
     mainNav: "Main navigation",
     gateNav: "Gate navigation",
     minimise: "Minimise",
+    maximise: "Maximise",
     closeWindow: "Close window",
     rating: (n: number) => `${n} out of 5 stars`,
   },

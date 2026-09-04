@@ -535,10 +535,18 @@ a {
   margin-block-start: var(--slab-border);
   margin-inline: var(--slab-border);
 }
-/* A filename, set exactly as it is written: no capitals, no extra tracking.
-   The bar itself gives up the slab's inset, but the name keeps it — less the
+/* A filename, set exactly as it is written: no capitals, and no tracking
+   beyond the pixel the embolden below costs. The bar itself gives up the slab's inset, but the name keeps it — less the
    line the plate is now held off the frame by, so the name still starts on
-   exactly the line the floor plan starts on underneath. */
+   exactly the line the floor plan starts on underneath.
+
+   It is doubled in weight to match the controls at the other end of the bar,
+   which are now pixel art laid down in two-pixel cells: a one-pixel stem left
+   the name the lighter half of a bar that should read as one drawing. W95FA
+   ships a single weight, so asking for bold only invites a smeared synthetic
+   one — the glyph is reprinted a pixel along instead, which is how a pixel
+   face is emboldened, and the tracking is opened by that same pixel so the
+   letters keep the gap the face was drawn with. */
 .sf-titlebar-name {
   display: flex;
   align-items: center;
@@ -547,16 +555,19 @@ a {
   font-size: var(--text-2xs);
   line-height: var(--leading-none);
   text-transform: none;
+  letter-spacing: 1px;
+  text-shadow: 1px 0 0 currentColor;
   color: var(--color-ink-inverse);
   /* The name is what gives when the glass is narrow; the controls never do. */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Two square cells at the end of the bar. They read as a window's controls
-   because they are square and because they are last — never because anything
-   about them is grey. The chrome's own heavy pen divides them off the plate:
-   one line up the front of each, the way a caption bar divides, rather than a
+/* Three square cells at the end of the bar — minimise, maximise, close. They
+   read as a window's controls because they are square, because they are last,
+   and because the glyphs inside them are drawn on a pixel grid; never because
+   anything about them is grey. The chrome's own heavy pen divides them off
+   the plate: one line up the front of each, the way a caption bar divides, rather than a
    box drawn inside a box.
 
    The resets are what the user agent would otherwise bring back on a button

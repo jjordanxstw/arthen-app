@@ -2,7 +2,14 @@
 
 import type { SiteView } from "@arthen/contracts"
 import { money } from "@arthen/core"
-import { IconClose, IconMenu, IconMinimise, Listbox } from "@arthen/ui"
+import {
+  IconClose,
+  IconMenu,
+  IconWindowClose,
+  IconWindowMaximise,
+  IconWindowMinimise,
+  Listbox,
+} from "@arthen/ui"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -56,8 +63,8 @@ function Wordmark({ brandName }: { brandName: string }) {
 
 /**
  * The chrome names itself the way an application window does: the slab's top
- * row is a white caption bar, the file it has open set at its left and the two
- * window controls hard against its right edge. It is INSIDE the frame rather
+ * row is a white caption bar, the file it has open set at its left and the
+ * three window controls hard against its right edge. It is INSIDE the frame rather
  * than above it, so the slab reads as one application window with its own
  * title — which is also why it hugs the frame on three sides instead of
  * keeping the inset every other row of the slab keeps.
@@ -65,6 +72,11 @@ function Wordmark({ brandName }: { brandName: string }) {
  * The controls are real buttons with nothing behind them yet: what a click
  * should do is still open. They are built as buttons rather than drawn as
  * decoration so that arming them later is a handler, not a rewrite.
+ *
+ * All three of a window's controls are here, and their glyphs are pixel art —
+ * an 8x8 grid of whole cells rather than the hairline pen the rest of the site
+ * draws with. It is the one quotation of an old desktop the chrome makes, and
+ * it only reads as one at full weight.
  */
 function TitleBar() {
   return (
@@ -72,10 +84,13 @@ function TitleBar() {
       <span className="sf-titlebar-name">{copy.nav.windowTitle}</span>
       <span className="sf-titlebar-buttons">
         <button type="button" className="sf-titlebar-button" aria-label={copy.a11y.minimise}>
-          <IconMinimise size={16} strokeWidth={2} />
+          <IconWindowMinimise size={16} />
+        </button>
+        <button type="button" className="sf-titlebar-button" aria-label={copy.a11y.maximise}>
+          <IconWindowMaximise size={16} />
         </button>
         <button type="button" className="sf-titlebar-button" aria-label={copy.a11y.closeWindow}>
-          <IconClose size={16} strokeWidth={2} />
+          <IconWindowClose size={16} />
         </button>
       </span>
     </div>
