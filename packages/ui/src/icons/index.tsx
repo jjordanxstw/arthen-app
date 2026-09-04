@@ -93,6 +93,14 @@ export const IconMinus = (p: IconProps) => (
   </Svg>
 )
 
+/* The caption bar's minimise: the rule sits on the FLOOR of the cell, which is
+   what makes it read as a window control rather than as IconMinus's subtract. */
+export const IconMinimise = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 17h12" />
+  </Svg>
+)
+
 export const IconCheck = (p: IconProps) => (
   <Svg {...p}>
     <path d="m5 13 4.5 4.5L19 7" />

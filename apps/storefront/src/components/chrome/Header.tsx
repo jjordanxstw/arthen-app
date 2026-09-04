@@ -2,7 +2,7 @@
 
 import type { SiteView } from "@arthen/contracts"
 import { money } from "@arthen/core"
-import { IconClose, IconMenu, Listbox } from "@arthen/ui"
+import { IconClose, IconMenu, IconMinimise, Listbox } from "@arthen/ui"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -55,6 +55,34 @@ function Wordmark({ brandName }: { brandName: string }) {
 }
 
 /**
+ * The chrome names itself the way an application window does: the slab's top
+ * row is a white caption bar, the file it has open set at its left and the two
+ * window controls hard against its right edge. It is INSIDE the frame rather
+ * than above it, so the slab reads as one application window with its own
+ * title — which is also why it hugs the frame on three sides instead of
+ * keeping the inset every other row of the slab keeps.
+ *
+ * The controls are real buttons with nothing behind them yet: what a click
+ * should do is still open. They are built as buttons rather than drawn as
+ * decoration so that arming them later is a handler, not a rewrite.
+ */
+function TitleBar() {
+  return (
+    <div className="sf-titlebar sf-slab--fill" data-hook="titlebar">
+      <span className="sf-titlebar-name">{copy.nav.windowTitle}</span>
+      <span className="sf-titlebar-buttons">
+        <button type="button" className="sf-titlebar-button" aria-label={copy.a11y.minimise}>
+          <IconMinimise size={16} strokeWidth={2} />
+        </button>
+        <button type="button" className="sf-titlebar-button" aria-label={copy.a11y.closeWindow}>
+          <IconClose size={16} strokeWidth={2} />
+        </button>
+      </span>
+    </div>
+  )
+}
+
+/**
  * The chrome, as a set of slabs: the mark in one, the cart in another, the
  * rooms in a third. They are white plates on a black page — the only light
  * surfaces in the chrome — laid out on the sheet's measure so a slab's edge
@@ -87,21 +115,11 @@ export function Header({ site, year }: { site: SiteView; year: number }) {
       <div className="sf-header-inner">
         <Wordmark brandName={site.brandName} />
 
-        {/* The cart leads to its own page on the upper row and says what it
-              holds beside it; the floor plan and the currency read along the
-              lower one. */}
+        {/* The window: its own name along the top, and one row under it
+              holding everything the chrome does — the floor plan from the
+              front of that row, the cart and the currency from the end. */}
         <div className="sf-slab--frame sf-slab--cart">
-          <div className="sf-slab-head">
-            {/* The cart is a room now, not a drawer: it leads to the page
-                  that opens the checkout flow rather than sliding a panel
-                  over the one you are on. */}
-            <Link href="/cart" className="sf-slab-action" onClick={closeMenu}>
-              {copy.cart.title}
-            </Link>
-            <span className="sf-slab-meta">
-              {copy.cart.items(cart.count)} · {price(money(cart.subtotalMinor, cart.currency))}
-            </span>
-          </div>
+          <TitleBar />
 
           <div className="sf-slab-foot">
             {/* The floor plan reads from the front of the row; below the
@@ -119,20 +137,41 @@ export function Header({ site, year }: { site: SiteView; year: number }) {
               ))}
             </nav>
 
-            {/* One currency ships, so the list holds one code. It is a real
-                  control rather than a label because the second currency is a
-                  data change, not a redesign. */}
-            <span className="ui-visually-hidden" id={CURRENCY_LABEL_ID}>
-              {copy.nav.currency}
-            </span>
-            <Listbox
-              id="header-currency"
-              className="sf-slab-currency"
-              labelledBy={CURRENCY_LABEL_ID}
-              value={cart.currency}
-              options={[{ value: cart.currency, label: cart.currency }]}
-              onChange={() => {}}
-            />
+            {/* What the cart holds now reads beside the control that prices
+                  it: the count, the total and the code are one statement, and
+                  holding them apart on a row of their own was the only reason
+                  the slab needed two rows of controls.
+
+                  The cart is a room, not a drawer: it leads to the page that
+                  opens the checkout flow rather than sliding a panel over the
+                  one you are on. */}
+            <div className="sf-slab-tail">
+              <Link href="/cart" className="sf-slab-action" onClick={closeMenu}>
+                {copy.cart.title}
+              </Link>
+              <span className="sf-slab-meta">
+                {copy.cart.items(cart.count)} · {price(money(cart.subtotalMinor, cart.currency))}
+              </span>
+              {/* The same fact, cut to what a phone's window can hold. Only
+                    ever one of the two is in the document at a width, so
+                    nothing is announced twice. */}
+              <span className="sf-slab-count">{copy.cart.count(cart.count)}</span>
+
+              {/* One currency ships, so the list holds one code. It is a real
+                    control rather than a label because the second currency is
+                    a data change, not a redesign. */}
+              <span className="ui-visually-hidden" id={CURRENCY_LABEL_ID}>
+                {copy.nav.currency}
+              </span>
+              <Listbox
+                id="header-currency"
+                className="sf-slab-currency"
+                labelledBy={CURRENCY_LABEL_ID}
+                value={cart.currency}
+                options={[{ value: cart.currency, label: cart.currency }]}
+                onChange={() => {}}
+              />
+            </div>
 
             <button
               type="button"

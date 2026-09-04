@@ -192,12 +192,17 @@
      Adjust these rather than editing component CSS. */
   --control-height: 2.75rem; /* inputs, buttons — 44px touch target */
   --control-height-sm: 2rem;
-  /* The masthead slab: two control rows, so the cart can say its own count
-     and total above the floor plan. Spelled out from its parts rather than
-     rounded to a figure, so the slack above and below the rows stays equal
-     to --slab-pad whichever of them is changed. */
-  --slab-rows: calc(var(--control-height-sm) * 2 + var(--space-2));
+  /* The masthead slab: the caption bar and one row of controls under it —
+     the cart's count and total read along that row now, beside the currency
+     that prices them. Spelled out from its parts rather than rounded to a
+     figure, so the slack under the row stays equal to --slab-pad whichever of
+     them is changed. */
+  --slab-rows: calc(var(--titlebar-height) + var(--control-height-sm) + var(--space-2));
   --header-height: calc(var(--slab-rows) + (var(--slab-pad) + var(--slab-border)) * 2);
+  /* The window's caption bar — the slab's own top row, which is why it is
+     declared above --slab-rows and counted in it. Short on purpose: the name
+     and the two controls are the only things that ever sit on it. */
+  --titlebar-height: 1.75rem;
   --subchrome-height: 3rem; /* the shop bar's band under the chrome */
   --smallprint-height: 2.5rem; /* the band the fixed plates own at the foot */
   /* What actually sits above the page — anything sticky measures off this.
