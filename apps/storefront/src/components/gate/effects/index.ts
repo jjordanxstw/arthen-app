@@ -1,10 +1,13 @@
 /**
  * The gate effect registry.
  *
- * One entry, and it is empty on purpose — the background animation has not
- * been designed yet. The registry shape is kept rather than collapsed into a
- * bare import so adding the next effect stays a one-line change, and so the
- * lazy `import()` keeps whatever it grows into off the first load.
+ * Two rooms the gate can open on, each a lazy `import()` so only the one that
+ * mounts is ever downloaded. Which one ships is `DEFAULT_GATE_EFFECT` below —
+ * one line, deliberately, because the admin's gate control is an on/off switch
+ * (`bloom | none`) and teaching it to name a room would mean widening a schema
+ * in `packages/contracts` that seeded rows already depend on. Outside
+ * production `?scene=` picks either one, so both can be looked at without
+ * touching this file.
  */
 
 import type { GateEffectFactory } from "./types"
@@ -18,19 +21,24 @@ export interface GateEffectEntry {
 
 export const GATE_EFFECTS: readonly GateEffectEntry[] = [
   {
-    id: "backdrop",
-    label: "Backdrop",
-    labelTh: "ฉากหลัง",
-    load: () => import("./backdrop"),
+    id: "studio",
+    label: "Painter's bedroom",
+    labelTh: "ห้องนอนที่วาดรูป",
+    load: () => import("./studio"),
+  },
+  {
+    id: "bar",
+    label: "Late bar",
+    labelTh: "บาร์กลางคืน",
+    load: () => import("./bar"),
   },
 ]
 
-export const DEFAULT_GATE_EFFECT = "backdrop"
+export const DEFAULT_GATE_EFFECT = "studio"
 
 /**
- * Falls back to the first entry, which is also the only entry — so a stale id
- * left in a returning visitor's storage resolves to the backdrop rather than
- * to nothing, and no migration is needed.
+ * Falls back to the first entry, so an id from anywhere — a stale URL, a
+ * future stored preference — resolves to a room rather than to nothing.
  */
 export function findEffect(id: string | null | undefined): GateEffectEntry {
   const found = id ? GATE_EFFECTS.find((entry) => entry.id === id) : undefined

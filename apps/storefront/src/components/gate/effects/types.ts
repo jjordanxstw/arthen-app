@@ -47,4 +47,14 @@ export interface GateEffect {
   dispose?(): void
 }
 
-export type GateEffectFactory = () => GateEffect
+/** Knobs an effect accepts at creation; all optional, all with a default. */
+export interface GateEffectOptions {
+  /** How the frame is quantised: graded colour (the default), or three token tones. */
+  mode?: "mono" | "color"
+  /** Hold the loop at this second instead of running — the frame-by-frame harness. */
+  freezeAtSec?: number
+  /** Stamp a frame counter on the canvas so a screenshot can wait for a real frame. */
+  debug?: boolean
+}
+
+export type GateEffectFactory = (options?: GateEffectOptions) => GateEffect
