@@ -14,6 +14,15 @@ export {
   Textarea,
   type TextareaProps,
 } from "./primitives/input"
+export {
+  Listbox,
+  type ListboxKeyResult,
+  type ListboxKeyState,
+  type ListboxOption,
+  type ListboxProps,
+  listboxKeydown,
+  typeaheadIndex,
+} from "./primitives/listbox"
 export { Skeleton, type SkeletonProps, SkeletonText } from "./primitives/skeleton"
 export { Toaster, type ToastMessage, toast } from "./primitives/toast"
 export { VisuallyHidden } from "./primitives/visually-hidden"

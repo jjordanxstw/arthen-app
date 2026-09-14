@@ -1,11 +1,12 @@
 import type { ReactNode } from "react"
-import { Footer } from "@/components/chrome/Footer"
 import { Header } from "@/components/chrome/Header"
-import { PageTransition } from "@/components/PageTransition"
+import { Leaf } from "@/components/chrome/Leaf"
+import { SmallPrint } from "@/components/chrome/SmallPrint"
+import { GrainOverlay } from "@/components/fx/GrainOverlay"
 import { copy } from "@/copy"
 import { getSite } from "@/lib/site"
 
-/** Standard chrome: skip link, header, page transition, footer. */
+/** The binding: skip link, masthead, the leaf that turns, the small print. */
 export default async function SiteLayout({ children }: { children: ReactNode }) {
   const site = await getSite()
   return (
@@ -13,11 +14,12 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <a className="sf-skip-link" href="#main">
         {copy.nav.skipToContent}
       </a>
-      <Header site={site} />
-      <main id="main" className="sf-main">
-        <PageTransition>{children}</PageTransition>
-      </main>
-      <Footer site={site} />
+      {/* The clock is read here, on the server, so the menu's colophon cannot
+          disagree with the small print's after hydration. */}
+      <Header site={site} year={new Date().getFullYear()} />
+      <Leaf>{children}</Leaf>
+      <SmallPrint site={site} />
+      <GrainOverlay />
     </>
   )
 }

@@ -292,6 +292,7 @@ export async function createCollection(db: Db, input: CollectionUpsert) {
       name: input.name,
       description: input.description,
       heroR2Key: input.heroKey,
+      releasedAt: input.releasedAt,
       isActive: input.isActive,
       sortOrder: input.sortOrder,
       seoTitle: input.seoTitle,
@@ -309,6 +310,7 @@ export async function updateCollection(db: Db, id: string, input: CollectionUpse
       name: input.name,
       description: input.description,
       heroR2Key: input.heroKey,
+      releasedAt: input.releasedAt,
       isActive: input.isActive,
       sortOrder: input.sortOrder,
       seoTitle: input.seoTitle,
@@ -506,6 +508,7 @@ export async function updateSiteSettings(db: Db, patch: Record<string, unknown>)
     shippingNote: "shippingNote",
     dbdBadgeKey: "dbdBadgeR2Key",
     dbdBadgeUrl: "dbdBadgeUrl",
+    listingViews: "listingViews",
   }
   for (const [key, value] of Object.entries(patch)) {
     const column = columnByKey[key]

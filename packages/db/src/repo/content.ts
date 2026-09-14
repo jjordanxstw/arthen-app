@@ -1,15 +1,19 @@
 import {
+  DEFAULT_LISTING_VIEWS,
   type FaqItemView,
   type HomeSectionType,
   homeSectionContentSchemas,
+  listingViewSchema,
   type PageView,
   type ResolvedHomeSection,
   type ReviewView,
   type SiteView,
 } from "@arthen/contracts"
 import { and, asc, desc, eq } from "drizzle-orm"
+import { z } from "zod"
 import type { DbLike } from "../client"
 import { faqItems, homeSections, pages, reviews, siteSettings } from "../schema"
+import type { ListingViewJson } from "../schema/content"
 import { getCardsBySlugs, listProductCards } from "./catalog"
 
 // ── Site settings ───────────────────────────────────────────────────
@@ -44,11 +48,20 @@ export function toSiteView(
         : null,
     nav: [
       { label: "Shop", href: "/collections/all" },
-      { label: "Collections", href: "/collections" },
       { label: "About", href: "/pages/about" },
       { label: "Order Tracking", href: "/order" },
     ],
+    // A row saved before the column existed, or emptied by hand, would leave
+    // the shop with a dropdown that lists nothing — fall back instead.
+    listingViews:
+      row.listingViews.length > 0 ? listingViewsFromRow(row.listingViews) : DEFAULT_LISTING_VIEWS,
   }
+}
+
+/** The column is jsonb, so it is trusted only as far as its shape. */
+function listingViewsFromRow(rows: ListingViewJson[]): SiteView["listingViews"] {
+  const parsed = z.array(listingViewSchema).min(1).safeParse(rows)
+  return parsed.success ? parsed.data : DEFAULT_LISTING_VIEWS
 }
 
 // ── Home sections ───────────────────────────────────────────────────

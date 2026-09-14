@@ -1,7 +1,21 @@
-import { Button, Skeleton } from "@arthen/ui"
 import { useQuery } from "@tanstack/react-query"
+import type { ColumnDef } from "@tanstack/react-table"
+import { Download, Users } from "lucide-react"
 import { useState } from "react"
-import { LoadError, Pagination, ScreenHeader } from "@/components/shared"
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  DataTable,
+  MeterRow,
+  PageHeader,
+  Pagination,
+  QueryView,
+  Skeleton,
+  StatCard,
+  TableSkeleton,
+} from "@/components/ui"
 import { copy } from "@/copy"
 import { api, downloadCsv } from "@/lib/api"
 import { formatDateTime } from "@/lib/format"
@@ -25,6 +39,50 @@ interface WaitlistResponse {
   distribution: { size: string | null; count: number }[]
 }
 
+const Muted = ({ value }: { value: string | null }) => (
+  <span className="muted">{value ?? copy.common.none}</span>
+)
+
+const COLUMNS: ColumnDef<WaitlistRow, unknown>[] = [
+  { id: "email", header: copy.waitlist.email, accessorKey: "email" },
+  {
+    id: "size",
+    header: copy.waitlist.size,
+    accessorFn: (row) => row.interestedSize ?? "",
+    cell: ({ row }) => row.original.interestedSize ?? <Muted value={null} />,
+  },
+  {
+    id: "fit",
+    header: copy.waitlist.fit,
+    accessorFn: (row) => row.heightCm ?? 0,
+    cell: ({ row }) => (
+      <span className="muted num">
+        {row.original.heightCm ?? copy.common.none} cm / {row.original.weightKg ?? copy.common.none}{" "}
+        kg
+      </span>
+    ),
+  },
+  {
+    id: "lineId",
+    header: copy.waitlist.line,
+    accessorFn: (row) => row.lineId ?? "",
+    cell: ({ row }) => <Muted value={row.original.lineId} />,
+  },
+  {
+    id: "source",
+    header: copy.waitlist.source,
+    accessorFn: (row) => row.source ?? "",
+    cell: ({ row }) => <Muted value={row.original.source} />,
+  },
+  {
+    id: "createdAt",
+    header: copy.waitlist.joined,
+    accessorKey: "createdAt",
+    cell: ({ row }) => <span className="muted">{formatDateTime(row.original.createdAt)}</span>,
+    meta: { className: "shrink" },
+  },
+]
+
 export function WaitlistScreen() {
   const [page, setPage] = useState(1)
   const waitlist = useQuery({
@@ -33,85 +91,81 @@ export function WaitlistScreen() {
   })
 
   return (
-    <div className="adm-screen" data-hook="waitlist">
-      <ScreenHeader title={copy.waitlist.title}>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => downloadCsv("/v1/admin/waitlist/export.csv", "waitlist.csv")}
-        >
-          {copy.common.exportCsv}
-        </Button>
-      </ScreenHeader>
+    <div className="screen" data-hook="waitlist">
+      <PageHeader
+        title={copy.waitlist.title}
+        description={copy.waitlist.subtitle}
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => downloadCsv("/v1/admin/waitlist/export.csv", "waitlist.csv")}
+          >
+            <Download />
+            {copy.common.exportCsv}
+          </Button>
+        }
+      />
 
-      {waitlist.isPending ? (
-        <Skeleton height="16rem" />
-      ) : waitlist.isError ? (
-        <LoadError retry={() => waitlist.refetch()} />
-      ) : (
-        <>
-          <section className="adm-panel" aria-label={copy.waitlist.distribution}>
-            <h2 className="adm-panel-title">{copy.waitlist.distribution}</h2>
-            {/* Single-hue magnitude bars; identity from row labels, values direct-labeled. */}
-            <table className="adm-size-meters">
-              <tbody>
-                {waitlist.data.distribution.map((bucket) => {
-                  const max = Math.max(...waitlist.data.distribution.map((b) => b.count), 1)
-                  const percent = Math.round((bucket.count / max) * 100)
-                  return (
-                    <tr key={bucket.size ?? "none"}>
-                      <th scope="row" className="adm-size-meters-label">
-                        {bucket.size ?? copy.common.none}
-                      </th>
-                      <td className="adm-size-meters-bar">
-                        <div className="adm-meter">
-                          <span className="adm-meter-fill" style={{ width: `${percent}%` }} />
-                        </div>
-                      </td>
-                      <td className="adm-size-meters-value">{bucket.count}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </section>
+      <QueryView query={waitlist} skeleton={<WaitlistSkeleton />}>
+        {(data) => (
+          <>
+            <div className="waitlist-top">
+              <StatCard label={copy.waitlist.total} value={data.total} icon={<Users />} />
+              <Card aria-label={copy.waitlist.distribution}>
+                <CardHeader title={copy.waitlist.distribution} />
+                <CardContent>
+                  <SizeMeters rows={data.distribution} />
+                </CardContent>
+              </Card>
+            </div>
 
-          <div className="adm-table-wrap">
-            <table className="adm-table">
-              <thead>
-                <tr>
-                  <th scope="col">{copy.waitlist.email}</th>
-                  <th scope="col">{copy.waitlist.size}</th>
-                  <th scope="col">{copy.waitlist.fit}</th>
-                  <th scope="col">LINE</th>
-                  <th scope="col">{copy.waitlist.source}</th>
-                  <th scope="col">{copy.waitlist.joined}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {waitlist.data.items.map((row) => (
-                  <tr key={row.id}>
-                    <td>{row.email}</td>
-                    <td>{row.interestedSize ?? copy.common.none}</td>
-                    <td className="adm-muted">
-                      {row.heightCm ?? "—"} cm / {row.weightKg ?? "—"} kg
-                    </td>
-                    <td className="adm-muted">{row.lineId ?? copy.common.none}</td>
-                    <td className="adm-muted">{row.source ?? copy.common.none}</td>
-                    <td>{formatDateTime(row.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            page={waitlist.data.page}
-            pageSize={waitlist.data.pageSize}
-            total={waitlist.data.total}
-            onPage={setPage}
-          />
-        </>
-      )}
+            <DataTable
+              columns={COLUMNS}
+              data={data.items}
+              getRowId={(row) => row.id}
+              sortable
+              emptyMessage={copy.waitlist.empty}
+            />
+            <Pagination
+              page={data.page}
+              pageSize={data.pageSize}
+              total={data.total}
+              onPage={setPage}
+            />
+          </>
+        )}
+      </QueryView>
+    </div>
+  )
+}
+
+/* Single-hue magnitude meters: identity from the row label, value beside the bar. */
+function SizeMeters({ rows }: { rows: WaitlistResponse["distribution"] }) {
+  if (rows.length === 0) return <p className="muted">{copy.common.emptyTable}</p>
+  const max = Math.max(...rows.map((bucket) => bucket.count), 1)
+  return (
+    <div className="meters">
+      {rows.map((bucket) => (
+        <MeterRow
+          key={bucket.size ?? "none"}
+          label={bucket.size ?? copy.common.none}
+          value={bucket.count}
+          max={max}
+          display={bucket.count}
+        />
+      ))}
+    </div>
+  )
+}
+
+function WaitlistSkeleton() {
+  return (
+    <div className="screen" aria-busy="true">
+      <div className="waitlist-top">
+        <Skeleton height="6.5rem" />
+        <Skeleton height="12rem" />
+      </div>
+      <TableSkeleton rows={8} columns={6} />
     </div>
   )
 }

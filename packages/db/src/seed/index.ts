@@ -225,6 +225,7 @@ async function main(): Promise<void> {
       name: collection.name,
       description: collection.description,
       heroR2Key: collection.heroKey,
+      releasedAt: collection.releasedAt,
       isActive: true,
       sortOrder: 0,
       seoTitle: collection.seoTitle,
@@ -236,24 +237,12 @@ async function main(): Promise<void> {
   await db.insert(collectionProducts).values({ collectionId, productId, sortOrder: 0 })
 
   // ── Home sections (ordered) ───────────────────────────────────────
+  // The cover is the gate and nothing else — one screen, the way a game opens
+  // on its menu. Every other section type still ships (component, contract and
+  // admin editor alike); they are simply not placed here, so any of them can be
+  // added back from admin → Homepage without writing code.
   await db.insert(homeSections).values(
-    (
-      [
-        ["gate", homeContent.gate],
-        ["marquee", {}],
-        ["hero", homeContent.hero],
-        [
-          "product_grid",
-          { title: homeContent.gridTitle, collectionSlug: collection.slug, limit: 8 },
-        ],
-        ["feature_row", homeContent.featureRow],
-        ["editorial", homeContent.editorial],
-        ["image_banner", homeContent.imageBanner],
-        ["faq", { title: homeContent.faqTitle, limit: 6 }],
-        ["reviews", { title: homeContent.reviewsTitle, featuredOnly: true, limit: 6 }],
-        ["newsletter", homeContent.newsletter],
-      ] as const
-    ).map(([type, content], position) => ({
+    ([["gate", homeContent.gate]] as const).map(([type, content], position) => ({
       type,
       content: content as Record<string, unknown>,
       position,

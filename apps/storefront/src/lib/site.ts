@@ -1,4 +1,4 @@
-import type { SiteView } from "@arthen/contracts"
+import { DEFAULT_LISTING_VIEWS, type SiteView } from "@arthen/contracts"
 import { unstable_rethrow } from "next/navigation"
 import { cache } from "react"
 import { copy } from "@/copy"
@@ -15,10 +15,10 @@ const FALLBACK_SITE: SiteView = {
   dbdBadge: null,
   nav: [
     { label: "Shop", href: "/collections/all" },
-    { label: "Collections", href: "/collections" },
     { label: "About", href: "/pages/about" },
     { label: "Order Tracking", href: "/order" },
   ],
+  listingViews: DEFAULT_LISTING_VIEWS,
 }
 
 /**

@@ -1,34 +1,25 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router"
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+} from "@tanstack/react-router"
 import { z } from "zod"
+import { NotFound } from "./components/NotFound"
 import { Shell } from "./components/Shell"
-import { AuditScreen } from "./screens/audit"
-import { CollectionsScreen } from "./screens/collections"
-import { DashboardScreen } from "./screens/dashboard"
-import { FaqScreen } from "./screens/faq"
-import { HomepageScreen } from "./screens/homepage"
-import { InventoryScreen } from "./screens/inventory"
-import { MediaScreen } from "./screens/media"
-import { OrdersScreen } from "./screens/orders"
-import { PagesScreen } from "./screens/pages"
-import { ProductEditorScreen } from "./screens/product-editor"
-import { ProductsScreen } from "./screens/products"
-import { ReviewsScreen } from "./screens/reviews"
-import { SettingsScreen } from "./screens/settings"
-import { WaitlistScreen } from "./screens/waitlist"
+import { Skeleton } from "./components/ui"
 
-const rootRoute = createRootRoute({ component: Shell })
+const rootRoute = createRootRoute({ component: Shell, notFoundComponent: NotFound })
 
-const route = <TPath extends string>(
-  path: TPath,
-  component: () => React.ReactElement,
-  validateSearch?: (search: Record<string, unknown>) => Record<string, unknown>,
-) =>
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path,
-    component,
-    ...(validateSearch ? { validateSearch } : {}),
-  })
+/** Shown only when a screen's chunk takes longer than `defaultPendingMs` to arrive. */
+function ScreenPending() {
+  return (
+    <div className="screen" aria-busy="true">
+      <Skeleton width="20rem" height="2rem" />
+      <Skeleton height="24rem" />
+    </div>
+  )
+}
 
 export const ordersSearchSchema = z.object({
   status: z.string().optional(),
@@ -40,29 +31,79 @@ export const ordersSearchSchema = z.object({
 })
 export type OrdersSearch = z.infer<typeof ordersSearchSchema>
 
-const dashboardRoute = route("/", DashboardScreen)
+// Every screen is its own chunk, so the shell arrives first and editors that
+// pull in heavier code (markdown, QR, drag-and-drop) load only when opened.
+const dashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  component: lazyRouteComponent(() => import("./screens/dashboard"), "DashboardScreen"),
+})
 const ordersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/orders",
-  component: OrdersScreen,
-  validateSearch: (search) => ordersSearchSchema.parse(search),
+  component: lazyRouteComponent(() => import("./screens/orders"), "OrdersScreen"),
+  validateSearch: ordersSearchSchema,
 })
-const productsRoute = route("/products", ProductsScreen)
+const productsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/products",
+  component: lazyRouteComponent(() => import("./screens/products"), "ProductsScreen"),
+})
 const productEditorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/products/$productId",
-  component: ProductEditorScreen,
+  component: lazyRouteComponent(() => import("./screens/product-editor"), "ProductEditorScreen"),
 })
-const collectionsRoute = route("/collections", CollectionsScreen)
-const inventoryRoute = route("/inventory", InventoryScreen)
-const homepageRoute = route("/homepage", HomepageScreen)
-const pagesRoute = route("/pages", PagesScreen)
-const faqRoute = route("/faq", FaqScreen)
-const reviewsRoute = route("/reviews", ReviewsScreen)
-const settingsRoute = route("/settings", SettingsScreen)
-const mediaRoute = route("/media", MediaScreen)
-const waitlistRoute = route("/waitlist", WaitlistScreen)
-const auditRoute = route("/audit", AuditScreen)
+const collectionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/collections",
+  component: lazyRouteComponent(() => import("./screens/collections"), "CollectionsScreen"),
+})
+const inventoryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/inventory",
+  component: lazyRouteComponent(() => import("./screens/inventory"), "InventoryScreen"),
+})
+const homepageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/homepage",
+  component: lazyRouteComponent(() => import("./screens/homepage"), "HomepageScreen"),
+})
+const pagesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/pages",
+  component: lazyRouteComponent(() => import("./screens/pages"), "PagesScreen"),
+})
+const faqRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/faq",
+  component: lazyRouteComponent(() => import("./screens/faq"), "FaqScreen"),
+})
+const reviewsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reviews",
+  component: lazyRouteComponent(() => import("./screens/reviews"), "ReviewsScreen"),
+})
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings",
+  component: lazyRouteComponent(() => import("./screens/settings"), "SettingsScreen"),
+})
+const mediaRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/media",
+  component: lazyRouteComponent(() => import("./screens/media"), "MediaScreen"),
+})
+const waitlistRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/waitlist",
+  component: lazyRouteComponent(() => import("./screens/waitlist"), "WaitlistScreen"),
+})
+const auditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/audit",
+  component: lazyRouteComponent(() => import("./screens/audit"), "AuditScreen"),
+})
 
 const routeTree = rootRoute.addChildren([
   dashboardRoute,
@@ -81,7 +122,12 @@ const routeTree = rootRoute.addChildren([
   auditRoute,
 ])
 
-export const router = createRouter({ routeTree, defaultPreload: "intent" })
+export const router = createRouter({
+  routeTree,
+  defaultPreload: "intent",
+  defaultPendingComponent: ScreenPending,
+  defaultPendingMs: 300,
+})
 
 declare module "@tanstack/react-router" {
   interface Register {

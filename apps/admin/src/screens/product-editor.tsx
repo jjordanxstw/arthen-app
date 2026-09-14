@@ -1,24 +1,46 @@
 import type { SizeChart } from "@arthen/contracts"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Link, useNavigate, useParams } from "@tanstack/react-router"
+import { Plus, Save, Trash } from "lucide-react"
+import { useEffect, useState } from "react"
+import { MediaPicker } from "@/components/MediaPicker"
 import {
+  Badge,
+  type BadgeTone,
   Button,
+  Card,
+  CardContent,
+  CardHeader,
   Checkbox,
+  ConfirmButton,
+  DatePicker,
+  DateTimePicker,
   Field,
-  IconClose,
+  FormRow,
   Input,
+  LoadError,
+  PageHeader,
   Select,
   Skeleton,
+  SortableList,
+  Switch,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
   Textarea,
   toast,
-} from "@arthen/ui"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useNavigate, useParams } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
-import { MediaPicker, type MediaRow } from "@/components/MediaPicker"
-import { ConfirmButton, LoadError, ScreenHeader, SortableList } from "@/components/shared"
+} from "@/components/ui"
 import { copy } from "@/copy"
+import { useHotkey } from "@/hooks/use-hotkey"
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import { api } from "@/lib/api"
 import { minorToBaht, parseBahtToMinor } from "@/lib/format"
 import { mediaUrl } from "@/lib/image"
+import { type MediaRow, productsQuery } from "@/queries"
 
 interface VariantRow {
   id: string
@@ -44,6 +66,9 @@ interface ImageRow {
   variantColor: string | null
 }
 
+type ProductStatus = "draft" | "active" | "archived"
+type SellingMode = "preorder" | "stocked"
+
 interface ProductPayloadRow {
   product: {
     id: string
@@ -54,8 +79,8 @@ interface ProductPayloadRow {
     story: string | null
     material: string | null
     careInstructions: string | null
-    sellingMode: "preorder" | "stocked"
-    status: "draft" | "active" | "archived"
+    sellingMode: SellingMode
+    status: ProductStatus
     currency: string
     priceMinor: number
     compareAtMinor: number | null
@@ -82,8 +107,8 @@ interface FormState {
   story: string
   material: string
   careInstructions: string
-  sellingMode: "preorder" | "stocked"
-  status: "draft" | "active" | "archived"
+  sellingMode: SellingMode
+  status: ProductStatus
   price: string
   compareAt: string
   shipping: string
@@ -120,49 +145,103 @@ const EMPTY_FORM: FormState = {
   sizeChart: null,
 }
 
+const STATUS_TONE: Record<ProductStatus, BadgeTone> = {
+  draft: "neutral",
+  active: "success",
+  archived: "danger",
+}
+
+const STATUS_OPTIONS = [
+  { value: "draft", label: copy.common.draft },
+  { value: "active", label: copy.common.published },
+  { value: "archived", label: copy.products.archive },
+]
+const MODE_OPTIONS = [
+  { value: "preorder", label: copy.products.preorder },
+  { value: "stocked", label: copy.products.stocked },
+]
+
 const toLocalInput = (iso: string | null): string => (iso ? iso.slice(0, 16) : "")
 const fromLocalInput = (value: string): string | null =>
   value ? new Date(value).toISOString() : null
+const digitsOnly = (value: string) => value.replace(/\D/g, "")
+
+const toForm = (p: ProductPayloadRow["product"]): FormState => ({
+  slug: p.slug,
+  name: p.name,
+  subtitle: p.subtitle ?? "",
+  description: p.description,
+  story: p.story ?? "",
+  material: p.material ?? "",
+  careInstructions: p.careInstructions ?? "",
+  sellingMode: p.sellingMode,
+  status: p.status,
+  price: minorToBaht(p.priceMinor),
+  compareAt: minorToBaht(p.compareAtMinor),
+  shipping: minorToBaht(p.shippingMinor),
+  preorderOpensAt: toLocalInput(p.preorderOpensAt),
+  preorderClosesAt: toLocalInput(p.preorderClosesAt),
+  estimatedShipDate: p.estimatedShipDate ?? "",
+  minQuantity: p.minQuantity !== null ? String(p.minQuantity) : "",
+  isFeatured: p.isFeatured,
+  seoTitle: p.seoTitle ?? "",
+  seoDescription: p.seoDescription ?? "",
+  sizeChart: p.sizeChart,
+})
 
 export function ProductEditorScreen() {
   const { productId } = useParams({ from: "/products/$productId" })
   const isNew = productId === "new"
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-
   const existing = useQuery({
     queryKey: ["admin-product", productId],
     queryFn: () => api.get<ProductPayloadRow>(`/v1/admin/products/${productId}`),
     enabled: !isNew,
   })
 
-  const [form, setForm] = useState<FormState>(EMPTY_FORM)
-  useEffect(() => {
-    const p = existing.data?.product
-    if (!p) return
-    setForm({
-      slug: p.slug,
-      name: p.name,
-      subtitle: p.subtitle ?? "",
-      description: p.description,
-      story: p.story ?? "",
-      material: p.material ?? "",
-      careInstructions: p.careInstructions ?? "",
-      sellingMode: p.sellingMode,
-      status: p.status,
-      price: minorToBaht(p.priceMinor),
-      compareAt: minorToBaht(p.compareAtMinor),
-      shipping: minorToBaht(p.shippingMinor),
-      preorderOpensAt: toLocalInput(p.preorderOpensAt),
-      preorderClosesAt: toLocalInput(p.preorderClosesAt),
-      estimatedShipDate: p.estimatedShipDate ?? "",
-      minQuantity: p.minQuantity !== null ? String(p.minQuantity) : "",
-      isFeatured: p.isFeatured,
-      seoTitle: p.seoTitle ?? "",
-      seoDescription: p.seoDescription ?? "",
-      sizeChart: p.sizeChart,
-    })
-  }, [existing.data])
+  if (!isNew && existing.isPending) {
+    return (
+      <div className="screen" aria-busy="true">
+        <Skeleton width="20rem" height="2rem" />
+        <div className="editor">
+          <Skeleton height="28rem" />
+          <Skeleton height="20rem" />
+        </div>
+      </div>
+    )
+  }
+  if (!isNew && existing.isError) {
+    return (
+      <div className="screen">
+        <LoadError retry={() => existing.refetch()} />
+      </div>
+    )
+  }
+  // Keyed by id so navigating between products (or from "new") resets the form.
+  return <ProductEditor key={productId} productId={productId} initial={existing.data ?? null} />
+}
+
+function ProductEditor({
+  productId,
+  initial,
+}: {
+  productId: string
+  initial: ProductPayloadRow | null
+}) {
+  const isNew = initial === null
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  // The form is the operator's working copy: it starts from the server row and
+  // only the baseline moves on save, so a refetch never clobbers their edits.
+  const [baseline, setBaseline] = useState<FormState>(() =>
+    initial ? toForm(initial.product) : EMPTY_FORM,
+  )
+  const [form, setForm] = useState<FormState>(baseline)
+  const dirty = JSON.stringify(form) !== JSON.stringify(baseline)
+  useUnsavedChanges(dirty)
+
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+    setForm((current) => ({ ...current, [key]: value }))
 
   const save = useMutation({
     mutationFn: () => {
@@ -187,7 +266,7 @@ export function ProductEditorScreen() {
         preorderClosesAt: fromLocalInput(form.preorderClosesAt),
         estimatedShipDate: form.estimatedShipDate || null,
         minQuantity: form.minQuantity ? Number(form.minQuantity) : null,
-        sortOrder: existing.data?.product.sortOrder ?? 0,
+        sortOrder: initial?.product.sortOrder ?? 0,
         isFeatured: form.isFeatured,
         seoTitle: form.seoTitle || null,
         seoDescription: form.seoDescription || null,
@@ -198,262 +277,226 @@ export function ProductEditorScreen() {
     },
     onSuccess: (row) => {
       toast(copy.common.saved)
-      queryClient.invalidateQueries({ queryKey: ["admin-products"] })
+      setBaseline(form)
+      queryClient.invalidateQueries(productsQuery)
       queryClient.invalidateQueries({ queryKey: ["admin-product"] })
       if (isNew) navigate({ to: "/products/$productId", params: { productId: row.id } })
     },
     onError: (error) => toast(error.message, "error"),
   })
 
-  if (!isNew && existing.isPending) {
-    return (
-      <div className="adm-screen" aria-busy="true">
-        <Skeleton width="20rem" height="2rem" />
-        <Skeleton height="24rem" />
-      </div>
-    )
-  }
-  if (!isNew && existing.isError) {
-    return (
-      <div className="adm-screen">
-        <LoadError retry={() => existing.refetch()} />
-      </div>
-    )
-  }
-
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
-    setForm((current) => ({ ...current, [key]: value }))
+  const canSave = (dirty || isNew) && !save.isPending
+  useHotkey("s", () => canSave && save.mutate(), { mod: true })
 
   return (
-    <div className="adm-screen" data-hook="product-editor">
-      <ScreenHeader title={isNew ? copy.products.newProduct : form.name || copy.products.title}>
-        <Button loading={save.isPending} onClick={() => save.mutate()}>
-          {copy.common.save}
-        </Button>
-      </ScreenHeader>
+    <div className="screen" data-hook="product-editor">
+      <PageHeader
+        back={<Link to="/products">{copy.common.backTo(copy.products.title)}</Link>}
+        title={isNew ? copy.products.newProduct : form.name || copy.products.editProduct}
+        meta={
+          dirty ? (
+            <Badge tone="warn" dot>
+              {copy.common.unsavedChanges}
+            </Badge>
+          ) : initial ? (
+            <Badge tone={STATUS_TONE[initial.product.status]} dot>
+              {copy.products.statusBadge[initial.product.status]}
+            </Badge>
+          ) : null
+        }
+        actions={
+          <Button disabled={!canSave} loading={save.isPending} onClick={() => save.mutate()}>
+            <Save />
+            {copy.common.save}
+          </Button>
+        }
+      />
 
-      <div className="adm-editor-grid">
-        <section className="adm-panel adm-form">
-          <Field label={copy.products.name} required>
-            {(props) => (
-              <Input {...props} value={form.name} onChange={(e) => set("name", e.target.value)} />
-            )}
-          </Field>
-          <div className="adm-form-row">
-            <Field label={copy.products.slug} required>
-              {(props) => (
-                <Input {...props} value={form.slug} onChange={(e) => set("slug", e.target.value)} />
-              )}
-            </Field>
-            <Field label={copy.products.statusHeader}>
-              {(props) => (
+      <div className="editor">
+        <div className="editor__main">
+          <Card>
+            <CardHeader title={copy.products.sections.details} />
+            <CardContent>
+              <Field label={copy.products.name} required>
+                <Input value={form.name} onChange={(e) => set("name", e.target.value)} />
+              </Field>
+              <Field label={copy.products.slug} hint={copy.products.slugHint} required>
+                <Input mono value={form.slug} onChange={(e) => set("slug", e.target.value)} />
+              </Field>
+              <Field label={copy.products.subtitle_}>
+                <Input value={form.subtitle} onChange={(e) => set("subtitle", e.target.value)} />
+              </Field>
+              <Field label={copy.products.description} required>
+                <Textarea
+                  rows={8}
+                  value={form.description}
+                  onChange={(e) => set("description", e.target.value)}
+                />
+              </Field>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader title={copy.products.sections.content} />
+            <CardContent>
+              <Field label={copy.products.story}>
+                <Textarea
+                  rows={4}
+                  value={form.story}
+                  onChange={(e) => set("story", e.target.value)}
+                />
+              </Field>
+              <FormRow>
+                <Field label={copy.products.material}>
+                  <Textarea
+                    rows={3}
+                    value={form.material}
+                    onChange={(e) => set("material", e.target.value)}
+                  />
+                </Field>
+                <Field label={copy.products.care}>
+                  <Textarea
+                    rows={3}
+                    value={form.careInstructions}
+                    onChange={(e) => set("careInstructions", e.target.value)}
+                  />
+                </Field>
+              </FormRow>
+            </CardContent>
+          </Card>
+
+          {isNew ? (
+            <p className="muted">{copy.products.saveFirst}</p>
+          ) : (
+            <>
+              <VariantsCard productId={productId} variants={initial.variants} />
+              <ImagesCard productId={productId} images={initial.images} />
+            </>
+          )}
+          <SizeChartCard chart={form.sizeChart} onChange={(chart) => set("sizeChart", chart)} />
+        </div>
+
+        <div className="editor__aside">
+          <Card>
+            <CardHeader title={copy.products.sections.visibility} />
+            <CardContent>
+              <Field label={copy.products.statusHeader}>
                 <Select
-                  {...props}
                   value={form.status}
-                  onChange={(e) => set("status", e.target.value as FormState["status"])}
-                >
-                  <option value="draft">{copy.common.draft}</option>
-                  <option value="active">{copy.common.published}</option>
-                  <option value="archived">{copy.products.archive}</option>
-                </Select>
-              )}
-            </Field>
-          </div>
-          <Field label={copy.products.subtitle}>
-            {(props) => (
-              <Input
-                {...props}
-                value={form.subtitle}
-                onChange={(e) => set("subtitle", e.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={copy.products.description} required>
-            {(props) => (
-              <Textarea
-                {...props}
-                rows={6}
-                value={form.description}
-                onChange={(e) => set("description", e.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={copy.products.story}>
-            {(props) => (
-              <Textarea
-                {...props}
-                rows={4}
-                value={form.story}
-                onChange={(e) => set("story", e.target.value)}
-              />
-            )}
-          </Field>
-          <div className="adm-form-row">
-            <Field label={copy.products.material}>
-              {(props) => (
-                <Textarea
-                  {...props}
-                  rows={3}
-                  value={form.material}
-                  onChange={(e) => set("material", e.target.value)}
+                  onValueChange={(value) => set("status", value as ProductStatus)}
+                  options={STATUS_OPTIONS}
                 />
-              )}
-            </Field>
-            <Field label={copy.products.care}>
-              {(props) => (
-                <Textarea
-                  {...props}
-                  rows={3}
-                  value={form.careInstructions}
-                  onChange={(e) => set("careInstructions", e.target.value)}
-                />
-              )}
-            </Field>
-          </div>
-        </section>
-
-        <section className="adm-panel adm-form">
-          <div className="adm-form-row">
-            <Field label={copy.products.sellingMode}>
-              {(props) => (
+              </Field>
+              <Field label={copy.products.sellingMode}>
                 <Select
-                  {...props}
                   value={form.sellingMode}
-                  onChange={(e) => set("sellingMode", e.target.value as FormState["sellingMode"])}
-                >
-                  <option value="preorder">{copy.products.preorder}</option>
-                  <option value="stocked">{copy.products.stocked}</option>
-                </Select>
-              )}
-            </Field>
-            <Checkbox
-              label={copy.products.isFeatured}
-              checked={form.isFeatured}
-              onChange={(e) => set("isFeatured", e.target.checked)}
-            />
-          </div>
-          <div className="adm-form-row">
-            <Field label={copy.products.price} required>
-              {(props) => (
+                  onValueChange={(value) => set("sellingMode", value as SellingMode)}
+                  options={MODE_OPTIONS}
+                />
+              </Field>
+              <Switch
+                label={copy.products.isFeatured}
+                description={copy.products.isFeaturedHint}
+                checked={form.isFeatured}
+                onCheckedChange={(checked) => set("isFeatured", checked)}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader title={copy.products.sections.pricing} />
+            <CardContent>
+              <Field label={copy.products.price} required>
                 <Input
-                  {...props}
+                  mono
                   inputMode="decimal"
                   value={form.price}
                   onChange={(e) => set("price", e.target.value)}
                 />
-              )}
-            </Field>
-            <Field label={copy.products.compareAt}>
-              {(props) => (
-                <Input
-                  {...props}
-                  inputMode="decimal"
-                  value={form.compareAt}
-                  onChange={(e) => set("compareAt", e.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={copy.products.shippingFee}>
-              {(props) => (
-                <Input
-                  {...props}
-                  inputMode="decimal"
-                  value={form.shipping}
-                  onChange={(e) => set("shipping", e.target.value)}
-                />
-              )}
-            </Field>
-          </div>
+              </Field>
+              <FormRow>
+                <Field label={copy.products.compareAt}>
+                  <Input
+                    mono
+                    inputMode="decimal"
+                    value={form.compareAt}
+                    onChange={(e) => set("compareAt", e.target.value)}
+                  />
+                </Field>
+                <Field label={copy.products.shippingFee}>
+                  <Input
+                    mono
+                    inputMode="decimal"
+                    value={form.shipping}
+                    onChange={(e) => set("shipping", e.target.value)}
+                  />
+                </Field>
+              </FormRow>
+            </CardContent>
+          </Card>
+
           {form.sellingMode === "preorder" ? (
-            <>
-              <div className="adm-form-row">
+            <Card>
+              <CardHeader title={copy.products.sections.schedule} />
+              <CardContent>
                 <Field label={copy.products.preorderOpens}>
-                  {(props) => (
-                    <Input
-                      {...props}
-                      type="datetime-local"
-                      value={form.preorderOpensAt}
-                      onChange={(e) => set("preorderOpensAt", e.target.value)}
-                    />
-                  )}
+                  <DateTimePicker
+                    value={form.preorderOpensAt}
+                    onChange={(value) => set("preorderOpensAt", value)}
+                  />
                 </Field>
                 <Field label={copy.products.preorderCloses}>
-                  {(props) => (
-                    <Input
-                      {...props}
-                      type="datetime-local"
-                      value={form.preorderClosesAt}
-                      onChange={(e) => set("preorderClosesAt", e.target.value)}
-                    />
-                  )}
+                  <DateTimePicker
+                    value={form.preorderClosesAt}
+                    onChange={(value) => set("preorderClosesAt", value)}
+                  />
                 </Field>
-              </div>
-              <div className="adm-form-row">
                 <Field label={copy.products.estimatedShip}>
-                  {(props) => (
-                    <Input
-                      {...props}
-                      type="date"
-                      value={form.estimatedShipDate}
-                      onChange={(e) => set("estimatedShipDate", e.target.value)}
-                    />
-                  )}
+                  <DatePicker
+                    value={form.estimatedShipDate}
+                    onChange={(value) => set("estimatedShipDate", value)}
+                  />
                 </Field>
                 <Field label={copy.products.minQuantity}>
-                  {(props) => (
-                    <Input
-                      {...props}
-                      inputMode="numeric"
-                      value={form.minQuantity}
-                      onChange={(e) => set("minQuantity", e.target.value.replace(/\D/g, ""))}
-                    />
-                  )}
+                  <Input
+                    mono
+                    inputMode="numeric"
+                    value={form.minQuantity}
+                    onChange={(e) => set("minQuantity", digitsOnly(e.target.value))}
+                  />
                 </Field>
-              </div>
-            </>
+              </CardContent>
+            </Card>
           ) : null}
-          <Field label={copy.products.seoTitle}>
-            {(props) => (
-              <Input
-                {...props}
-                value={form.seoTitle}
-                onChange={(e) => set("seoTitle", e.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={copy.products.seoDescription}>
-            {(props) => (
-              <Textarea
-                {...props}
-                rows={2}
-                value={form.seoDescription}
-                onChange={(e) => set("seoDescription", e.target.value)}
-              />
-            )}
-          </Field>
-        </section>
-      </div>
 
-      {isNew ? (
-        <p className="adm-muted">{copy.products.saveFirst}</p>
-      ) : (
-        <>
-          <VariantsPanel productId={productId} variants={existing.data?.variants ?? []} />
-          <ImagesPanel productId={productId} images={existing.data?.images ?? []} />
-          <SizeChartPanel chart={form.sizeChart} onChange={(chart) => set("sizeChart", chart)} />
-        </>
-      )}
+          <Card>
+            <CardHeader title={copy.products.sections.seo} />
+            <CardContent>
+              <Field label={copy.products.seoTitle}>
+                <Input value={form.seoTitle} onChange={(e) => set("seoTitle", e.target.value)} />
+              </Field>
+              <Field label={copy.products.seoDescription}>
+                <Textarea
+                  rows={2}
+                  value={form.seoDescription}
+                  onChange={(e) => set("seoDescription", e.target.value)}
+                />
+              </Field>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   )
 }
 
 // ── Variants matrix ─────────────────────────────────────────────────
 
-function VariantsPanel({ productId, variants }: { productId: string; variants: VariantRow[] }) {
+function VariantsCard({ productId, variants }: { productId: string; variants: VariantRow[] }) {
   const queryClient = useQueryClient()
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-product", productId] })
-    queryClient.invalidateQueries({ queryKey: ["admin-products"] })
+    queryClient.invalidateQueries(productsQuery)
   }
 
   const saveRow = useMutation({
@@ -492,131 +535,173 @@ function VariantsPanel({ productId, variants }: { productId: string; variants: V
   })
 
   return (
-    <section className="adm-panel" data-hook="variant-matrix">
-      <div className="adm-panel-head">
-        <h2 className="adm-panel-title">{copy.products.variants}</h2>
-        <Button size="sm" variant="secondary" onClick={() => addRow.mutate()}>
-          {copy.products.addVariant}
-        </Button>
-      </div>
-      <div className="adm-table-wrap">
-        <table className="adm-table adm-table--editable">
-          <thead>
-            <tr>
-              <th scope="col">{copy.products.sku}</th>
-              <th scope="col">{copy.products.size}</th>
-              <th scope="col">{copy.products.color}</th>
-              <th scope="col">{copy.products.variantPrice}</th>
-              <th scope="col">{copy.products.quota}</th>
-              <th scope="col" className="adm-num">
-                {copy.products.claimed}
-              </th>
-              <th scope="col">{copy.products.stock}</th>
-              <th scope="col" className="adm-num">
-                {copy.products.reserved}
-              </th>
-              <th scope="col">{copy.common.active}</th>
-              <th scope="col">{copy.common.actions}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {variants.map((variant) => (
-              <VariantEditableRow
-                key={variant.id}
-                variant={variant}
-                onSave={(row) => saveRow.mutate(row)}
-                onDelete={() => removeRow.mutate(variant.id)}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <Card flush data-hook="variant-matrix">
+      <CardHeader
+        title={copy.products.variants}
+        description={copy.products.variantsHint}
+        actions={
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={addRow.isPending}
+            onClick={() => addRow.mutate()}
+          >
+            <Plus />
+            {copy.products.addVariant}
+          </Button>
+        }
+      />
+      <CardContent>
+        {variants.length === 0 ? (
+          <p className="card__empty">{copy.products.noVariants}</p>
+        ) : (
+          <TableContainer>
+            <Table className="table--dense">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{copy.products.sku}</TableHead>
+                  <TableHead>{copy.products.size}</TableHead>
+                  <TableHead>{copy.products.color}</TableHead>
+                  <TableHead>{copy.products.variantPrice}</TableHead>
+                  <TableHead>{copy.products.quota}</TableHead>
+                  <TableHead numeric>{copy.products.claimed}</TableHead>
+                  <TableHead>{copy.products.stock}</TableHead>
+                  <TableHead numeric>{copy.products.reserved}</TableHead>
+                  <TableHead>{copy.common.active}</TableHead>
+                  <TableHead className="shrink">
+                    <span className="sr-only">{copy.common.actions}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {variants.map((variant) => (
+                  <VariantEditableRow
+                    key={variant.id}
+                    variant={variant}
+                    saving={saveRow.isPending && saveRow.variables?.id === variant.id}
+                    onSave={(row) => saveRow.mutate(row)}
+                    onDelete={() => removeRow.mutateAsync(variant.id)}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
 function VariantEditableRow({
   variant,
+  saving,
   onSave,
   onDelete,
 }: {
   variant: VariantRow
+  saving: boolean
   onSave: (row: VariantRow) => void
-  onDelete: () => void
+  onDelete: () => Promise<unknown>
 }) {
   const [row, setRow] = useState(variant)
   useEffect(() => setRow(variant), [variant])
   const dirty = JSON.stringify(row) !== JSON.stringify(variant)
+  const patch = (changes: Partial<VariantRow>) => setRow((current) => ({ ...current, ...changes }))
 
   return (
-    <tr data-dirty={dirty || undefined}>
-      <td>
-        <Input value={row.sku} onChange={(e) => setRow({ ...row, sku: e.target.value })} />
-      </td>
-      <td>
-        <Input value={row.size} onChange={(e) => setRow({ ...row, size: e.target.value })} />
-      </td>
-      <td>
+    <TableRow data-dirty={dirty || undefined}>
+      <TableCell>
         <Input
-          value={row.color ?? ""}
-          onChange={(e) => setRow({ ...row, color: e.target.value || null })}
+          size="sm"
+          mono
+          className="input--wide"
+          aria-label={copy.products.sku}
+          value={row.sku}
+          onChange={(e) => patch({ sku: e.target.value })}
         />
-      </td>
-      <td>
+      </TableCell>
+      <TableCell>
         <Input
+          size="sm"
+          aria-label={copy.products.size}
+          value={row.size}
+          onChange={(e) => patch({ size: e.target.value })}
+        />
+      </TableCell>
+      <TableCell>
+        <Input
+          size="sm"
+          aria-label={copy.products.color}
+          value={row.color ?? ""}
+          onChange={(e) => patch({ color: e.target.value || null })}
+        />
+      </TableCell>
+      <TableCell>
+        <Input
+          size="sm"
+          mono
           inputMode="decimal"
+          aria-label={copy.products.variantPrice}
           value={minorToBaht(row.priceMinor)}
           placeholder="inherit"
-          onChange={(e) => setRow({ ...row, priceMinor: parseBahtToMinor(e.target.value) })}
+          onChange={(e) => patch({ priceMinor: parseBahtToMinor(e.target.value) })}
         />
-      </td>
-      <td>
+      </TableCell>
+      <TableCell>
         <Input
+          size="sm"
+          mono
           inputMode="numeric"
+          aria-label={copy.products.quota}
           value={row.quota === null ? "" : String(row.quota)}
           placeholder="∞"
-          onChange={(e) =>
-            setRow({ ...row, quota: e.target.value === "" ? null : Number(e.target.value) })
-          }
+          onChange={(e) => patch({ quota: e.target.value === "" ? null : Number(e.target.value) })}
         />
-      </td>
-      <td className="adm-num">{row.claimed}</td>
-      <td>
+      </TableCell>
+      <TableCell numeric>{row.claimed}</TableCell>
+      <TableCell>
         <Input
+          size="sm"
+          mono
           inputMode="numeric"
+          aria-label={copy.products.stock}
           value={String(row.stock)}
-          onChange={(e) => setRow({ ...row, stock: Number(e.target.value) || 0 })}
+          onChange={(e) => patch({ stock: Number(digitsOnly(e.target.value)) || 0 })}
         />
-      </td>
-      <td className="adm-num">{row.reserved}</td>
-      <td>
+      </TableCell>
+      <TableCell numeric>{row.reserved}</TableCell>
+      <TableCell>
         <Checkbox
-          label=""
+          aria-label={copy.common.active}
           checked={row.isActive}
-          onChange={(e) => setRow({ ...row, isActive: e.target.checked })}
+          onCheckedChange={(checked) => patch({ isActive: checked })}
         />
-      </td>
-      <td>
-        <div className="adm-btn-row">
-          <Button size="sm" disabled={!dirty} onClick={() => onSave(row)}>
+      </TableCell>
+      <TableCell>
+        <div className="btn-row">
+          <Button size="sm" disabled={!dirty} loading={saving} onClick={() => onSave(row)}>
             {copy.inventory.saveRow}
           </Button>
           <ConfirmButton
-            label={<IconClose size={14} />}
-            title={copy.common.confirmDeleteTitle}
-            body={copy.common.confirmDeleteBody(row.sku)}
             variant="ghost"
+            size="icon-sm"
+            aria-label={`${copy.products.deleteVariant} ${row.sku}`}
+            title={copy.products.deleteVariant}
+            description={copy.common.confirmDeleteBody(row.sku)}
+            confirmLabel={copy.common.delete}
             onConfirm={onDelete}
-          />
+          >
+            <Trash />
+          </ConfirmButton>
         </div>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   )
 }
 
 // ── Images ──────────────────────────────────────────────────────────
 
-function ImagesPanel({ productId, images }: { productId: string; images: ImageRow[] }) {
+function ImagesCard({ productId, images }: { productId: string; images: ImageRow[] }) {
   const queryClient = useQueryClient()
   const [rows, setRows] = useState(images)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -645,8 +730,10 @@ function ImagesPanel({ productId, images }: { productId: string; images: ImageRo
     setRows(next)
     save.mutate(next)
   }
+  const patchRow = (id: string, changes: Partial<ImageRow>) =>
+    setRows((current) => current.map((r) => (r.id === id ? { ...r, ...changes } : r)))
 
-  const addFromLibrary = (media: MediaRow) => {
+  const addFromLibrary = (media: MediaRow) =>
     commit([
       ...rows,
       {
@@ -658,65 +745,69 @@ function ImagesPanel({ productId, images }: { productId: string; images: ImageRo
         variantColor: null,
       },
     ])
-  }
 
   return (
-    <section className="adm-panel" data-hook="image-manager">
-      <div className="adm-panel-head">
-        <h2 className="adm-panel-title">{copy.products.images}</h2>
-        <Button size="sm" variant="secondary" onClick={() => setPickerOpen(true)}>
-          {copy.products.addImage}
-        </Button>
-      </div>
-      <SortableList
-        items={rows}
-        onReorder={(ids) => {
-          const byId = new Map(rows.map((row) => [row.id, row]))
-          commit(ids.map((id) => byId.get(id)).filter((r): r is ImageRow => Boolean(r)))
-        }}
-        renderItem={(image) => (
-          <div className="adm-image-row">
-            <img src={mediaUrl(image.r2Key)} alt="" width={48} height={60} />
-            <Input
-              value={image.alt}
-              aria-label={copy.products.alt}
-              placeholder={copy.products.alt}
-              onChange={(e) =>
-                setRows(rows.map((r) => (r.id === image.id ? { ...r, alt: e.target.value } : r)))
-              }
-              onBlur={() => save.mutate(rows)}
-            />
-            <Input
-              value={image.variantColor ?? ""}
-              aria-label={copy.products.variantColor}
-              placeholder={copy.products.variantColor}
-              onChange={(e) =>
-                setRows(
-                  rows.map((r) =>
-                    r.id === image.id ? { ...r, variantColor: e.target.value || null } : r,
-                  ),
-                )
-              }
-              onBlur={() => save.mutate(rows)}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => commit(rows.filter((r) => r.id !== image.id))}
-            >
-              {copy.common.remove}
-            </Button>
-          </div>
-        )}
+    <Card data-hook="image-manager">
+      <CardHeader
+        title={copy.products.images}
+        description={copy.products.imagesHint}
+        actions={
+          <Button size="sm" variant="secondary" onClick={() => setPickerOpen(true)}>
+            <Plus />
+            {copy.products.addImage}
+          </Button>
+        }
       />
-      <MediaPicker open={pickerOpen} onClose={() => setPickerOpen(false)} onPick={addFromLibrary} />
-    </section>
+      <CardContent>
+        {rows.length === 0 ? (
+          <p className="muted">{copy.products.noImages}</p>
+        ) : (
+          <SortableList
+            items={rows}
+            onReorder={(ids) => {
+              const byId = new Map(rows.map((row) => [row.id, row]))
+              commit(ids.map((id) => byId.get(id)).filter((r): r is ImageRow => Boolean(r)))
+            }}
+            renderItem={(image) => (
+              <div className="image-row">
+                <img src={mediaUrl(image.r2Key)} alt="" width={48} height={60} />
+                <Input
+                  size="sm"
+                  value={image.alt}
+                  aria-label={copy.products.alt}
+                  placeholder={copy.products.alt}
+                  onChange={(e) => patchRow(image.id, { alt: e.target.value })}
+                  onBlur={() => save.mutate(rows)}
+                />
+                <Input
+                  size="sm"
+                  value={image.variantColor ?? ""}
+                  aria-label={copy.products.variantColor}
+                  placeholder={copy.products.variantColor}
+                  onChange={(e) => patchRow(image.id, { variantColor: e.target.value || null })}
+                  onBlur={() => save.mutate(rows)}
+                />
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`${copy.common.remove} ${image.alt}`}
+                  onClick={() => commit(rows.filter((r) => r.id !== image.id))}
+                >
+                  <Trash />
+                </Button>
+              </div>
+            )}
+          />
+        )}
+      </CardContent>
+      <MediaPicker open={pickerOpen} onOpenChange={setPickerOpen} onPick={addFromLibrary} />
+    </Card>
   )
 }
 
 // ── Size chart builder ──────────────────────────────────────────────
 
-function SizeChartPanel({
+function SizeChartCard({
   chart,
   onChange,
 }: {
@@ -724,30 +815,38 @@ function SizeChartPanel({
   onChange: (chart: SizeChart | null) => void
 }) {
   const start = () =>
-    onChange({
-      columns: ["Size", "Waist (cm)"],
-      rows: [{ label: "M", values: [""] }],
-      note: "",
-    })
+    onChange({ columns: ["Size", "Waist (cm)"], rows: [{ label: "M", values: [""] }], note: "" })
 
   if (!chart) {
     return (
-      <section className="adm-panel" data-hook="size-chart-builder">
-        <div className="adm-panel-head">
-          <h2 className="adm-panel-title">{copy.products.sizeChart}</h2>
-          <Button size="sm" variant="secondary" onClick={start}>
-            {copy.common.add}
-          </Button>
-        </div>
-      </section>
+      <Card data-hook="size-chart-builder">
+        <CardHeader
+          title={copy.products.sizeChart}
+          description={copy.products.noSizeChart}
+          actions={
+            <Button size="sm" variant="secondary" onClick={start}>
+              <Plus />
+              {copy.common.add}
+            </Button>
+          }
+        />
+      </Card>
     )
   }
 
-  const setColumn = (index: number, value: string) => {
-    const columns = [...chart.columns]
-    columns[index] = value
-    onChange({ ...chart, columns })
-  }
+  const setColumn = (index: number, value: string) =>
+    onChange({ ...chart, columns: chart.columns.map((c, i) => (i === index ? value : c)) })
+  const setRowLabel = (rowIndex: number, label: string) =>
+    onChange({ ...chart, rows: chart.rows.map((r, i) => (i === rowIndex ? { ...r, label } : r)) })
+  const setCell = (rowIndex: number, valueIndex: number, value: string) =>
+    onChange({
+      ...chart,
+      rows: chart.rows.map((r, i) =>
+        i === rowIndex
+          ? { ...r, values: r.values.map((v, j) => (j === valueIndex ? value : v)) }
+          : r,
+      ),
+    })
   const addColumn = () =>
     onChange({
       ...chart,
@@ -761,77 +860,79 @@ function SizeChartPanel({
     })
 
   return (
-    <section className="adm-panel" data-hook="size-chart-builder">
-      <div className="adm-panel-head">
-        <h2 className="adm-panel-title">{copy.products.sizeChart}</h2>
-        <div className="adm-btn-row">
-          <Button size="sm" variant="secondary" onClick={addColumn}>
-            {copy.products.addColumn}
-          </Button>
-          <Button size="sm" variant="secondary" onClick={addRow}>
-            {copy.products.addRow}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
-            {copy.common.remove}
-          </Button>
-        </div>
-      </div>
-      <div className="adm-table-wrap">
-        <table className="adm-table adm-table--editable">
-          <thead>
-            <tr>
-              {chart.columns.map((column, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: columns are positional by design
-                <th key={index} scope="col">
-                  <Input value={column} onChange={(e) => setColumn(index, e.target.value)} />
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {chart.rows.map((row, rowIndex) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional by design
-              <tr key={rowIndex}>
-                <td>
-                  <Input
-                    value={row.label}
-                    onChange={(e) => {
-                      const rows = [...chart.rows]
-                      rows[rowIndex] = { ...row, label: e.target.value }
-                      onChange({ ...chart, rows })
-                    }}
-                  />
-                </td>
-                {row.values.map((value, valueIndex) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional by design
-                  <td key={valueIndex}>
+    <Card data-hook="size-chart-builder">
+      <CardHeader
+        title={copy.products.sizeChart}
+        description={copy.products.sizeChartHint}
+        actions={
+          <>
+            <Button size="sm" variant="secondary" onClick={addColumn}>
+              {copy.products.addColumn}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={addRow}>
+              {copy.products.addRow}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
+              {copy.common.remove}
+            </Button>
+          </>
+        }
+      />
+      <CardContent>
+        <TableContainer>
+          <Table className="table--dense">
+            <TableHeader>
+              <TableRow>
+                {chart.columns.map((column, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: columns are positional by design
+                  <TableHead key={index}>
                     <Input
-                      value={value}
-                      onChange={(e) => {
-                        const rows = [...chart.rows]
-                        const values = [...row.values]
-                        values[valueIndex] = e.target.value
-                        rows[rowIndex] = { ...row, values }
-                        onChange({ ...chart, rows })
-                      }}
+                      size="sm"
+                      aria-label={`${copy.products.addColumn} ${index + 1}`}
+                      value={column}
+                      onChange={(e) => setColumn(index, e.target.value)}
                     />
-                  </td>
+                  </TableHead>
                 ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <Field label={copy.products.chartNote}>
-        {(props) => (
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {chart.rows.map((row, rowIndex) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional by design
+                <TableRow key={rowIndex}>
+                  <TableCell>
+                    <Input
+                      size="sm"
+                      aria-label={copy.products.size}
+                      value={row.label}
+                      onChange={(e) => setRowLabel(rowIndex, e.target.value)}
+                    />
+                  </TableCell>
+                  {row.values.map((value, valueIndex) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional by design
+                    <TableCell key={valueIndex}>
+                      <Input
+                        size="sm"
+                        mono
+                        aria-label={chart.columns[valueIndex + 1] ?? ""}
+                        value={value}
+                        onChange={(e) => setCell(rowIndex, valueIndex, e.target.value)}
+                      />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+        <Field label={copy.products.chartNote}>
           <Textarea
-            {...props}
             rows={2}
             value={chart.note ?? ""}
             onChange={(e) => onChange({ ...chart, note: e.target.value })}
           />
-        )}
-      </Field>
-    </section>
+        </Field>
+      </CardContent>
+    </Card>
   )
 }

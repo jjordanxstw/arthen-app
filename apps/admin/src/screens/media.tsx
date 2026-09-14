@@ -1,11 +1,28 @@
-import { Button, Dialog, Field, Input, Skeleton, toast } from "@arthen/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useRef, useState } from "react"
-import { type MediaRow, useMediaList } from "@/components/MediaPicker"
-import { ConfirmButton, LoadError, ScreenHeader } from "@/components/shared"
+import { Copy, ImageOff, Images, Search, Upload } from "lucide-react"
+import { type DragEvent, useRef, useState } from "react"
+import { MediaGrid, MediaGridSkeleton } from "@/components/MediaGrid"
+import {
+  Button,
+  ConfirmButton,
+  Dialog,
+  DialogContent,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  QueryView,
+  Skeleton,
+  Tooltip,
+  toast,
+} from "@/components/ui"
 import { copy } from "@/copy"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { api, putFile } from "@/lib/api"
 import { mediaUrl } from "@/lib/image"
+import { type MediaRow, mediaListQuery } from "@/queries"
+
+const ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/svg+xml"
 
 /** Reads intrinsic dimensions so the library stores real width/height. */
 const readDimensions = (file: File): Promise<{ width: number | null; height: number | null }> =>
@@ -27,12 +44,15 @@ const readDimensions = (file: File): Promise<{ width: number | null; height: num
 export function MediaScreen() {
   const queryClient = useQueryClient()
   const [q, setQ] = useState("")
-  const media = useMediaList(q)
+  const term = useDebouncedValue(q.trim())
+  const media = useQuery(mediaListQuery(term))
   const [selected, setSelected] = useState<MediaRow | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["media"] })
+  const browse = () => fileRef.current?.click()
 
   const upload = async (file: File) => {
     setUploading(true)
@@ -55,57 +75,95 @@ export function MediaScreen() {
       toast(copy.common.saved)
       invalidate()
     } catch (error) {
-      toast(error instanceof Error ? error.message : "Upload failed", "error")
+      toast(error instanceof Error ? error.message : copy.media.uploadFailed, "error")
     } finally {
       setUploading(false)
     }
   }
 
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setDragging(false)
+    const file = Array.from(event.dataTransfer.files).find((f) => f.type.startsWith("image/"))
+    if (file) upload(file)
+  }
+
   return (
-    <div className="adm-screen" data-hook="media">
-      <ScreenHeader title={copy.media.title}>
-        <Button size="sm" loading={uploading} onClick={() => fileRef.current?.click()}>
-          {uploading ? copy.media.uploading : copy.media.upload}
-        </Button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/avif,image/svg+xml"
-          className="ui-visually-hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) upload(file)
-            e.target.value = ""
-          }}
-        />
-      </ScreenHeader>
+    <div className="screen" data-hook="media">
+      <PageHeader
+        title={copy.media.title}
+        description={copy.media.subtitle}
+        actions={
+          <Button loading={uploading} onClick={browse}>
+            <Upload />
+            {uploading ? copy.media.uploading : copy.media.upload}
+          </Button>
+        }
+      />
+      <input
+        ref={fileRef}
+        type="file"
+        accept={ACCEPT}
+        className="sr-only"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) upload(file)
+          e.target.value = ""
+        }}
+      />
+
+      <section
+        className="dropzone"
+        aria-label={copy.media.upload}
+        data-active={dragging || undefined}
+        aria-busy={uploading || undefined}
+        onDragOver={(event) => {
+          event.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+      >
+        <Images aria-hidden="true" />
+        <span className="inline">
+          {copy.media.dropHint}
+          <Button variant="ghost" size="sm" onClick={browse}>
+            {copy.media.browse}
+          </Button>
+        </span>
+      </section>
 
       <Input
         type="search"
+        className="media-search"
+        leadingIcon={<Search />}
         placeholder={copy.common.search}
+        aria-label={copy.common.search}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="adm-media-search"
       />
 
-      {media.isPending ? (
-        <Skeleton height="16rem" />
-      ) : media.isError ? (
-        <LoadError retry={() => media.refetch()} />
-      ) : media.data.items.length === 0 ? (
-        <p className="adm-muted">{copy.common.emptyTable}</p>
-      ) : (
-        <ul className="adm-media-grid">
-          {media.data.items.map((row) => (
-            <li key={row.id}>
-              <button type="button" className="adm-media-cell" onClick={() => setSelected(row)}>
-                <img src={mediaUrl(row.r2Key)} alt={row.alt ?? row.filename} loading="lazy" />
-                <span className="adm-media-cell-name">{row.filename}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <QueryView query={media} skeleton={<MediaGridSkeleton />}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState
+              icon={<ImageOff />}
+              title={term ? copy.common.noResults : copy.media.empty}
+              description={term ? undefined : copy.media.emptyHint}
+              action={
+                term ? undefined : (
+                  <Button variant="secondary" onClick={browse}>
+                    <Upload />
+                    {copy.media.upload}
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <MediaGrid items={data.items} onSelect={setSelected} selectedId={selected?.id} />
+          )
+        }
+      </QueryView>
 
       {selected ? (
         <MediaDetailDialog
@@ -131,6 +189,7 @@ function MediaDetailDialog({
   onChanged: () => void
 }) {
   const [alt, setAlt] = useState(row.alt ?? "")
+  const altDirty = alt !== (row.alt ?? "")
   const usage = useQuery({
     queryKey: ["media-usage", row.id],
     queryFn: () => api.get<{ usage: string[] }>(`/v1/admin/media/${row.id}/usage`),
@@ -149,62 +208,93 @@ function MediaDetailDialog({
     onError: (error) => toast(error.message, "error"),
   })
 
+  const copyKey = () => {
+    navigator.clipboard.writeText(row.r2Key)
+    toast(copy.common.copied)
+  }
+
   return (
-    <Dialog open onClose={onClose} title={row.filename} className="adm-wide-dialog">
-      <div className="adm-media-detail">
-        <img
-          src={mediaUrl(row.r2Key)}
-          alt={row.alt ?? row.filename}
-          className="adm-media-preview"
-        />
-        <div className="adm-form">
-          <p className="adm-muted">
-            {copy.media.key}: <code className="adm-mono">{row.r2Key}</code>{" "}
-            <Button
-              size="sm"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent
+        size="lg"
+        title={row.filename}
+        footer={
+          <>
+            <ConfirmButton
               variant="ghost"
-              onClick={() => {
-                navigator.clipboard.writeText(row.r2Key)
-                toast(copy.common.copied)
-              }}
+              title={copy.common.confirmDeleteTitle}
+              description={`${copy.common.confirmDeleteBody(row.filename)} ${copy.media.deleteWarn}`}
+              confirmLabel={copy.common.delete}
+              onConfirm={() => remove.mutateAsync()}
             >
-              {copy.common.copyKey}
-            </Button>
-          </p>
-          <p className="adm-muted">
-            {copy.media.dimensions}:{" "}
-            {row.width && row.height ? `${row.width}×${row.height}` : copy.common.none} · {row.mime}
-          </p>
-          <Field label={copy.media.alt}>
-            {(props) => <Input {...props} value={alt} onChange={(e) => setAlt(e.target.value)} />}
-          </Field>
-          <div>
-            <p className="adm-panel-title">{copy.media.usage}</p>
-            {usage.isPending ? (
-              <Skeleton height="2rem" />
-            ) : usage.data && usage.data.usage.length > 0 ? (
-              <ul className="adm-usage-list">
-                {usage.data.usage.map((entry) => (
-                  <li key={entry}>{entry}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="adm-muted">{copy.media.usageNone}</p>
-            )}
-          </div>
-          <div className="adm-btn-row">
-            <Button loading={saveAlt.isPending} onClick={() => saveAlt.mutate()}>
+              {copy.common.delete}
+            </ConfirmButton>
+            <Button
+              disabled={!altDirty}
+              loading={saveAlt.isPending}
+              onClick={() => saveAlt.mutate()}
+            >
               {copy.common.save}
             </Button>
-            <ConfirmButton
-              label={copy.common.delete}
-              title={copy.common.confirmDeleteTitle}
-              body={`${copy.common.confirmDeleteBody(row.filename)} ${copy.media.deleteWarn}`}
-              onConfirm={() => remove.mutateAsync()}
-            />
+          </>
+        }
+      >
+        <div className="media-detail">
+          <img
+            src={mediaUrl(row.r2Key)}
+            alt={row.alt ?? row.filename}
+            className="media-detail__preview"
+          />
+          <div className="form">
+            <dl className="kv">
+              <dt>{copy.media.key}</dt>
+              <dd className="inline">
+                <span className="mono media-detail__key">{row.r2Key}</span>
+                <Tooltip content={copy.common.copyKey}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={copy.common.copyKey}
+                    onClick={copyKey}
+                  >
+                    <Copy />
+                  </Button>
+                </Tooltip>
+              </dd>
+              <dt>{copy.media.dimensions}</dt>
+              <dd className="num">
+                {row.width && row.height ? `${row.width}×${row.height}` : copy.common.none}
+              </dd>
+              <dt>{copy.media.mime}</dt>
+              <dd className="mono">{row.mime}</dd>
+            </dl>
+
+            <Field label={copy.media.alt} hint={copy.media.altHint}>
+              <Input value={alt} onChange={(e) => setAlt(e.target.value)} />
+            </Field>
+
+            <div className="stack">
+              <h3 className="media-detail__heading">{copy.media.usage}</h3>
+              {usage.isPending ? (
+                <Skeleton height="2rem" />
+              ) : usage.data && usage.data.usage.length > 0 ? (
+                <ul className="media-detail__usage">
+                  {usage.data.usage.map((entry) => (
+                    <li key={entry}>{entry}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">{copy.media.usageNone}</p>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </DialogContent>
     </Dialog>
   )
 }

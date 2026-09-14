@@ -1,6 +1,45 @@
 import { describe, expect, it } from "vitest"
 import { apiEnvSchema, parseEnv } from "../src/env"
-import { checkoutRequestSchema, homeSectionUpsertSchema, sizeChartSchema } from "../src/index"
+import {
+  checkoutRequestSchema,
+  homeSectionUpsertSchema,
+  productListQuerySchema,
+  sizeChartSchema,
+} from "../src/index"
+
+describe("product list facets", () => {
+  it("reads one occurrence of a facet key as a one-value facet", () => {
+    expect(productListQuerySchema.parse({ availability: "in_stock" }).availability).toEqual([
+      "in_stock",
+    ])
+  })
+
+  it("reads a repeated key as the whole facet", () => {
+    expect(
+      productListQuerySchema.parse({ availability: ["in_stock", "preorder"] }).availability,
+    ).toEqual(["in_stock", "preorder"])
+  })
+
+  it("drops the retired 'all' sentinel, which asked no question", () => {
+    expect(productListQuerySchema.parse({ availability: "all" }).availability).toEqual([])
+  })
+
+  // The resilience contract. zValidator answers a parse failure with a bare
+  // 400 the app's error handler never sees, and the storefront turns any
+  // non-2xx into a failed render — so an old link naming a value we have
+  // since retired has to show the shop, not an error page.
+  it("drops an unknown value rather than rejecting the whole query", () => {
+    const parsed = productListQuerySchema.safeParse({ availability: "nonsense" })
+    expect(parsed.success).toBe(true)
+    expect(parsed.success && parsed.data.availability).toEqual([])
+  })
+
+  it("leaves both facets undefined when neither key is present", () => {
+    const parsed = productListQuerySchema.parse({})
+    expect(parsed.availability).toBeUndefined()
+    expect(parsed.size).toBeUndefined()
+  })
+})
 
 describe("home section schemas", () => {
   it("accepts a valid hero section", () => {

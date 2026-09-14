@@ -155,193 +155,176 @@ export default function CheckoutPage() {
   return (
     <div className="sf-container sf-page sf-checkout" data-hook="checkout">
       <h1 className="sf-page-title">{copy.checkout.title}</h1>
-      <div className="sf-checkout-layout">
-        <form className="sf-checkout-form" onSubmit={onSubmit} noValidate>
-          <fieldset className="sf-fieldset">
-            <legend className="sf-fieldset-legend">{copy.checkout.contact}</legend>
-            <Field label={copy.checkout.email} error={errors.email} required>
+      {/* Step two of two. The cart page already showed the order in full, so
+          this one is the form and nothing else — one column, no sidebar. */}
+      <Link href="/cart" className="sf-text-link sf-checkout-back">
+        ← {copy.checkout.backToCart}
+      </Link>
+      <form className="sf-checkout-form" onSubmit={onSubmit} noValidate>
+        <fieldset className="sf-fieldset">
+          <legend className="sf-fieldset-legend">{copy.checkout.contact}</legend>
+          <Field label={copy.checkout.email} error={errors.email} required>
+            {(props) => (
+              <Input
+                {...props}
+                type="email"
+                autoComplete="email"
+                value={form.email}
+                onChange={(e) => setField("email")(e.target.value)}
+                onBlur={validateOnBlur("email")}
+              />
+            )}
+          </Field>
+          <Field label={copy.checkout.phone} error={errors.phone} required>
+            {(props) => (
+              <Input
+                {...props}
+                type="tel"
+                autoComplete="tel"
+                inputMode="tel"
+                placeholder="0812345678"
+                value={form.phone}
+                onChange={(e) => setField("phone")(e.target.value)}
+                onBlur={validateOnBlur("phone")}
+              />
+            )}
+          </Field>
+          <Field label={copy.checkout.lineId} hint={copy.checkout.lineHint}>
+            {(props) => (
+              <Input
+                {...props}
+                value={form.lineId}
+                onChange={(e) => setField("lineId")(e.target.value)}
+              />
+            )}
+          </Field>
+        </fieldset>
+
+        <fieldset className="sf-fieldset">
+          <legend className="sf-fieldset-legend">{copy.checkout.shippingAddress}</legend>
+          <Field label={copy.checkout.recipient} error={errors.recipient} required>
+            {(props) => (
+              <Input
+                {...props}
+                autoComplete="name"
+                value={form.recipient}
+                onChange={(e) => setField("recipient")(e.target.value)}
+                onBlur={validateOnBlur("recipient")}
+              />
+            )}
+          </Field>
+          <Field label={copy.checkout.addressLine1} error={errors.line1} required>
+            {(props) => (
+              <Input
+                {...props}
+                autoComplete="address-line1"
+                value={form.line1}
+                onChange={(e) => setField("line1")(e.target.value)}
+                onBlur={validateOnBlur("line1")}
+              />
+            )}
+          </Field>
+          <Field label={copy.checkout.addressLine2}>
+            {(props) => (
+              <Input
+                {...props}
+                autoComplete="address-line2"
+                value={form.line2}
+                onChange={(e) => setField("line2")(e.target.value)}
+              />
+            )}
+          </Field>
+          <div className="sf-field-row">
+            <Field label={copy.checkout.subdistrict} error={errors.subdistrict} required>
               {(props) => (
                 <Input
                   {...props}
-                  type="email"
-                  autoComplete="email"
-                  value={form.email}
-                  onChange={(e) => setField("email")(e.target.value)}
-                  onBlur={validateOnBlur("email")}
+                  value={form.subdistrict}
+                  onChange={(e) => setField("subdistrict")(e.target.value)}
+                  onBlur={validateOnBlur("subdistrict")}
                 />
               )}
             </Field>
-            <Field label={copy.checkout.phone} error={errors.phone} required>
+            <Field label={copy.checkout.district} error={errors.district} required>
               {(props) => (
                 <Input
                   {...props}
-                  type="tel"
-                  autoComplete="tel"
-                  inputMode="tel"
-                  placeholder="0812345678"
-                  value={form.phone}
-                  onChange={(e) => setField("phone")(e.target.value)}
-                  onBlur={validateOnBlur("phone")}
+                  value={form.district}
+                  onChange={(e) => setField("district")(e.target.value)}
+                  onBlur={validateOnBlur("district")}
                 />
               )}
             </Field>
-            <Field label={copy.checkout.lineId} hint={copy.checkout.lineHint}>
+          </div>
+          <div className="sf-field-row">
+            <Field label={copy.checkout.province} error={errors.province} required>
               {(props) => (
                 <Input
                   {...props}
-                  value={form.lineId}
-                  onChange={(e) => setField("lineId")(e.target.value)}
+                  autoComplete="address-level1"
+                  value={form.province}
+                  onChange={(e) => setField("province")(e.target.value)}
+                  onBlur={validateOnBlur("province")}
                 />
               )}
             </Field>
-          </fieldset>
-
-          <fieldset className="sf-fieldset">
-            <legend className="sf-fieldset-legend">{copy.checkout.shippingAddress}</legend>
-            <Field label={copy.checkout.recipient} error={errors.recipient} required>
+            <Field label={copy.checkout.postalCode} error={errors.postalCode} required>
               {(props) => (
                 <Input
                   {...props}
-                  autoComplete="name"
-                  value={form.recipient}
-                  onChange={(e) => setField("recipient")(e.target.value)}
-                  onBlur={validateOnBlur("recipient")}
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  maxLength={5}
+                  value={form.postalCode}
+                  onChange={(e) => setField("postalCode")(e.target.value)}
+                  onBlur={validateOnBlur("postalCode")}
                 />
               )}
             </Field>
-            <Field label={copy.checkout.addressLine1} error={errors.line1} required>
+          </div>
+        </fieldset>
+
+        <fieldset className="sf-fieldset">
+          <legend className="sf-fieldset-legend">{copy.checkout.fitInfo}</legend>
+          <p className="sf-fieldset-hint">{copy.checkout.fitExplainer}</p>
+          <div className="sf-field-row">
+            <Field label={copy.checkout.heightCm}>
               {(props) => (
                 <Input
                   {...props}
-                  autoComplete="address-line1"
-                  value={form.line1}
-                  onChange={(e) => setField("line1")(e.target.value)}
-                  onBlur={validateOnBlur("line1")}
+                  inputMode="numeric"
+                  value={form.heightCm}
+                  onChange={(e) => setField("heightCm")(e.target.value.replace(/\D/g, ""))}
                 />
               )}
             </Field>
-            <Field label={copy.checkout.addressLine2}>
+            <Field label={copy.checkout.weightKg}>
               {(props) => (
                 <Input
                   {...props}
-                  autoComplete="address-line2"
-                  value={form.line2}
-                  onChange={(e) => setField("line2")(e.target.value)}
+                  inputMode="numeric"
+                  value={form.weightKg}
+                  onChange={(e) => setField("weightKg")(e.target.value.replace(/\D/g, ""))}
                 />
               )}
             </Field>
-            <div className="sf-field-row">
-              <Field label={copy.checkout.subdistrict} error={errors.subdistrict} required>
-                {(props) => (
-                  <Input
-                    {...props}
-                    value={form.subdistrict}
-                    onChange={(e) => setField("subdistrict")(e.target.value)}
-                    onBlur={validateOnBlur("subdistrict")}
-                  />
-                )}
-              </Field>
-              <Field label={copy.checkout.district} error={errors.district} required>
-                {(props) => (
-                  <Input
-                    {...props}
-                    value={form.district}
-                    onChange={(e) => setField("district")(e.target.value)}
-                    onBlur={validateOnBlur("district")}
-                  />
-                )}
-              </Field>
-            </div>
-            <div className="sf-field-row">
-              <Field label={copy.checkout.province} error={errors.province} required>
-                {(props) => (
-                  <Input
-                    {...props}
-                    autoComplete="address-level1"
-                    value={form.province}
-                    onChange={(e) => setField("province")(e.target.value)}
-                    onBlur={validateOnBlur("province")}
-                  />
-                )}
-              </Field>
-              <Field label={copy.checkout.postalCode} error={errors.postalCode} required>
-                {(props) => (
-                  <Input
-                    {...props}
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    maxLength={5}
-                    value={form.postalCode}
-                    onChange={(e) => setField("postalCode")(e.target.value)}
-                    onBlur={validateOnBlur("postalCode")}
-                  />
-                )}
-              </Field>
-            </div>
-          </fieldset>
+          </div>
+          <Field label={copy.checkout.note}>
+            {(props) => (
+              <Textarea
+                {...props}
+                rows={3}
+                value={form.note}
+                onChange={(e) => setField("note")(e.target.value)}
+              />
+            )}
+          </Field>
+        </fieldset>
 
-          <fieldset className="sf-fieldset">
-            <legend className="sf-fieldset-legend">{copy.checkout.fitInfo}</legend>
-            <p className="sf-fieldset-hint">{copy.checkout.fitExplainer}</p>
-            <div className="sf-field-row">
-              <Field label={copy.checkout.heightCm}>
-                {(props) => (
-                  <Input
-                    {...props}
-                    inputMode="numeric"
-                    value={form.heightCm}
-                    onChange={(e) => setField("heightCm")(e.target.value.replace(/\D/g, ""))}
-                  />
-                )}
-              </Field>
-              <Field label={copy.checkout.weightKg}>
-                {(props) => (
-                  <Input
-                    {...props}
-                    inputMode="numeric"
-                    value={form.weightKg}
-                    onChange={(e) => setField("weightKg")(e.target.value.replace(/\D/g, ""))}
-                  />
-                )}
-              </Field>
-            </div>
-            <Field label={copy.checkout.note}>
-              {(props) => (
-                <Textarea
-                  {...props}
-                  rows={3}
-                  value={form.note}
-                  onChange={(e) => setField("note")(e.target.value)}
-                />
-              )}
-            </Field>
-          </fieldset>
-
-          <p className="sf-checkout-terms" data-hook="preorder-terms">
-            {copy.checkout.terms}{" "}
-            <Link href="/pages/pre-order-policy" className="sf-text-link">
-              {copy.footer.preorderPolicy}
-            </Link>
-          </p>
-
-          {submitError ? (
-            <p className="sf-form-error" role="alert">
-              {submitError}
-            </p>
-          ) : null}
-
-          <TurnstileWidget onToken={setTurnstileToken} />
-          <Button
-            type="submit"
-            className="sf-checkout-submit"
-            loading={submitState === "busy"}
-            disabled={TURNSTILE_ENABLED && !turnstileToken}
-          >
-            {submitState === "busy" ? copy.checkout.placing : copy.checkout.placeOrder}
-          </Button>
-        </form>
-
-        <aside className="sf-summary sf-summary--sticky" aria-label={copy.checkout.summary}>
+        {/* The manifest closes the form rather than standing beside it: it
+              is the last thing read before the order is placed, and it is the
+              only place the quoted shipping and total are ever shown. */}
+        <section className="sf-summary" aria-label={copy.checkout.summary}>
           <h2 className="sf-summary-title">{copy.checkout.summary}</h2>
           <ul className="sf-summary-items">
             {cart.items.map((item) => (
@@ -371,8 +354,31 @@ export default function CheckoutPage() {
               <dd>{quote ? price(quote.total) : "—"}</dd>
             </div>
           </dl>
-        </aside>
-      </div>
+        </section>
+
+        <p className="sf-checkout-terms" data-hook="preorder-terms">
+          {copy.checkout.terms}{" "}
+          <Link href="/pages/pre-order-policy" className="sf-text-link">
+            {copy.footer.preorderPolicy}
+          </Link>
+        </p>
+
+        {submitError ? (
+          <p className="sf-form-error" role="alert">
+            {submitError}
+          </p>
+        ) : null}
+
+        <TurnstileWidget onToken={setTurnstileToken} />
+        <Button
+          type="submit"
+          className="sf-checkout-submit"
+          loading={submitState === "busy"}
+          disabled={TURNSTILE_ENABLED && !turnstileToken}
+        >
+          {submitState === "busy" ? copy.checkout.placing : copy.checkout.placeOrder}
+        </Button>
+      </form>
     </div>
   )
 }

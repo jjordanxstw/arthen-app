@@ -1,11 +1,13 @@
 import "@arthen/ui/tokens.css"
-import "@arthen/ui/styles.css"
-import "./app.css"
+import "./styles/base.css"
+import "./styles/ui.css"
+import "./styles/app.css"
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { RouterProvider } from "@tanstack/react-router"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
+import { ThemeProvider, Toaster, TooltipProvider } from "./components/ui"
 import { router } from "./router"
 
 const queryClient = new QueryClient({
@@ -20,7 +22,12 @@ if (!rootElement) throw new Error("#root missing")
 createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ThemeProvider>
+        <TooltipProvider delayDuration={300}>
+          <RouterProvider router={router} />
+          <Toaster />
+        </TooltipProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

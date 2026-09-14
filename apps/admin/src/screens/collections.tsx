@@ -1,10 +1,36 @@
-import { Button, Checkbox, Dialog, Field, Input, Skeleton, Textarea, toast } from "@arthen/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { ColumnDef } from "@tanstack/react-table"
+import { Layers, Pencil, Plus, Trash, X } from "lucide-react"
 import { useEffect, useState } from "react"
-import { ConfirmButton, LoadError, ScreenHeader, SortableList } from "@/components/shared"
+import {
+  Badge,
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  DataTable,
+  DatePicker,
+  Dialog,
+  DialogContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  EmptyState,
+  Field,
+  Form,
+  FormRow,
+  FormSection,
+  Input,
+  PageHeader,
+  QueryView,
+  RowActions,
+  SortableList,
+  Switch,
+  TableSkeleton,
+  Textarea,
+  toast,
+} from "@/components/ui"
 import { copy } from "@/copy"
 import { api } from "@/lib/api"
-import type { AdminProductRow } from "./products"
+import { type AdminProductRow, productsQuery } from "@/queries"
 
 interface CollectionRow {
   collection: {
@@ -13,6 +39,7 @@ interface CollectionRow {
     name: string
     description: string | null
     heroR2Key: string | null
+    releasedAt: string | null
     isActive: boolean
     sortOrder: number
     seoTitle: string | null
@@ -21,17 +48,69 @@ interface CollectionRow {
   productIds: string[]
 }
 
+function makeColumns(
+  onEdit: (row: CollectionRow) => void,
+  onDelete: (row: CollectionRow) => void,
+): ColumnDef<CollectionRow, unknown>[] {
+  return [
+    {
+      id: "name",
+      header: copy.collections.name,
+      accessorFn: (row) => row.collection.name,
+      cell: ({ row }) => <strong>{row.original.collection.name}</strong>,
+    },
+    {
+      id: "slug",
+      header: copy.collections.slug,
+      accessorFn: (row) => row.collection.slug,
+      cell: ({ row }) => <span className="mono">/{row.original.collection.slug}</span>,
+    },
+    {
+      id: "products",
+      header: copy.collections.products,
+      accessorFn: (row) => row.productIds.length,
+      cell: ({ row }) => copy.collections.productsCount(row.original.productIds.length),
+      meta: { numeric: true },
+    },
+    {
+      id: "status",
+      header: copy.products.statusHeader,
+      accessorFn: (row) => row.collection.isActive,
+      cell: ({ row }) => (
+        <Badge tone={row.original.collection.isActive ? "success" : "neutral"} dot>
+          {row.original.collection.isActive ? copy.common.active : copy.common.inactive}
+        </Badge>
+      ),
+    },
+    {
+      id: "actions",
+      header: () => <span className="sr-only">{copy.common.actions}</span>,
+      enableSorting: false,
+      meta: { className: "shrink" },
+      cell: ({ row }) => (
+        <RowActions label={`${copy.common.moreActions}: ${row.original.collection.name}`}>
+          <DropdownMenuItem icon={<Pencil />} onSelect={() => onEdit(row.original)}>
+            {copy.common.edit}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem tone="danger" icon={<Trash />} onSelect={() => onDelete(row.original)}>
+            {copy.common.delete}
+          </DropdownMenuItem>
+        </RowActions>
+      ),
+    },
+  ]
+}
+
 export function CollectionsScreen() {
   const queryClient = useQueryClient()
   const collections = useQuery({
     queryKey: ["admin-collections"],
     queryFn: () => api.get<{ items: CollectionRow[] }>("/v1/admin/collections"),
   })
-  const products = useQuery({
-    queryKey: ["admin-products"],
-    queryFn: () => api.get<{ items: AdminProductRow[] }>("/v1/admin/products"),
-  })
+  const products = useQuery(productsQuery)
   const [editing, setEditing] = useState<CollectionRow | "new" | null>(null)
+  const [deleting, setDeleting] = useState<CollectionRow | null>(null)
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin-collections"] })
   const remove = useMutation({
@@ -40,46 +119,53 @@ export function CollectionsScreen() {
     onError: (error) => toast(error.message, "error"),
   })
 
-  return (
-    <div className="adm-screen" data-hook="collections">
-      <ScreenHeader title={copy.collections.title}>
-        <Button size="sm" onClick={() => setEditing("new")}>
-          {copy.collections.newCollection}
-        </Button>
-      </ScreenHeader>
+  const columns = makeColumns(setEditing, setDeleting)
+  const newCollectionButton = (
+    <Button onClick={() => setEditing("new")}>
+      <Plus />
+      {copy.collections.newCollection}
+    </Button>
+  )
 
-      {collections.isPending ? (
-        <Skeleton height="12rem" />
-      ) : collections.isError ? (
-        <LoadError retry={() => collections.refetch()} />
-      ) : collections.data.items.length === 0 ? (
-        <p className="adm-muted">{copy.common.emptyTable}</p>
-      ) : (
-        <ul className="adm-cards">
-          {collections.data.items.map((row) => (
-            <li key={row.collection.id} className="adm-card">
-              <div>
-                <p className="adm-card-title">{row.collection.name}</p>
-                <p className="adm-muted">
-                  /{row.collection.slug} · {row.productIds.length} products ·{" "}
-                  {row.collection.isActive ? copy.common.active : copy.common.inactive}
-                </p>
-              </div>
-              <div className="adm-btn-row">
-                <Button size="sm" variant="secondary" onClick={() => setEditing(row)}>
-                  {copy.common.edit}
-                </Button>
-                <ConfirmButton
-                  label={copy.common.delete}
-                  title={copy.common.confirmDeleteTitle}
-                  body={copy.common.confirmDeleteBody(row.collection.name)}
-                  onConfirm={() => remove.mutateAsync(row.collection.id)}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+  return (
+    <div className="screen" data-hook="collections">
+      <PageHeader
+        title={copy.collections.title}
+        description={copy.collections.subtitle}
+        actions={newCollectionButton}
+      />
+
+      <QueryView query={collections} skeleton={<TableSkeleton rows={5} columns={5} />}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState
+              icon={<Layers />}
+              title={copy.collections.empty}
+              description={copy.collections.emptyHint}
+              action={newCollectionButton}
+            />
+          ) : (
+            <DataTable
+              columns={columns}
+              data={data.items}
+              getRowId={(row) => row.collection.id}
+              onRowClick={(row) => setEditing(row)}
+              sortable
+            />
+          )
+        }
+      </QueryView>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null)
+        }}
+        title={copy.common.confirmDeleteTitle}
+        description={deleting ? copy.common.confirmDeleteBody(deleting.collection.name) : ""}
+        confirmLabel={copy.common.delete}
+        onConfirm={() => (deleting ? remove.mutateAsync(deleting.collection.id) : null)}
+      />
 
       {editing ? (
         <CollectionDialog
@@ -109,6 +195,7 @@ function CollectionDialog({
     name: row?.collection.name ?? "",
     description: row?.collection.description ?? "",
     heroKey: row?.collection.heroR2Key ?? "",
+    releasedAt: row?.collection.releasedAt ?? "",
     isActive: row?.collection.isActive ?? true,
     seoTitle: row?.collection.seoTitle ?? "",
     seoDescription: row?.collection.seoDescription ?? "",
@@ -123,6 +210,7 @@ function CollectionDialog({
         name: form.name,
         description: form.description || null,
         heroKey: form.heroKey || null,
+        releasedAt: form.releasedAt || null,
         isActive: form.isActive,
         sortOrder: row?.collection.sortOrder ?? 0,
         seoTitle: form.seoTitle || null,
@@ -143,100 +231,129 @@ function CollectionDialog({
 
   const productById = new Map(products.map((p) => [p.product.id, p.product]))
   const unselected = products.filter((p) => !selected.includes(p.product.id))
+  const canSave = form.name.trim().length > 0 && form.slug.trim().length > 0
+  const submit = () => {
+    if (canSave && !save.isPending) save.mutate()
+  }
 
   return (
     <Dialog
       open
-      onClose={onClose}
-      title={row ? copy.common.edit : copy.collections.newCollection}
-      className="adm-wide-dialog"
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
     >
-      <div className="adm-form">
-        <div className="adm-form-row">
-          <Field label={copy.collections.name} required>
-            {(props) => (
+      <DialogContent
+        size="lg"
+        title={row ? copy.collections.editCollection : copy.collections.newCollection}
+        footer={
+          <>
+            <Button variant="ghost" onClick={onClose}>
+              {copy.common.cancel}
+            </Button>
+            <Button disabled={!canSave} loading={save.isPending} onClick={submit}>
+              {copy.common.save}
+            </Button>
+          </>
+        }
+      >
+        <Form onSubmit={submit}>
+          <FormRow>
+            <Field label={copy.collections.name} required>
               <Input
-                {...props}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
-            )}
-          </Field>
-          <Field label={copy.collections.slug} required>
-            {(props) => (
+            </Field>
+            <Field label={copy.collections.slug} required>
               <Input
-                {...props}
+                mono
                 value={form.slug}
                 onChange={(e) => setForm({ ...form, slug: e.target.value })}
               />
-            )}
-          </Field>
-        </div>
-        <Field label={copy.collections.description}>
-          {(props) => (
+            </Field>
+          </FormRow>
+          <Field label={copy.collections.description}>
             <Textarea
-              {...props}
               rows={3}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
-          )}
-        </Field>
-        <div className="adm-form-row">
-          <Field label={copy.collections.hero}>
-            {(props) => (
+          </Field>
+          <FormRow>
+            <Field label={copy.collections.hero}>
               <Input
-                {...props}
+                mono
                 value={form.heroKey}
                 onChange={(e) => setForm({ ...form, heroKey: e.target.value })}
               />
-            )}
-          </Field>
-          <Checkbox
+            </Field>
+            <Field label={copy.collections.releasedAt}>
+              <DatePicker
+                value={form.releasedAt}
+                onChange={(releasedAt) => setForm({ ...form, releasedAt })}
+              />
+            </Field>
+          </FormRow>
+          <Switch
             label={copy.common.active}
             checked={form.isActive}
-            onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+            onCheckedChange={(checked) => setForm({ ...form, isActive: checked })}
           />
-        </div>
 
-        <fieldset className="adm-fieldset">
-          <legend>{copy.collections.products}</legend>
-          <p className="adm-muted">{copy.collections.assignHint}</p>
-          <SortableList
-            items={selected.map((id) => ({ id }))}
-            onReorder={setSelected}
-            renderItem={({ id }) => (
-              <div className="adm-assign-row">
-                <span>{productById.get(id)?.name ?? id}</span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setSelected(selected.filter((s) => s !== id))}
-                >
-                  {copy.common.remove}
-                </Button>
-              </div>
-            )}
-          />
-          {unselected.map((p) => (
-            <Checkbox
-              key={p.product.id}
-              label={p.product.name}
-              checked={false}
-              onChange={() => setSelected([...selected, p.product.id])}
-            />
-          ))}
-        </fieldset>
-
-        <div className="adm-btn-row">
-          <Button loading={save.isPending} onClick={() => save.mutate()}>
-            {copy.common.save}
-          </Button>
-          <Button variant="ghost" onClick={onClose}>
-            {copy.common.cancel}
-          </Button>
-        </div>
-      </div>
+          <div className="assign">
+            <FormSection
+              title={copy.collections.selected}
+              description={copy.collections.assignHint}
+            >
+              {selected.length === 0 ? (
+                <p className="muted">{copy.collections.noneSelected}</p>
+              ) : (
+                <SortableList
+                  items={selected.map((id) => ({ id }))}
+                  onReorder={setSelected}
+                  renderItem={({ id }) => {
+                    const name = productById.get(id)?.name ?? id
+                    return (
+                      <div className="row">
+                        <div className="row__main">
+                          <span className="row__title">{name}</span>
+                        </div>
+                        <div className="row__side">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`${copy.common.remove} ${name}`}
+                            onClick={() => setSelected(selected.filter((s) => s !== id))}
+                          >
+                            <X />
+                          </Button>
+                        </div>
+                      </div>
+                    )
+                  }}
+                />
+              )}
+            </FormSection>
+            <FormSection title={copy.collections.available}>
+              {unselected.length === 0 ? (
+                <p className="muted">{copy.collections.noneAvailable}</p>
+              ) : (
+                <div className="assign__list">
+                  {unselected.map((p) => (
+                    <Checkbox
+                      key={p.product.id}
+                      label={p.product.name}
+                      checked={false}
+                      onCheckedChange={() => setSelected([...selected, p.product.id])}
+                    />
+                  ))}
+                </div>
+              )}
+            </FormSection>
+          </div>
+        </Form>
+      </DialogContent>
     </Dialog>
   )
 }

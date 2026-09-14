@@ -62,6 +62,7 @@ publicRoutes.get("/catalog/collections", async (c) => {
       name: r.name,
       description: r.description,
       heroKey: r.heroR2Key,
+      releasedAt: r.releasedAt,
       seo: { title: r.seoTitle, description: r.seoDescription },
     })),
   })
@@ -75,6 +76,7 @@ publicRoutes.get("/catalog/collections/:slug", async (c) => {
     name: row.name,
     description: row.description,
     heroKey: row.heroR2Key,
+    releasedAt: row.releasedAt,
     seo: { title: row.seoTitle, description: row.seoDescription },
   })
 })

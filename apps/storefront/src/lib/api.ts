@@ -8,6 +8,7 @@ import type {
   PaymentView,
   ProductCard,
   ProductDetail,
+  ProductFacets,
   SiteView,
 } from "@arthen/contracts"
 import { API_URL } from "./env"
@@ -49,19 +50,30 @@ export interface ProductList {
   total: number
   page: number
   pageSize: number
+  /** How many products each unticked filter box would bring in. Every other
+   *  caller here ignores it; the shop bar is the one that prints it. */
+  facets: ProductFacets
 }
 
 export const fetchProducts = (params: {
   collection?: string
   q?: string
-  availability?: string
-  size?: string
+  availability?: string | string[]
+  size?: string | string[]
+  featured?: string
   sort?: string
   page?: number
 }): Promise<ProductList> => {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== "") search.set(key, String(value))
+    if (value === undefined || value === "") continue
+    // A facet is the same key repeated. set() would collapse it to whichever
+    // value happened to be last.
+    if (Array.isArray(value)) {
+      for (const one of value) if (one !== "") search.append(key, one)
+    } else {
+      search.set(key, String(value))
+    }
   }
   const qs = search.toString()
   return get(`/v1/catalog/products${qs ? `?${qs}` : ""}`)
