@@ -4,13 +4,12 @@
  * The renderer never mixes colours: a material is a *ramp* of these tones and
  * the light picks a step along it, so what comes out of the rasteriser is
  * already pixel art. This file is therefore the whole art direction — the
- * warm oak of the table top, the brown of the bottles, the felt of the pool
- * table, the six bright inks the arcade screen is allowed.
+ * moonlit marble of the temple, its fog and sky, the bone of the angel's
+ * robe, and the one hue in the picture, the blood on the threshold.
  *
- * Every room the gate can open on draws from it: the bar's warm oak and dark
- * panelling, the bedroom's cold window blues and bedlinen, the atelier's stone
- * and bone and candle amber. Sharing one table keeps the scenes looking like
- * the same place at the same hour, and keeps the snap to a single lookup.
+ * The room declares the ramps it paints with (`Backdrop.tones`) and its snap
+ * lookup is built from those alone, so a pixel can never land on a tone the
+ * picture does not use.
  *
  *   color — the default: the swatches below, on the ground read off `--bloom-bg`.
  *   mono  — three tones and nothing else, all read off the gate tokens: the
@@ -33,38 +32,14 @@ export type Rgb255 = readonly [number, number, number]
  * from its darkest to its lightest and a material walks it under the light.
  */
 export const SWATCHES = {
-  // shadow and unpainted things: the floor's dark tiles, the cabinet, iron
+  // shadow and unpainted things: the dark of the doorway, iron, the deep ruin
   d0: "#08080b",
   d1: "#101116",
   d2: "#191a20",
   d3: "#23242b",
   d4: "#2f3038",
   d5: "#3e4048",
-  // the table: warm oak under a lamp
-  w0: "#241810",
-  w1: "#372617",
-  w2: "#4d3520",
-  w3: "#66462a",
-  w4: "#835a36",
-  w5: "#a17045",
-  w6: "#bd8a58",
-  w7: "#d6a672",
-  // the walls: dark red-brown panelling
-  r0: "#160f11",
-  r1: "#211619",
-  r2: "#2e1f22",
-  r3: "#3d292b",
-  r4: "#4e3634",
-  // bottle glass, beer, and the lamp above the table
-  a0: "#2a1507",
-  a1: "#43220a",
-  a2: "#633111",
-  a3: "#874819",
-  a4: "#ad6824",
-  a5: "#d59237",
-  a6: "#efbe6c",
-  a7: "#fbe3ae",
-  // paper, porcelain, cigarettes, the floor's pale tiles
+  // bone: the angel's robe and feathers, marble tops where the moon lands full
   c0: "#494740",
   c1: "#69655a",
   c2: "#8b8677",
@@ -72,45 +47,14 @@ export const SWATCHES = {
   c4: "#c5bfb2",
   c5: "#dfdad0",
   c6: "#f4f1ea",
-  // the pool table's felt
-  f0: "#0c2317",
-  f1: "#13361e",
-  f2: "#1c4b28",
-  f3: "#296234",
-  f4: "#397c42",
-  // the six inks the arcade screen is allowed
-  s0: "#1b2f8c",
-  s1: "#2f6ceb",
-  s2: "#3fd2ee",
-  s3: "#d94aa8",
-  s4: "#e63f2b",
-  s5: "#f3c930",
-  // the lit end of a cigarette
-  e0: "#78290c",
-  e1: "#cc5417",
-  e2: "#ff9838",
-  // night through a window, and anything the cold light lands on
-  b0: "#0a1420",
-  b1: "#132133",
-  b2: "#1d3049",
-  b3: "#2a4467",
-  b4: "#3d6089",
-  b5: "#5e86b3",
-  b6: "#92b6d8",
-  // bedlinen, out of the lamp's reach
+  // dusk grey-violet: cloth out of the moon's reach
   l0: "#2a2730",
   l1: "#3b3743",
   l2: "#514c59",
   l3: "#6b6572",
   l4: "#8b8490",
   l5: "#aca4b0",
-  // painted plaster
-  v0: "#17141a",
-  v1: "#211d26",
-  v2: "#2d2833",
-  v3: "#38333f",
-  v4: "#4d4654",
-  // the atelier's stone: flagstones, lime-washed walls, pewter and old silver
+  // stone: flagstones, the fallen wall, pewter and old silver
   g0: "#181a1d",
   g1: "#1c1d21",
   g2: "#27282d",
@@ -119,14 +63,7 @@ export const SWATCHES = {
   g5: "#5a5c62",
   g6: "#73757b",
   g7: "#8e9096",
-  // the atelier's wood: walnut gone almost black, a mirror's frame and a rail
-  n0: "#15120f",
-  n1: "#201b16",
-  n2: "#2c251e",
-  n3: "#3a3128",
-  n4: "#4a3f34",
-  n5: "#5c5043",
-  // moonlight: the temple's sky, its fog, and marble where the moon does not reach
+  // moonlight: the sky, the fog, and marble where the moon does not reach
   m0: "#0e1219",
   m1: "#171c25",
   m2: "#222933",
@@ -135,7 +72,7 @@ export const SWATCHES = {
   m5: "#59646f",
   m6: "#7b8794",
   m7: "#a4b0bc",
-  // blood on the temple's marble: the one hue in that picture
+  // blood on the marble: the one hue in the picture
   x0: "#200407",
   x1: "#3a0810",
   x2: "#5c0f18",
@@ -149,11 +86,8 @@ export const SWATCH_NAMES = Object.keys(SWATCHES) as readonly Swatch[]
 /**
  * The tones whose names begin with one of these letters.
  *
- * Each room snaps against only the ramps it actually paints with. Sharing one
- * table across both rooms keeps them looking like the same hour of the same
- * night, but sharing one *lookup* would let a bar pixel land on a bedroom blue
- * that happens to sit a shade nearer — so the lookup is per room, built from
- * the ramps that room uses, and a test checks nothing is left out.
+ * The room snaps against only the ramps it actually paints with: the lookup
+ * is built from the ramps it declares, and a test checks nothing is left out.
  */
 export function tonesNamed(prefixes: readonly string[]): readonly Swatch[] {
   return SWATCH_NAMES.filter((name) => prefixes.some((p) => name.startsWith(p)))

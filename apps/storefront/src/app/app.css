@@ -1392,8 +1392,6 @@ body:has(.sf-cover) {
    its rule and its scrim: with them the menu would be framed twice. The
    attribute is set on the server for whichever room ships, so nothing flips
    when the canvas arms. */
-.sf-gate[data-gate-room="atelier"] .sf-gate-box,
-.sf-gate[data-gate-room="atelier"] .sf-gate-box > * + *,
 .sf-gate[data-gate-room="temple"] .sf-gate-box,
 .sf-gate[data-gate-room="temple"] .sf-gate-box > * + * {
   border-color: transparent;

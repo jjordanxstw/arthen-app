@@ -2,7 +2,7 @@
  * The fallen gate: a ruined temple by moonlight.
  *
  * This file is the room's clock, camera and light; its geometry is next door
- * in `temple-room.ts`. Like the atelier, the camera is not the clock's: the
+ * in `temple-room.ts`. The camera is not the clock's: the
  * menu sits in the dark of a marble doorway the room draws, so the eye
  * stands wherever it must for that dark to land exactly on the panel's
  * pixels, looking level at the door. The picture holds still; the life is in
@@ -35,7 +35,7 @@ import {
 /** The second `finish()` paints for reduced motion and the watchdog. */
 export const STILL_SECONDS = 4
 
-/** The lens, degrees; a portrait frame takes a wider one, as the atelier does. */
+/** The lens, degrees; a portrait frame takes a wider one. */
 export const FOV = 40
 export const FOV_PORTRAIT = 58
 

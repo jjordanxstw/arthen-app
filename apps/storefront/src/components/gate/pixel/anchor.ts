@@ -1,9 +1,9 @@
 /**
  * The camera that lands a flat thing on the menu.
  *
- * Two rooms hold the menu inside something they draw — the atelier's mirror,
- * the temple's doorway. Both are a rectangle of known width in a plane that
- * faces the eye, and both are solved the same way: the panel plus a margin
+ * The temple holds the menu inside something it draws — the dark of its
+ * doorway: a rectangle of known width in a plane that faces the eye, solved
+ * from the panel. Any room built the same way shares it: the panel plus a margin
  * says how many pixels wide the rectangle must be, which fixes how far off
  * the eye stands; aiming at the rectangle's centre puts it on the principal
  * point; and an off-axis lens shift moves that point to the panel's centre.

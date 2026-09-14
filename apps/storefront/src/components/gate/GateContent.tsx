@@ -50,8 +50,8 @@ const GATE_SOCIAL: readonly { key: "instagram" | "tiktok"; label: string; icon: 
  * itself afterwards, and under saveData never arrives at all.
  *
  * `data-gate-room` names the room that will arm, so the stylesheet can dress
- * the panel for it from the first paint — the atelier holds the menu inside a
- * mirror it draws, and wants no second frame around it. With the effect off
+ * the panel for it from the first paint — the temple holds the menu inside a
+ * doorway it draws, and wants no second frame around it. With the effect off
  * there is no room, and the panel keeps its own box.
  */
 export async function GateSection({ content }: { content: GateContent }) {
