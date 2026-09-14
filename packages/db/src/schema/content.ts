@@ -12,6 +12,13 @@ import {
 } from "drizzle-orm/pg-core"
 import { products } from "./catalog"
 
+/** Mirrors contracts' listingViewSchema; jsonb so the owner can add rows. */
+export interface ListingViewJson {
+  label: string
+  sort: "featured" | "newest" | "price_asc" | "price_desc"
+  featuredOnly: boolean
+}
+
 export interface SocialLinksJson {
   instagram?: string
   tiktok?: string
@@ -38,6 +45,13 @@ export const siteSettings = pgTable(
     shippingNote: text(),
     dbdBadgeR2Key: text(),
     dbdBadgeUrl: text(),
+    listingViews: jsonb()
+      .$type<ListingViewJson[]>()
+      .notNull()
+      .default([
+        { label: "all", sort: "featured", featuredOnly: false },
+        { label: "popular", sort: "featured", featuredOnly: true },
+      ]),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   () => [check("site_settings_single_row", sql`id = 1`)],

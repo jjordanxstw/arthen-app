@@ -1,21 +1,33 @@
 import type { AdminOrderDetail, AdminOrderRow } from "@arthen/contracts"
-import {
-  Badge,
-  Button,
-  Dialog,
-  Drawer,
-  Field,
-  Input,
-  Select,
-  Skeleton,
-  Textarea,
-  toast,
-} from "@arthen/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
-import { LoadError, Pagination, ScreenHeader } from "@/components/shared"
+import type { ColumnDef } from "@tanstack/react-table"
+import { Download, ExternalLink, Search, Truck, X } from "lucide-react"
+import { useCallback, useEffect, useState } from "react"
+import {
+  Badge,
+  type BadgeTone,
+  Button,
+  DataTable,
+  DatePicker,
+  Dialog,
+  DialogContent,
+  Field,
+  Form,
+  Input,
+  PageHeader,
+  Pagination,
+  QueryView,
+  Select,
+  type SelectOption,
+  SheetContent,
+  Skeleton,
+  TableSkeleton,
+  Textarea,
+  toast,
+} from "@/components/ui"
 import { copy } from "@/copy"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { api, downloadCsv, fetchBlobUrl } from "@/lib/api"
 import { formatDateTime, price } from "@/lib/format"
 import type { OrdersSearch } from "@/router"
@@ -31,16 +43,76 @@ const STATUSES = [
   "expired",
   "cancelled",
   "refunded",
+] as const
+
+const STATUS_TONE: Record<string, BadgeTone> = {
+  payment_submitted: "warn",
+  confirmed: "info",
+  in_production: "info",
+  packing: "info",
+  shipped: "success",
+  delivered: "success",
+  expired: "danger",
+  cancelled: "danger",
+  refunded: "danger",
+}
+
+const PROOF_TONE: Record<string, BadgeTone> = {
+  pending: "warn",
+  approved: "success",
+  rejected: "danger",
+}
+
+const STATUS_OPTIONS: SelectOption[] = [
+  { value: "all", label: copy.orders.allStatuses },
+  ...STATUSES.map((status) => ({ value: status, label: copy.orders.statusLabel[status] })),
 ]
 
-const statusTone = (status: string): "neutral" | "success" | "danger" | "warn" =>
-  status === "payment_submitted"
-    ? "warn"
-    : ["expired", "cancelled", "refunded"].includes(status)
-      ? "danger"
-      : ["confirmed", "in_production", "packing", "shipped", "delivered"].includes(status)
-        ? "success"
-        : "neutral"
+export function OrderStatusBadge({ status }: { status: string }) {
+  return (
+    <Badge tone={STATUS_TONE[status] ?? "neutral"} dot>
+      {copy.orders.statusLabel[status] ?? status}
+    </Badge>
+  )
+}
+
+function ProofBadge({ status }: { status: string | null }) {
+  if (!status) return <span className="muted">{copy.common.none}</span>
+  return <Badge tone={PROOF_TONE[status] ?? "neutral"}>{copy.orders.proofStatus[status]}</Badge>
+}
+
+const COLUMNS: ColumnDef<AdminOrderRow, unknown>[] = [
+  {
+    id: "orderNumber",
+    header: copy.orders.number,
+    cell: ({ row }) => <span className="mono">{row.original.orderNumber}</span>,
+    meta: { className: "shrink" },
+  },
+  {
+    id: "status",
+    header: copy.orders.status,
+    cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
+  },
+  { id: "email", header: copy.orders.customer, accessorKey: "email" },
+  { id: "itemCount", header: copy.orders.items, accessorKey: "itemCount", meta: { numeric: true } },
+  {
+    id: "total",
+    header: copy.orders.total,
+    cell: ({ row }) => price(row.original.total),
+    meta: { numeric: true },
+  },
+  {
+    id: "proof",
+    header: copy.orders.proof,
+    cell: ({ row }) => <ProofBadge status={row.original.proofStatus} />,
+  },
+  {
+    id: "createdAt",
+    header: copy.orders.created,
+    cell: ({ row }) => <span className="muted">{formatDateTime(row.original.createdAt)}</span>,
+    meta: { className: "shrink" },
+  },
+]
 
 interface OrderList {
   items: AdminOrderRow[]
@@ -52,310 +124,326 @@ interface OrderList {
 export function OrdersScreen() {
   const search = useSearch({ from: "/orders" })
   const navigate = useNavigate({ from: "/orders" })
+  const setSearch = useCallback(
+    (patch: Partial<OrdersSearch>) =>
+      navigate({ search: (current) => ({ ...current, page: 1, ...patch }) }),
+    [navigate],
+  )
 
-  const setSearch = (patch: Partial<OrdersSearch>) =>
-    navigate({ search: (current) => ({ ...current, page: 1, ...patch }) })
+  // Typing is local; the URL (and the query behind it) follows after a pause.
+  const [q, setQ] = useState(search.q ?? "")
+  const term = useDebouncedValue(q.trim())
+  useEffect(() => {
+    const next = term.length >= 2 ? term : undefined
+    if (next !== search.q) setSearch({ q: next })
+  }, [term, search.q, setSearch])
 
-  const query = new URLSearchParams()
+  const params = new URLSearchParams()
   for (const key of ["status", "q", "from", "to"] as const) {
     const value = search[key]
-    if (value) query.set(key, value)
+    if (value) params.set(key, value)
   }
-  query.set("page", String(search.page))
+  params.set("page", String(search.page))
 
   const orders = useQuery({
-    queryKey: ["orders", query.toString()],
-    queryFn: () => api.get<OrderList>(`/v1/admin/orders?${query}`),
+    queryKey: ["orders", params.toString()],
+    queryFn: () => api.get<OrderList>(`/v1/admin/orders?${params}`),
   })
+  const hasFilters = Boolean(search.status || search.q || search.from || search.to)
 
   return (
-    <div className="adm-screen" data-hook="orders">
-      <ScreenHeader title={copy.orders.title}>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => downloadCsv("/v1/admin/export/orders.csv", "orders.csv")}
-        >
-          {copy.common.exportCsv}
-        </Button>
-      </ScreenHeader>
-
-      <form className="adm-filters" onSubmit={(e) => e.preventDefault()}>
-        <div className="adm-filter">
-          <label htmlFor="orders-status">{copy.orders.status}</label>
-          <Select
-            id="orders-status"
-            value={search.status ?? ""}
-            onChange={(e) => setSearch({ status: e.target.value || undefined })}
+    <div className="screen" data-hook="orders">
+      <PageHeader
+        title={copy.orders.title}
+        description={copy.orders.subtitle}
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => downloadCsv("/v1/admin/export/orders.csv", "orders.csv")}
           >
-            <option value="">{copy.orders.allStatuses}</option>
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {copy.orders.statusLabel[status]}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="adm-filter">
-          <label htmlFor="orders-from">{copy.orders.from}</label>
-          <Input
-            id="orders-from"
-            type="date"
+            <Download />
+            {copy.common.exportCsv}
+          </Button>
+        }
+      />
+
+      <div className="filters">
+        <Field label={copy.orders.status}>
+          <Select
+            value={search.status ?? "all"}
+            onValueChange={(value) => setSearch({ status: value === "all" ? undefined : value })}
+            options={STATUS_OPTIONS}
+          />
+        </Field>
+        <Field label={copy.orders.from}>
+          <DatePicker
             value={search.from ?? ""}
-            onChange={(e) => setSearch({ from: e.target.value || undefined })}
+            onChange={(value) => setSearch({ from: value || undefined })}
           />
-        </div>
-        <div className="adm-filter">
-          <label htmlFor="orders-to">{copy.orders.to}</label>
-          <Input
-            id="orders-to"
-            type="date"
+        </Field>
+        <Field label={copy.orders.to}>
+          <DatePicker
             value={search.to ?? ""}
-            onChange={(e) => setSearch({ to: e.target.value || undefined })}
+            onChange={(value) => setSearch({ to: value || undefined })}
           />
-        </div>
-        <div className="adm-filter adm-filter--grow">
-          <label htmlFor="orders-q">{copy.common.search}</label>
+        </Field>
+        <Field label={copy.common.search} className="filters__grow">
           <Input
-            id="orders-q"
             type="search"
+            leadingIcon={<Search />}
             placeholder={copy.orders.searchPlaceholder}
-            defaultValue={search.q ?? ""}
-            onChange={(e) => {
-              const value = e.target.value
-              if (value === "" || value.length >= 2) setSearch({ q: value || undefined })
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </Field>
+        {hasFilters ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setQ("")
+              navigate({ search: { page: 1 } })
             }}
-          />
-        </div>
-      </form>
+          >
+            <X />
+            {copy.common.clearFilters}
+          </Button>
+        ) : null}
+      </div>
 
-      {orders.isPending ? (
-        <Skeleton height="20rem" />
-      ) : orders.isError ? (
-        <LoadError retry={() => orders.refetch()} />
-      ) : (
-        <>
-          <div className="adm-table-wrap">
-            <table className="adm-table">
-              <thead>
-                <tr>
-                  <th scope="col">{copy.orders.number}</th>
-                  <th scope="col">{copy.orders.status}</th>
-                  <th scope="col">{copy.orders.customer}</th>
-                  <th scope="col" className="adm-num">
-                    {copy.orders.items}
-                  </th>
-                  <th scope="col" className="adm-num">
-                    {copy.orders.total}
-                  </th>
-                  <th scope="col">{copy.orders.proof}</th>
-                  <th scope="col">{copy.orders.created}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.data.items.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="adm-empty-cell">
-                      {copy.common.emptyTable}
-                    </td>
-                  </tr>
-                ) : (
-                  orders.data.items.map((order) => (
-                    <tr
-                      key={order.id}
-                      className="adm-row-click"
-                      tabIndex={0}
-                      onClick={() => navigate({ search: (c) => ({ ...c, selected: order.id }) })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          navigate({ search: (c) => ({ ...c, selected: order.id }) })
-                        }
-                      }}
-                    >
-                      <td className="adm-mono">{order.orderNumber}</td>
-                      <td>
-                        <Badge tone={statusTone(order.status)}>
-                          {copy.orders.statusLabel[order.status]}
-                        </Badge>
-                      </td>
-                      <td>{order.email}</td>
-                      <td className="adm-num">{order.itemCount}</td>
-                      <td className="adm-num">{price(order.total)}</td>
-                      <td>
-                        {order.proofStatus ? (
-                          <Badge
-                            tone={
-                              order.proofStatus === "pending"
-                                ? "warn"
-                                : order.proofStatus === "approved"
-                                  ? "success"
-                                  : "danger"
-                            }
-                          >
-                            {copy.orders.proofStatus[order.proofStatus]}
-                          </Badge>
-                        ) : (
-                          copy.common.none
-                        )}
-                      </td>
-                      <td>{formatDateTime(order.createdAt)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            page={orders.data.page}
-            pageSize={orders.data.pageSize}
-            total={orders.data.total}
-            onPage={(page) => navigate({ search: (c) => ({ ...c, page }) })}
-          />
-        </>
-      )}
+      <QueryView query={orders} skeleton={<TableSkeleton rows={8} columns={7} />}>
+        {(data) => (
+          <>
+            <DataTable
+              columns={COLUMNS}
+              data={data.items}
+              getRowId={(order) => order.id}
+              onRowClick={(order) => navigate({ search: (c) => ({ ...c, selected: order.id }) })}
+              emptyMessage={hasFilters ? copy.orders.noMatches : copy.common.emptyTable}
+            />
+            <Pagination
+              page={data.page}
+              pageSize={data.pageSize}
+              total={data.total}
+              onPage={(page) => navigate({ search: (c) => ({ ...c, page }) })}
+            />
+          </>
+        )}
+      </QueryView>
 
-      {search.selected ? (
-        <OrderDetailDrawer
-          orderId={search.selected}
-          onClose={() => navigate({ search: (c) => ({ ...c, selected: undefined }) })}
-        />
-      ) : null}
+      <OrderSheet
+        orderId={search.selected ?? null}
+        onClose={() => navigate({ search: (c) => ({ ...c, selected: undefined }) })}
+      />
     </div>
   )
 }
 
-function OrderDetailDrawer({ orderId, onClose }: { orderId: string; onClose: () => void }) {
+// ── Detail sheet ────────────────────────────────────────────────────
+
+function OrderSheet({ orderId, onClose }: { orderId: string | null; onClose: () => void }) {
+  // Keep the last id mounted while the sheet animates out.
+  const [shownId, setShownId] = useState(orderId)
+  useEffect(() => {
+    if (orderId) setShownId(orderId)
+  }, [orderId])
+
+  return (
+    <Dialog
+      open={orderId !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      {shownId ? <OrderSheetContent orderId={shownId} /> : null}
+    </Dialog>
+  )
+}
+
+function OrderSheetContent({ orderId }: { orderId: string }) {
   const queryClient = useQueryClient()
   const order = useQuery({
     queryKey: ["order", orderId],
     queryFn: () => api.get<AdminOrderDetail>(`/v1/admin/orders/${orderId}`),
   })
-
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["order", orderId] })
     queryClient.invalidateQueries({ queryKey: ["orders"] })
     queryClient.invalidateQueries({ queryKey: ["stats"] })
   }
+  const data = order.data
+  const proofPending = data?.proof?.status === "pending"
 
   return (
-    <Drawer open onClose={onClose} title={copy.orders.detail} className="adm-order-drawer">
-      {order.isPending ? (
-        <Skeleton height="24rem" />
-      ) : order.isError ? (
-        <LoadError retry={() => order.refetch()} />
-      ) : (
-        <OrderDetailBody order={order.data} onChanged={invalidate} />
-      )}
-    </Drawer>
+    <SheetContent
+      size="lg"
+      title={data ? <span className="mono">{data.orderNumber}</span> : copy.orders.detail}
+      description={
+        data ? (
+          <span className="inline">
+            <OrderStatusBadge status={data.status} />
+            {formatDateTime(data.createdAt)}
+          </span>
+        ) : undefined
+      }
+      footer={
+        data && proofPending ? <ProofActions order={data} onChanged={invalidate} /> : undefined
+      }
+    >
+      <QueryView query={order} skeleton={<OrderSkeleton />}>
+        {(detail) => <OrderDetail order={detail} onChanged={invalidate} />}
+      </QueryView>
+    </SheetContent>
   )
 }
 
-function OrderDetailBody({ order, onChanged }: { order: AdminOrderDetail; onChanged: () => void }) {
+function OrderSkeleton() {
   return (
-    <div className="adm-order-detail">
-      <header className="adm-order-head">
-        <div>
-          <p className="adm-order-number">{order.orderNumber}</p>
-          <p className="adm-muted">{formatDateTime(order.createdAt)}</p>
-        </div>
-        <Badge tone={statusTone(order.status)}>{copy.orders.statusLabel[order.status]}</Badge>
-      </header>
-
-      <section className="adm-order-section">
-        <h3>{copy.orders.items}</h3>
-        <ul className="adm-order-items">
-          {order.items.map((item) => (
-            <li key={`${item.sku}-${item.size}`}>
-              <span>
-                {item.productName} · {item.size}
-                {item.color ? ` · ${item.color}` : ""} ×{item.qty}
-              </span>
-              <span className="adm-num">{price(item.unitPrice)}</span>
-            </li>
-          ))}
-        </ul>
-        <dl className="adm-order-totals">
-          <div>
-            <dt>Subtotal</dt>
-            <dd>{price(order.subtotal)}</dd>
-          </div>
-          <div>
-            <dt>Shipping</dt>
-            <dd>{price(order.shipping)}</dd>
-          </div>
-          <div className="adm-order-totals-total">
-            <dt>Total</dt>
-            <dd>{price(order.total)}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <ProofSection order={order} onChanged={onChanged} />
-      <TransitionSection order={order} onChanged={onChanged} />
-      {order.status === "packing" ? <ShipSection order={order} onChanged={onChanged} /> : null}
-
-      <section className="adm-order-section">
-        <h3>{copy.orders.contact}</h3>
-        <p className="adm-muted">
-          {order.email} · {order.phone}
-          {order.lineId ? ` · LINE ${order.lineId}` : ""}
-        </p>
-        {order.customerHeightCm || order.customerWeightKg ? (
-          <p className="adm-muted">
-            {copy.orders.fitInfo}: {order.customerHeightCm ?? "—"} cm /{" "}
-            {order.customerWeightKg ?? "—"} kg
-          </p>
-        ) : null}
-        {order.note ? (
-          <p className="adm-order-note">
-            {copy.orders.customerNote}: “{order.note}”
-          </p>
-        ) : null}
-      </section>
-
-      <section className="adm-order-section">
-        <h3>{copy.orders.shippingAddress}</h3>
-        <address className="adm-muted adm-address">
-          {order.shippingAddress.recipient}
-          <br />
-          {order.shippingAddress.line1}
-          {order.shippingAddress.line2 ? (
-            <>
-              <br />
-              {order.shippingAddress.line2}
-            </>
-          ) : null}
-          <br />
-          {order.shippingAddress.subdistrict}, {order.shippingAddress.district}
-          <br />
-          {order.shippingAddress.province} {order.shippingAddress.postalCode} ·{" "}
-          {order.shippingAddress.phone}
-        </address>
-      </section>
-
-      <NoteSection order={order} onChanged={onChanged} />
-
-      <section className="adm-order-section">
-        <h3>{copy.orders.history}</h3>
-        <ol className="adm-history">
-          {order.history.map((event) => (
-            <li key={`${event.at}-${event.label}`}>
-              <span className="adm-history-time">{formatDateTime(event.at)}</span>
-              <span>{event.label}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+    <div className="order" aria-busy="true">
+      <Skeleton height="6rem" />
+      <Skeleton height="10rem" />
+      <Skeleton height="8rem" />
     </div>
   )
 }
 
-function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged: () => void }) {
-  const [zoomOpen, setZoomOpen] = useState(false)
-  const [rejectOpen, setRejectOpen] = useState(false)
-  const [reason, setReason] = useState("")
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="order__section">
+      <h3 className="order__section-title">{title}</h3>
+      {children}
+    </section>
+  )
+}
 
-  // Slips stream through the authenticated API (no presigned URL to leak);
+function OrderDetail({ order, onChanged }: { order: AdminOrderDetail; onChanged: () => void }) {
+  const address = order.shippingAddress
+  return (
+    <div className="order">
+      <Section title={copy.orders.items}>
+        <ul className="order__items">
+          {order.items.map((item) => (
+            <li key={`${item.sku}-${item.size}`}>
+              <span>
+                {item.productName} · {item.size}
+                {item.color ? ` · ${item.color}` : ""} × {item.qty}
+              </span>
+              <span className="num">{price(item.unitPrice)}</span>
+            </li>
+          ))}
+        </ul>
+        <dl className="order__totals">
+          <div>
+            <dt>{copy.orders.subtotal}</dt>
+            <dd className="num">{price(order.subtotal)}</dd>
+          </div>
+          <div>
+            <dt>{copy.orders.shipping}</dt>
+            <dd className="num">{price(order.shipping)}</dd>
+          </div>
+          {order.discount.amountMinor > 0 ? (
+            <div>
+              <dt>{copy.orders.discount}</dt>
+              <dd className="num">−{price(order.discount)}</dd>
+            </div>
+          ) : null}
+          <div className="order__totals-total">
+            <dt>{copy.orders.total}</dt>
+            <dd className="num">{price(order.total)}</dd>
+          </div>
+        </dl>
+      </Section>
+
+      <ProofSection order={order} />
+      <TransitionSection order={order} onChanged={onChanged} />
+      {order.status === "packing" ? <ShipSection order={order} onChanged={onChanged} /> : null}
+      {order.shipment ? (
+        <Section title={copy.orders.shipment}>
+          <dl className="kv">
+            <dt>{copy.orders.carrier}</dt>
+            <dd>{order.shipment.carrier}</dd>
+            <dt>{copy.orders.trackingNumber}</dt>
+            <dd className="inline">
+              <span className="mono">{order.shipment.trackingNumber}</span>
+              {order.shipment.trackingUrl ? (
+                <a
+                  className="link"
+                  href={order.shipment.trackingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink />
+                </a>
+              ) : null}
+            </dd>
+          </dl>
+        </Section>
+      ) : null}
+
+      <Section title={copy.orders.contact}>
+        <dl className="kv">
+          <dt>{copy.settings.email}</dt>
+          <dd>{order.email}</dd>
+          <dt>{copy.orders.phone}</dt>
+          <dd className="mono">{order.phone}</dd>
+          {order.lineId ? (
+            <>
+              <dt>{copy.orders.line}</dt>
+              <dd>{order.lineId}</dd>
+            </>
+          ) : null}
+          {order.customerHeightCm || order.customerWeightKg ? (
+            <>
+              <dt>{copy.orders.fitInfo}</dt>
+              <dd className="num">
+                {order.customerHeightCm ?? "—"} cm / {order.customerWeightKg ?? "—"} kg
+              </dd>
+            </>
+          ) : null}
+        </dl>
+        {order.note ? (
+          <p className="order__note">
+            <strong>{copy.orders.customerNote}:</strong> “{order.note}”
+          </p>
+        ) : null}
+      </Section>
+
+      <Section title={copy.orders.shippingAddress}>
+        <address className="order__address">
+          {address.recipient}
+          <br />
+          {address.line1}
+          {address.line2 ? (
+            <>
+              <br />
+              {address.line2}
+            </>
+          ) : null}
+          <br />
+          {address.subdistrict}, {address.district}
+          <br />
+          {address.province} {address.postalCode} · {address.phone}
+        </address>
+      </Section>
+
+      <NoteSection order={order} onChanged={onChanged} />
+
+      <Section title={copy.orders.history}>
+        <ol className="timeline">
+          {order.history.map((event) => (
+            <li className="timeline__item" key={`${event.at}-${event.label}`}>
+              <span className="timeline__time">{formatDateTime(event.at)}</span>
+              <span className="timeline__label">{event.label}</span>
+            </li>
+          ))}
+        </ol>
+      </Section>
+    </div>
+  )
+}
+
+/** Slip viewer: the image streams through the authenticated API. */
+function ProofSection({ order }: { order: AdminOrderDetail }) {
+  const [zoomOpen, setZoomOpen] = useState(false)
   // gcTime 0 so a revoked object URL is never replayed from the query cache.
   const proofUrl = useQuery({
     queryKey: ["proof-blob", order.id, order.proof?.id],
@@ -370,6 +458,62 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
       if (blobUrl) URL.revokeObjectURL(blobUrl)
     }
   }, [blobUrl])
+
+  if (!order.payment) return null
+  return (
+    <Section title={copy.orders.slipViewer}>
+      <dl className="kv" data-hook="proof">
+        <dt>{copy.orders.payment}</dt>
+        <dd>
+          {order.payment.provider} · {price(order.payment.amount)} · {order.payment.status}
+        </dd>
+        {order.proof ? (
+          <>
+            <dt>{copy.orders.proof}</dt>
+            <dd className="inline">
+              <ProofBadge status={order.proof.status} />
+              {order.proof.declaredAmount
+                ? `${copy.orders.declared} ${price(order.proof.declaredAmount)}`
+                : null}
+            </dd>
+            {order.proof.rejectReason ? (
+              <>
+                <dt>{copy.orders.rejectReason}</dt>
+                <dd>“{order.proof.rejectReason}”</dd>
+              </>
+            ) : null}
+          </>
+        ) : null}
+      </dl>
+      {order.proof ? (
+        blobUrl ? (
+          <button
+            type="button"
+            className="slip"
+            onClick={() => setZoomOpen(true)}
+            title={copy.orders.slipZoom}
+          >
+            <img src={blobUrl} alt={copy.orders.slipViewer} />
+          </button>
+        ) : (
+          <Skeleton height="10rem" width="8rem" />
+        )
+      ) : (
+        <p className="muted">{copy.orders.noProof}</p>
+      )}
+      <Dialog open={zoomOpen} onOpenChange={setZoomOpen}>
+        <DialogContent size="lg" title={copy.orders.slipViewer} className="slip-zoom">
+          {blobUrl ? <img src={blobUrl} alt={copy.orders.slipViewer} /> : null}
+        </DialogContent>
+      </Dialog>
+    </Section>
+  )
+}
+
+/** Approve / reject, pinned to the sheet footer while a slip needs review. */
+function ProofActions({ order, onChanged }: { order: AdminOrderDetail; onChanged: () => void }) {
+  const [rejectOpen, setRejectOpen] = useState(false)
+  const [reason, setReason] = useState("")
 
   const approve = useMutation({
     mutationFn: () => api.post(`/v1/admin/orders/${order.id}/approve-proof`),
@@ -389,65 +533,22 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
     onError: (error) => toast(error.message, "error"),
   })
 
-  if (!order.payment) return null
   return (
-    <section className="adm-order-section" data-hook="proof">
-      <h3>{copy.orders.slipViewer}</h3>
-      <p className="adm-muted">
-        {copy.orders.payment}: {order.payment.provider} · {price(order.payment.amount)} ·{" "}
-        {order.payment.status}
-      </p>
-      {order.proof ? (
-        <>
-          <p className="adm-muted">
-            {copy.orders.proofStatus[order.proof.status]}
-            {order.proof.declaredAmount
-              ? ` · ${copy.orders.declared} ${price(order.proof.declaredAmount)}`
-              : ""}
-            {order.proof.rejectReason ? ` · “${order.proof.rejectReason}”` : ""}
-          </p>
-          {blobUrl ? (
-            <button
-              type="button"
-              className="adm-slip-thumb"
-              onClick={() => setZoomOpen(true)}
-              title={copy.orders.slipZoom}
-            >
-              <img src={blobUrl} alt={copy.orders.slipViewer} />
-            </button>
-          ) : (
-            <Skeleton height="10rem" width="8rem" />
-          )}
-          {order.proof.status === "pending" ? (
-            <div className="adm-btn-row">
-              <Button size="sm" loading={approve.isPending} onClick={() => approve.mutate()}>
-                {copy.orders.approve}
+    <>
+      <Button variant="outline" onClick={() => setRejectOpen(true)}>
+        {copy.orders.reject}
+      </Button>
+      <Button loading={approve.isPending} onClick={() => approve.mutate()}>
+        {copy.orders.approve}
+      </Button>
+      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+        <DialogContent
+          title={copy.orders.reject}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setRejectOpen(false)}>
+                {copy.common.cancel}
               </Button>
-              <Button size="sm" variant="danger" onClick={() => setRejectOpen(true)}>
-                {copy.orders.reject}
-              </Button>
-            </div>
-          ) : null}
-          <Dialog
-            open={zoomOpen}
-            onClose={() => setZoomOpen(false)}
-            title={copy.orders.slipViewer}
-            className="adm-slip-zoom"
-          >
-            {blobUrl ? <img src={blobUrl} alt={copy.orders.slipViewer} /> : null}
-          </Dialog>
-          <Dialog open={rejectOpen} onClose={() => setRejectOpen(false)} title={copy.orders.reject}>
-            <div className="adm-form">
-              <Field label={copy.orders.rejectReason} required>
-                {(props) => (
-                  <Textarea
-                    {...props}
-                    rows={3}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                )}
-              </Field>
               <Button
                 variant="danger"
                 disabled={reason.trim().length < 3}
@@ -456,13 +557,15 @@ function ProofSection({ order, onChanged }: { order: AdminOrderDetail; onChanged
               >
                 {copy.orders.rejectConfirm}
               </Button>
-            </div>
-          </Dialog>
-        </>
-      ) : (
-        <p className="adm-muted">{copy.orders.noProof}</p>
-      )}
-    </section>
+            </>
+          }
+        >
+          <Field label={copy.orders.rejectReason} required>
+            <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
@@ -488,22 +591,23 @@ function TransitionSection({
   )
   if (targets.length === 0) return null
   return (
-    <section className="adm-order-section" data-hook="transitions">
-      <h3>{copy.orders.transition}</h3>
-      <div className="adm-btn-row">
+    <Section title={copy.orders.transition}>
+      <p className="muted">{copy.orders.transitionHint}</p>
+      <div className="btn-row" data-hook="transitions">
         {targets.map((status) => (
           <Button
             key={status}
             size="sm"
             variant={["cancelled", "refunded", "expired"].includes(status) ? "danger" : "secondary"}
-            loading={transition.isPending}
+            loading={transition.isPending && transition.variables === status}
+            disabled={transition.isPending}
             onClick={() => transition.mutate(status)}
           >
             {copy.orders.statusLabel[status]}
           </Button>
         ))}
       </div>
-    </section>
+    </Section>
   )
 }
 
@@ -527,47 +631,36 @@ function ShipSection({ order, onChanged }: { order: AdminOrderDetail; onChanged:
   })
 
   return (
-    <section className="adm-order-section" data-hook="ship">
-      <h3>{copy.orders.ship}</h3>
-      <div className="adm-form">
+    <Section title={copy.orders.ship}>
+      <p className="muted">{copy.orders.shipHint}</p>
+      <Form data-hook="ship" onSubmit={() => ship.mutate()}>
         <Field label={copy.orders.carrier} required>
-          {(props) => (
-            <Input {...props} value={carrier} onChange={(e) => setCarrier(e.target.value)} />
-          )}
+          <Input value={carrier} onChange={(e) => setCarrier(e.target.value)} />
         </Field>
         <Field label={copy.orders.trackingNumber} required>
-          {(props) => (
-            <Input
-              {...props}
-              value={trackingNumber}
-              onChange={(e) => setTrackingNumber(e.target.value)}
-            />
-          )}
+          <Input mono value={trackingNumber} onChange={(e) => setTrackingNumber(e.target.value)} />
         </Field>
-        <Field label={copy.orders.trackingUrl}>
-          {(props) => (
-            <Input
-              {...props}
-              type="url"
-              value={trackingUrl}
-              onChange={(e) => setTrackingUrl(e.target.value)}
-            />
-          )}
+        <Field label={`${copy.orders.trackingUrl} (${copy.common.optional})`}>
+          <Input type="url" value={trackingUrl} onChange={(e) => setTrackingUrl(e.target.value)} />
         </Field>
-        <Button
-          disabled={!carrier.trim() || !trackingNumber.trim()}
-          loading={ship.isPending}
-          onClick={() => ship.mutate()}
-        >
-          {copy.orders.shipConfirm}
-        </Button>
-      </div>
-    </section>
+        <div>
+          <Button
+            type="submit"
+            disabled={!carrier.trim() || !trackingNumber.trim()}
+            loading={ship.isPending}
+          >
+            <Truck />
+            {copy.orders.shipConfirm}
+          </Button>
+        </div>
+      </Form>
+    </Section>
   )
 }
 
 function NoteSection({ order, onChanged }: { order: AdminOrderDetail; onChanged: () => void }) {
   const [note, setNote] = useState(order.adminNote ?? "")
+  const dirty = note !== (order.adminNote ?? "")
   const save = useMutation({
     mutationFn: () => api.patch(`/v1/admin/orders/${order.id}/note`, { adminNote: note }),
     onSuccess: () => {
@@ -577,19 +670,25 @@ function NoteSection({ order, onChanged }: { order: AdminOrderDetail; onChanged:
     onError: (error) => toast(error.message, "error"),
   })
   return (
-    <section className="adm-order-section">
-      <h3>{copy.orders.adminNote}</h3>
-      <div className="adm-form">
-        <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+    <Section title={copy.orders.adminNote}>
+      <Textarea
+        rows={2}
+        aria-label={copy.orders.adminNote}
+        placeholder={copy.orders.adminNoteHint}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <div>
         <Button
           size="sm"
           variant="secondary"
+          disabled={!dirty}
           loading={save.isPending}
           onClick={() => save.mutate()}
         >
           {copy.orders.adminNoteSave}
         </Button>
       </div>
-    </section>
+    </Section>
   )
 }

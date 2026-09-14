@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { RevealObserver } from "@/components/fx/RevealObserver"
 import { BuyBox } from "@/components/product/BuyBox"
 import { Gallery } from "@/components/product/Gallery"
 import { ProductGrid } from "@/components/product/ProductGrid"
@@ -40,14 +41,20 @@ export default async function ProductPage({ params }: Props) {
         <BuyBox product={product} />
       </div>
 
-      {product.sizeChart ? <SizeChartTable chart={product.sizeChart} /> : null}
+      <RevealObserver>
+        {product.sizeChart ? (
+          <div data-reveal>
+            <SizeChartTable chart={product.sizeChart} />
+          </div>
+        ) : null}
 
-      {alsoLike.length > 0 ? (
-        <section className="sf-section sf-container" data-hook="also-like">
-          <h2 className="sf-section-title">{copy.product.alsoLike}</h2>
-          <ProductGrid products={alsoLike} />
-        </section>
-      ) : null}
+        {alsoLike.length > 0 ? (
+          <section className="sf-section sf-container" data-hook="also-like" data-reveal>
+            <h2 className="sf-section-title">{copy.product.alsoLike}</h2>
+            <ProductGrid products={alsoLike} />
+          </section>
+        ) : null}
+      </RevealObserver>
     </article>
   )
 }

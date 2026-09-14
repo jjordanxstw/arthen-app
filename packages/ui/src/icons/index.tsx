@@ -36,6 +36,15 @@ export const IconSearch = (p: IconProps) => (
   </Svg>
 )
 
+/** Two sliders, the shop bar's filter affordance. */
+export const IconFilter = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 8h11M19 8h1M4 16h5M13 16h7" />
+    <circle cx="17" cy="8" r="2" />
+    <circle cx="11" cy="16" r="2" />
+  </Svg>
+)
+
 export const IconMenu = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 7h16M4 12h16M4 17h16" />
@@ -81,6 +90,14 @@ export const IconPlus = (p: IconProps) => (
 export const IconMinus = (p: IconProps) => (
   <Svg {...p}>
     <path d="M5 12h14" />
+  </Svg>
+)
+
+/* The caption bar's minimise: the rule sits on the FLOOR of the cell, which is
+   what makes it read as a window control rather than as IconMinus's subtract. */
+export const IconMinimise = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 17h12" />
   </Svg>
 )
 
@@ -170,6 +187,51 @@ export const IconZoomIn = (p: IconProps) => (
     <circle cx="11" cy="11" r="6.5" />
     <path d="m20 20-3.8-3.8M11 8.5v5M8.5 11h5" />
   </Svg>
+)
+
+// ── Window controls, drawn in pixels ────────────────────────────────
+/**
+ * The caption bar's own trio, drawn on a grid instead of with the pen the rest
+ * of this file uses: 8×8 cells, filled, snapped to the device grid, so at a
+ * 16px icon every cell is exactly two pixels and no edge is ever softened.
+ * Chunky on purpose — this is the one place the chrome quotes an old desktop
+ * window, and a hairline glyph there would read as a different family.
+ */
+const Pixels = ({ size = 16, children, ...rest }: IconProps & { children: ReactNode }) => (
+  <svg
+    viewBox="0 0 8 8"
+    width={size}
+    height={size}
+    fill="currentColor"
+    shapeRendering="crispEdges"
+    aria-hidden="true"
+    focusable="false"
+    {...rest}
+  >
+    {children}
+  </svg>
+)
+
+/** One bar, low in the cell: the window folded down to its title. */
+export const IconWindowMinimise = (p: IconProps) => (
+  <Pixels {...p}>
+    <path d="M1 6h6v1H1z" />
+  </Pixels>
+)
+
+/** A window seen from outside — a caption bar twice the weight of its sides,
+    which is what tells this glyph apart from a plain square at 16px. */
+export const IconWindowMaximise = (p: IconProps) => (
+  <Pixels {...p}>
+    <path fillRule="evenodd" d="M1 1h6v6H1zm1 2v3h4V3z" />
+  </Pixels>
+)
+
+/** A cross stepped cell by cell, two cells wide where the arms meet. */
+export const IconWindowClose = (p: IconProps) => (
+  <Pixels {...p}>
+    <path d="M1 1h1v1H1zM6 1h1v1H6zM2 2h1v1H2zM5 2h1v1H5zM3 3h2v2H3zM2 5h1v1H2zM5 5h1v1H5zM1 6h1v1H1zM6 6h1v1H6z" />
+  </Pixels>
 )
 
 // ── Feature-row icons (contracts FEATURE_ICONS) ─────────────────────

@@ -1,6 +1,6 @@
 import type { OrderStatusDto } from "@arthen/contracts"
-import { IconCheck } from "@arthen/ui"
 import { copy } from "@/copy"
+import { GrowthGlyph } from "./GrowthGlyphs"
 
 const STEPS: { key: string; label: string; reachedBy: OrderStatusDto[] }[] = [
   {
@@ -31,7 +31,8 @@ const STEPS: { key: string; label: string; reachedBy: OrderStatusDto[] }[] = [
   { key: "delivered", label: copy.order.steps.delivered, reachedBy: ["delivered"] },
 ]
 
-/** Visual progress timeline (spec §11.3). Stocked orders skip production. */
+/** Visual progress timeline (spec §11.3): the order growing from seed to
+ *  bloom, state carried by ink alone. Stocked orders skip production. */
 export function StatusTimeline({
   status,
   sellingMode,
@@ -40,19 +41,25 @@ export function StatusTimeline({
   sellingMode: "preorder" | "stocked"
 }) {
   const steps = sellingMode === "stocked" ? STEPS.filter((s) => s.key !== "production") : STEPS
+  const lastReached = steps.reduce(
+    (last, step, index) => (step.reachedBy.includes(status) ? index : last),
+    -1,
+  )
   return (
     <ol className="sf-timeline" data-hook="status-timeline">
-      {steps.map((step) => {
-        const reached = step.reachedBy.includes(status)
-        return (
-          <li className="sf-timeline-step" key={step.key} data-reached={reached || undefined}>
-            <span className="sf-timeline-marker" aria-hidden="true">
-              {reached ? <IconCheck size={12} /> : null}
-            </span>
-            <span className="sf-timeline-label">{step.label}</span>
-          </li>
-        )
-      })}
+      {steps.map((step, index) => (
+        <li
+          className="sf-timeline-step"
+          key={step.key}
+          data-reached={index <= lastReached || undefined}
+          data-current={index === lastReached || undefined}
+        >
+          <span className="sf-timeline-marker" aria-hidden="true">
+            <GrowthGlyph step={step.key} />
+          </span>
+          <span className="sf-timeline-label">{step.label}</span>
+        </li>
+      ))}
     </ol>
   )
 }

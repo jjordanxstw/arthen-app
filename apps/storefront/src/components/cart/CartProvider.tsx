@@ -22,13 +22,10 @@ interface CartState {
   subtotalMinor: number
   currency: string
   hydrated: boolean
-  isOpen: boolean
   addItem: (item: CartItem) => void
   setQty: (variantId: string, qty: number) => void
   removeItem: (variantId: string) => void
   clear: () => void
-  openDrawer: () => void
-  closeDrawer: () => void
 }
 
 const CartContext = createContext<CartState | null>(null)
@@ -38,12 +35,15 @@ const MAX_QTY = 10
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([])
   const [hydrated, setHydrated] = useState(false)
-  const [isOpen, setIsOpen] = useState(false)
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) setItems(JSON.parse(raw) as CartItem[])
+      if (raw) {
+        const parsed = JSON.parse(raw) as CartItem[]
+        // Valid JSON that is not an array is still corrupt storage.
+        if (Array.isArray(parsed)) setItems(parsed)
+      }
     } catch {
       // corrupt storage — start clean
     }
@@ -69,7 +69,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return [...current, item]
     })
-    setIsOpen(true)
   }, [])
 
   const setQty = useCallback((variantId: string, qty: number) => {
@@ -87,8 +86,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const clear = useCallback(() => setItems([]), [])
-  const openDrawer = useCallback(() => setIsOpen(true), [])
-  const closeDrawer = useCallback(() => setIsOpen(false), [])
 
   const value = useMemo<CartState>(() => {
     const count = items.reduce((acc, i) => acc + i.qty, 0)
@@ -99,15 +96,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       subtotalMinor,
       currency: items[0]?.unitPrice.currency ?? "THB",
       hydrated,
-      isOpen,
       addItem,
       setQty,
       removeItem,
       clear,
-      openDrawer,
-      closeDrawer,
     }
-  }, [items, hydrated, isOpen, addItem, setQty, removeItem, clear, openDrawer, closeDrawer])
+  }, [items, hydrated, addItem, setQty, removeItem, clear])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

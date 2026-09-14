@@ -13,17 +13,26 @@
  *    interface read as systematic.
  */
 :root {
+  color-scheme: dark; /* native controls (select popups, scrollbars) follow the theme */
+
   /* ── canvas — pure black ────────────────────────────── */
   --color-bg: oklch(0 0 0);
-  --color-bg-subtle: oklch(0.13 0 0); /* product cards */
+  --color-bg-subtle: oklch(0.11 0 0); /* image wells, grid cells — recedes */
   --color-bg-elevated: oklch(0.17 0 0); /* drawers, modals */
   --color-bg-inverse: oklch(0.97 0 0);
-  --color-surface: var(--color-bg-subtle);
+  --color-surface: oklch(0.15 0 0); /* panels, summaries — lifts */
 
   /* ── ink — off-white, never pure white ──────────────── */
   --color-ink: oklch(0.94 0 0);
-  --color-ink-muted: oklch(0.62 0 0);
-  --color-ink-faint: oklch(0.42 0 0);
+  /* The one deliberate exception to "never pure white": the cover's menu rows,
+     which are the only thing on that screen meant to be read first. */
+  --color-ink-bright: oklch(1 0 0);
+  /* Lifted from 0.62 / 0.42. At those values the meta tier — captions, hints,
+     filter labels, order facts — read as fine print beside the policy strip,
+     which is set in full ink along the foot of every page. The ROLES are
+     unchanged and the ladder still steps down; only the contrast moved. */
+  --color-ink-muted: oklch(0.72 0 0);
+  --color-ink-faint: oklch(0.56 0 0);
   --color-ink-inverse: oklch(0 0 0);
 
   /* ── borders — barely visible by design ─────────────── */
@@ -32,22 +41,37 @@
 
   /* ── signal — one accent, reserved for alerting ─────── */
   --color-accent: oklch(0.94 0 0); /* white IS the accent */
+
+  /* Hover highlight — a menu row lighting up: the plate is simply on or
+     off, no wipe, no fade. Defined against the ink pair, so the light
+     theme inverts it for free. */
+  --color-highlight-bg: var(--color-ink);
+  --color-highlight-ink: var(--color-ink-inverse);
   --color-danger: oklch(0.62 0.2 25);
   --color-success: oklch(0.68 0.15 150);
 
   /* ── type ───────────────────────────────────────────── */
   --font-sans: "Inter Variable", -apple-system, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-display: var(--font-sans); /* the loud voice — storefront remaps it */
+  --font-script: var(--font-display); /* the artistic voice — an alias while apps run one face */
 
-  --text-2xs: 0.6875rem; /* nav, labels, meta */
-  --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
+  /* The floor of the scale is the policy strip: nothing is set smaller than
+     the line of small print along the foot of the page, so the bottom three
+     steps all resolve to it. They stay distinct tokens — the tiers can be
+     pulled apart again — but what tells these roles apart is ink, tracking and
+     family, never a two-pixel difference nobody can see. --text-base is the
+     shop band's own size and is deliberately left where it was. */
+  --text-2xs: 0.8125rem; /* nav, labels, meta */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.8125rem; /* the policy strip — the floor */
   --text-base: 0.9375rem; /* smaller than default — reads technical */
-  --text-lg: 1.125rem;
+  --text-lg: 1.25rem;
   --text-xl: 1.5rem;
   --text-2xl: 2.25rem;
   --text-3xl: 3.5rem;
   --text-4xl: 5.5rem;
+  --text-5xl: 7.5rem; /* archive index rows, the 404 */
 
   --tracking-tightest: -0.04em;
   --tracking-tight: -0.02em;
@@ -77,22 +101,89 @@
   --radius-none: 0;
   --radius-sm: 0;
   --radius-md: 0;
+  --radius-lg: 0;
   --radius-full: 999px;
   --border-width: 1px;
+
+  /* ── the caption band under a picture ────────────────
+     Pure white on purpose, not the off-white plate: the photography is shot
+     on white and cut out, so the band and the backdrop of the picture above
+     it read as one surface with the garment standing on it. Its inks are the
+     dark scale, since nothing on this band sits on the black ground. */
+  --color-card-caption: oklch(1 0 0);
+  --color-caption-ink: oklch(0 0 0);
+  /* Darkened from 0.45: on a wide screen the caption no longer lies on solid
+     white but on a scrim over the photograph, and a mid grey gave up there. */
+  --color-caption-ink-muted: oklch(0.38 0 0);
+  --color-caption-ink-faint: oklch(0.62 0 0);
 
   /* ── treatment — designer-tunable ───────────────────── */
   --image-contrast: 1.04;
   --image-brightness: 0.96;
+  --grain-opacity: 0.05; /* site-wide static grain overlay (storefront) */
 
-  /* ── gate bloom — halftone garden on black ────────────
-     The dots are one flat off-white: the flowers are drawn in dot SIZE, not
-     in colour, so anything but a single ink breaks the halftone read. --glow
-     is the star a dot flares into on hover — keep it at or above --dot. */
+  /* ── gate ground — the canvas behind the menu screen ──
+     The halftone garden is gone; what remains is the ground the gate paints
+     itself and the two inks `readPalette` hands whatever effect is mounted
+     on the surface next. */
   --bloom-bg: oklch(0 0 0); /* pure black, no exceptions */
   --bloom-dot: oklch(0.93 0 0);
-  --bloom-glow: oklch(1 0 0); /* a dot at the top of its twinkle */
+  --bloom-glow: oklch(1 0 0);
 
-  --container-max: 1600px;
+  /* The brush mark used as the wordmark in the chrome, and standing alone
+     above the menu box on the cover. */
+  --logo-mark-height: 2.25rem;
+  /* A phone gives the mark a slab of its own out of a very small pane, so it
+     steps down there rather than taking half the glass. */
+  --logo-mark-height-sm: 1.75rem;
+  --logo-mark-height-footer: 2.25rem;
+  --logo-mark-height-gate: 3rem;
+
+  /* The acrylic plates in the cover's bottom corners: how far the ground
+     behind them is smeared. A length, so it cannot live in a component file. */
+  --blur-plate: 14px;
+
+  --container-max: 1180px;
+
+  /* ── the measure the sheet and its chrome share ───────────
+     A share of the GLASS, not a length in pixels. A px measure is itself
+     scaled by zoom, so a sheet held to one would shrink along with the type
+     the moment anyone zoomed out — the single thing it must never do. In vw
+     the sheet keeps the same physical size at every zoom level and only the
+     rem-set chrome around it gets smaller, which is the whole effect.
+     --container-max is the floor, so an ordinary window still gets the full
+     measure and only a genuinely wide one — or a zoomed-out one — is held
+     back; 100% is the ceiling, so a phone stays edge to edge. */
+  --sheet-fluid: 62vw;
+  --sheet-measure: min(100%, max(var(--container-max), var(--sheet-fluid)));
+
+  /* The shell's inset from the glass: the sheet's, the chrome's, and the gap
+     between the two slabs of the masthead. One figure, so a slab's edge can
+     never land anywhere but on a picture's edge. */
+  --frame-inset: calc(var(--border-width) * 8);
+  /* Between one picture and the next, though, the sheet closes up: a contact
+     sheet is a block of pictures, and the gutter inside it is deliberately
+     thinner than the margin around it. */
+  --tile-gutter: calc(var(--border-width) * 4);
+
+  /* The chrome draws in a heavier line than the rest of the site: the slabs
+     and everything boxed inside them share it, so a room's box and the slab
+     it sits in read as one drawing rather than two weights of pen. */
+  --slab-border: calc(var(--border-width) * 3);
+  /* How far the chrome stands off the glass — the same at the head of the
+     page and at its foot, so the masthead and the policy strip frame the
+     sheet evenly rather than one sitting tighter than the other. It matches
+     the inset at the SIDES, which is the sheet's own hairline until the
+     bound volume reserves a scrollbar gutter at 1024 and widens it; the
+     storefront raises this to match there. */
+  --chrome-gap: var(--frame-inset);
+  /* The slab's own inset. Everything inside a slab keeps this distance from
+     its frame, on every side: it is the padding of the two rows AND, via
+     --header-height below, the slack above and below them. That is what
+     stops a room's box sitting eight pixels from the frame at its left and
+     five at its foot. */
+  --slab-pad: var(--space-3);
+
   --duration-fast: 120ms;
   --duration-base: 300ms;
   --duration-slow: 600ms;
@@ -102,7 +193,24 @@
      Adjust these rather than editing component CSS. */
   --control-height: 2.75rem; /* inputs, buttons — 44px touch target */
   --control-height-sm: 2rem;
-  --header-height: 3.75rem;
+  /* The masthead slab: the caption bar and one row of controls under it —
+     the cart's count and total read along that row now, beside the currency
+     that prices them. Spelled out from its parts rather than rounded to a
+     figure, so the slack under the row stays equal to --slab-pad whichever of
+     them is changed. */
+  --slab-rows: calc(var(--titlebar-height) + var(--control-height-sm) + var(--space-2));
+  --header-height: calc(var(--slab-rows) + (var(--slab-pad) + var(--slab-border)) * 2);
+  /* The window's caption bar — the slab's own top row, which is why it is
+     declared above --slab-rows and counted in it. Short on purpose: the name
+     and the two controls are the only things that ever sit on it. */
+  --titlebar-height: 1.75rem;
+  --subchrome-height: 3rem; /* the shop bar's band under the chrome */
+  --smallprint-height: 2.5rem; /* the band the fixed plates own at the foot */
+  /* What actually sits above the page — anything sticky measures off this.
+     The storefront widens it when the room rule appears at ≥768px; below
+     that the rooms are folded into the menu panel and the masthead is the
+     whole of the chrome. */
+  --chrome-height: var(--header-height);
   --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-ink);
   --shadow-soft: 0 1px 2px oklch(0 0 0 / 0.5), 0 8px 24px oklch(0 0 0 / 0.45);
   --shadow-raised: 0 2px 6px oklch(0 0 0 / 0.55), 0 16px 48px oklch(0 0 0 / 0.6);
@@ -114,5 +222,90 @@
   --color-danger-bg: oklch(0.23 0.07 25);
   --color-warn: oklch(0.78 0.13 85);
   --color-warn-bg: oklch(0.24 0.06 85);
+  --color-info: oklch(0.74 0.12 250); /* admin only: neutral "in progress" states */
+  --color-info-bg: oklch(0.26 0.06 250);
   --color-plate: var(--color-bg-inverse); /* always-light plate: QR, payment slips */
+}
+
+/* ── light theme — admin only ─────────────────────────────
+   The admin app opts in via <html data-theme="light">. Minimal, readable,
+   undecorated: white canvas, near-black ink. The storefront never sets the
+   attribute and stays on the black system above. Only colour-ish values are
+   redefined; scale, type, spacing, and geometry are shared. */
+[data-theme="light"] {
+  color-scheme: light; /* fixes native select popups: dark ink on a light popup */
+
+  --color-bg: oklch(1 0 0);
+  --color-bg-subtle: oklch(0.97 0 0);
+  --color-bg-elevated: oklch(1 0 0);
+  --color-bg-inverse: oklch(0.15 0 0);
+  --color-surface: oklch(0.98 0 0);
+
+  --color-ink: oklch(0.17 0 0);
+  --color-ink-muted: oklch(0.45 0 0);
+  --color-ink-faint: oklch(0.6 0 0);
+  --color-ink-inverse: oklch(1 0 0);
+
+  --color-border: oklch(0.88 0 0);
+  --color-border-strong: oklch(0.75 0 0);
+
+  --color-accent: oklch(0.17 0 0); /* black IS the accent on white */
+  --color-accent-hover: oklch(0.32 0 0);
+  --color-ink-inverse-hover: oklch(0.95 0 0);
+  --color-bg-hover: oklch(0.94 0 0);
+
+  --color-danger: oklch(0.5 0.19 25);
+  --color-success: oklch(0.5 0.14 150);
+  --color-warn: oklch(0.55 0.12 85);
+  --color-danger-bg: oklch(0.95 0.03 25);
+  --color-success-bg: oklch(0.95 0.03 150);
+  --color-warn-bg: oklch(0.95 0.04 85);
+  --color-info: oklch(0.48 0.16 250);
+  --color-info-bg: oklch(0.95 0.03 250);
+
+  --shadow-soft: 0 1px 2px oklch(0 0 0 / 0.08), 0 8px 24px oklch(0 0 0 / 0.08);
+  --shadow-raised: 0 2px 6px oklch(0 0 0 / 0.1), 0 16px 48px oklch(0 0 0 / 0.12);
+  --backdrop: oklch(0 0 0 / 0.35);
+
+  --color-plate: oklch(0.97 0 0); /* the plate stays light in both themes */
+}
+
+/* ── admin app — geometry and density of a desktop tool ───
+   The admin opts in via <html data-app="admin">, independently of the theme:
+   the light block above is its default palette, the dark system is a click
+   away, and either way these are the measures it lays itself out with. The
+   storefront never sets the attribute, so its sharp radii and 44px touch
+   targets are untouched. */
+[data-app="admin"] {
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+
+  --text-2xs: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+
+  --control-height: 2.25rem;
+  --control-height-sm: 1.75rem;
+  --icon-size: 1rem;
+
+  --sidebar-width: 15rem;
+  --sidebar-width-collapsed: 3.5rem;
+  --topbar-height: 3.25rem;
+  --content-max: 84rem;
+
+  --dialog-sm: 26rem;
+  --dialog-md: 32rem;
+  --dialog-lg: 44rem;
+  --dialog-xl: 60rem;
+  --sheet-sm: 18rem;
+  --sheet-md: 32rem;
+  --sheet-lg: 44rem;
+
+  /* Inputs take a soft halo on focus; buttons and links keep --focus-ring. */
+  --focus-ring-soft: 0 0 0 3px color-mix(in oklch, var(--color-ink) 12%, transparent);
 }

@@ -1,28 +1,12 @@
-import { Button, IconExternal, IconLogout, Skeleton, Toaster } from "@arthen/ui"
-import { Link, Outlet } from "@tanstack/react-router"
+import { Outlet } from "@tanstack/react-router"
 import { copy } from "@/copy"
-import { signOut, useSession } from "@/lib/auth"
-import { STOREFRONT_URL } from "@/lib/image"
-import { CommandPalette } from "./CommandPalette"
+import { useSession } from "@/lib/auth"
+import { AppFrame } from "./AppFrame"
 import { LoginScreen } from "./Login"
 import { TwoFactorEnroll } from "./TwoFactorEnroll"
+import { Skeleton } from "./ui"
 
-const NAV: { to: string; label: string }[] = [
-  { to: "/", label: copy.nav.dashboard },
-  { to: "/orders", label: copy.nav.orders },
-  { to: "/products", label: copy.nav.products },
-  { to: "/collections", label: copy.nav.collections },
-  { to: "/inventory", label: copy.nav.inventory },
-  { to: "/homepage", label: copy.nav.homepage },
-  { to: "/pages", label: copy.nav.pages },
-  { to: "/faq", label: copy.nav.faq },
-  { to: "/reviews", label: copy.nav.reviews },
-  { to: "/settings", label: copy.nav.settings },
-  { to: "/media", label: copy.nav.media },
-  { to: "/waitlist", label: copy.nav.waitlist },
-  { to: "/audit", label: copy.nav.audit },
-]
-
+/** Root route: decides between boot, login, the 2FA gate and the app frame. */
 export function Shell() {
   const session = useSession()
 
@@ -33,7 +17,7 @@ export function Shell() {
   // screen and lose the "enter your code" step it had just moved to.
   if (session.isPending && !session.isRefetching) {
     return (
-      <div className="adm-boot" aria-busy="true">
+      <div className="boot" role="status" aria-busy="true" aria-label={copy.common.loading}>
         <Skeleton width="18rem" height="2rem" />
         <Skeleton width="24rem" height="12rem" />
       </div>
@@ -43,43 +27,12 @@ export function Shell() {
   if (!session.data) return <LoginScreen />
 
   // Mirrors the API guard: in production every admin route needs TOTP.
-  const twoFactorEnabled = (session.data.user as { twoFactorEnabled?: boolean }).twoFactorEnabled
-  if (import.meta.env.PROD && !twoFactorEnabled) return <TwoFactorEnroll />
+  const user = session.data.user as { email: string; twoFactorEnabled?: boolean }
+  if (import.meta.env.PROD && !user.twoFactorEnabled) return <TwoFactorEnroll />
 
   return (
-    <div className="adm-shell">
-      <aside className="adm-sidebar">
-        <p className="adm-logo">{copy.appName}</p>
-        <nav className="adm-nav" aria-label={copy.appName}>
-          {NAV.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className="adm-nav-link"
-              activeProps={{ className: "adm-nav-link adm-nav-link--active" }}
-              activeOptions={{ exact: item.to === "/" }}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="adm-sidebar-footer">
-          <a href={STOREFRONT_URL} target="_blank" rel="noreferrer" className="adm-nav-link">
-            <IconExternal size={14} /> {copy.nav.viewStorefront}
-          </a>
-          <p className="adm-user">{session.data.user.email}</p>
-          <Button variant="ghost" size="sm" onClick={() => signOut()}>
-            <IconLogout size={14} /> {copy.nav.signOut}
-          </Button>
-        </div>
-      </aside>
-      <main className="adm-main">
-        <Outlet />
-      </main>
-      <CommandPalette />
-      <Toaster />
-    </div>
+    <AppFrame email={user.email}>
+      <Outlet />
+    </AppFrame>
   )
 }
-
-export { NAV }

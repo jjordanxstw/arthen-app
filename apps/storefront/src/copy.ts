@@ -10,9 +10,13 @@ export const copy = {
     open: "Open menu",
     close: "Close menu",
     cart: "Cart",
+    currency: "Currency",
     search: "Search",
     lookbook: "Lookbook",
     skipToContent: "Skip to content",
+    /* What the caption bar says the chrome has open. Our own handle: a title
+       bar carrying anyone else's brand would be their mark on our chrome. */
+    windowTitle: "arthen_authentic.art",
   },
 
   lookbook: {
@@ -24,8 +28,8 @@ export const copy = {
   home: {
     soldOut: "Sold out",
     viewProduct: "View product",
-    newsletterPlaceholder: "your@email.com",
-    newsletterButton: "Sign up",
+    newsletterPlaceholder: "subscribe",
+    newsletterButton: "Subscribe",
     newsletterSuccess: "You are on the list — see you at the next drop.",
     newsletterError: "That did not go through. Check the email and try again.",
     reviewsAverageSuffix: "from verified orders",
@@ -40,6 +44,8 @@ export const copy = {
     added: "Added to cart",
     soldOut: "Sold out",
     selectSize: "Select a size",
+    statusPreorder: "Pre-order",
+    statusStocked: "In stock",
     leftInStock: (n: number) => `Only ${n} left`,
     preorderNotice: "Pre-order — made to order in one batch.",
     estimatedShip: (date: string) => `Estimated ship date: ${date}`,
@@ -61,11 +67,23 @@ export const copy = {
 
   cart: {
     title: "Cart",
-    empty: "Your cart is empty.",
-    emptyCta: "Back to the shop",
-    remove: "Remove",
+    /** The cart's own page — the first step of the checkout flow. */
+    pageTitle: "Your cart",
+    /** The masthead slab says what the cart holds before it leads to it. */
+    items: (n: number) => (n === 1 ? "1 item" : `${n} items`),
+    /* The header's short form, for widths that cannot carry the total. */
+    count: (n: number) => `(${n})`,
+    empty: "Sorry, your cart is empty",
+    emptyCta: "Return to shop",
+    remove: "remove",
     increase: "Increase quantity",
     decrease: "Decrease quantity",
+    /** The ledger's column heads, and the line the receipt closes on. */
+    columnProduct: "Product",
+    columnTotal: "Total",
+    taxNote: "Tax included.",
+    shippingLink: "Shipping",
+    shippingCalc: "calculated at checkout",
     subtotal: "Subtotal",
     shipping: "Shipping",
     shippingNote: "Calculated from the items above — flat rate per order.",
@@ -77,6 +95,8 @@ export const copy = {
 
   checkout: {
     title: "Checkout",
+    /** The way back to step one, printed above the form. */
+    backToCart: "Back to cart",
     contact: "Contact",
     email: "Email",
     phone: "Phone (Thai number)",
@@ -96,7 +116,7 @@ export const copy = {
     heightCm: "Height (cm)",
     weightKg: "Weight (kg)",
     note: "Order note (optional)",
-    summary: "Order summary",
+    summary: "Manifest",
     terms:
       "Pre-order terms: production starts when the drop closes. If the drop does not reach its minimum quantity, every order is refunded in full within 7 days.",
     placeOrder: "Place order & get QR",
@@ -146,6 +166,7 @@ export const copy = {
   },
 
   order: {
+    lookupCode: "records · order lookup",
     lookupTitle: "Order tracking",
     lookupIntro: "Enter your order number and the email you used at checkout.",
     orderNumber: "Order number",
@@ -184,72 +205,91 @@ export const copy = {
     } as Record<string, string>,
   },
 
+  /** The cover's small print. Shorter than the footer's names for the same
+      pages, because the strip along the bottom edge has one line to work in. */
+  gate: {
+    legal: {
+      exchanges: "exchanges",
+      preorder: "pre-order",
+      refunds: "refunds",
+      cancellations: "cancellations",
+      privacy: "privacy",
+      terms: "terms",
+    },
+  },
+
+  /** The subscribe box still posts to the waitlist endpoint; this is its label. */
   waitlist: {
-    title: "Join the waitlist",
-    intro:
-      "Sold out, or waiting for the next drop? Leave your email and size — waitlist members hear first and get 24h early access.",
     email: "Email",
-    size: "Interested size",
-    sizeAny: "Any size",
-    lineId: "LINE ID (optional)",
-    heightCm: "Height (cm, optional)",
-    weightKg: "Weight (kg, optional)",
-    button: "Join waitlist",
-    success: "You are on the list. We will email you before the next drop opens.",
-    error: "That did not go through — check the email and try again.",
   },
 
   search: {
     title: "Search",
-    placeholder: "Search products…",
-    button: "Search",
-    resultsFor: (q: string) => `Results for “${q}”`,
-    noResults: (q: string) => `Nothing found for “${q}”. Try a different word, or browse the shop.`,
-    browseAll: "Browse all products",
+    placeholder: "query the archive…",
+    button: "run",
+    found: (n: number, q: string) =>
+      n === 1 ? `1 specimen found · “${q}”` : `${n} specimens found · “${q}”`,
+    noResults: "Sorry, we couldn't find that",
+    browseAll: "Return to shop",
   },
 
   collections: {
-    indexTitle: "Collections",
     all: "All products",
-    empty: "No products here yet — check back soon.",
+    /** One line for both a filtered-to-nothing sheet and an empty shelf: the
+        visitor cannot tell the two apart and does not need to. */
+    empty: "Sorry, we couldn't find that",
     filter: {
+      search: "Search the shop",
+      searchPlaceholder: "search",
+      view: "View",
+      open: "filter",
+      apply: "apply",
+      collection: "Collection",
+      collectionAll: "All products",
       availability: "Availability",
-      availabilityAll: "Everything",
-      availabilityInStock: "Available now",
+      availabilityInStock: "In stock",
+      availabilityOutOfStock: "Sold out",
+      /** Not a rival to the two above but a different question — when it ships —
+          so it can be true alongside either of them. */
+      availabilityPreorder: "Pre-order",
       size: "Size",
-      sizeAll: "All sizes",
+      /** Read out to a screen reader when a box says how many it would add. */
+      count: (n: number) => (n === 1 ? "1 product" : `${n} products`),
       sort: "Sort",
+      sortDefault: "Default",
       sortFeatured: "Featured",
       sortNewest: "Newest",
       sortPriceAsc: "Price: low to high",
       sortPriceDesc: "Price: high to low",
-      clear: "Clear filters",
+      clear: "clear",
     },
   },
 
+  /** The institution's own voice — see lib/rooms.ts for the floor plan. */
+  museum: {
+    onView: (n: number) => (n === 1 ? "1 work on view" : `${n} works on view`),
+    preorderFact: "pre-order",
+    stockedFact: "available now",
+  },
+
+  /** What survives of the footer: the colophon line, the policy strip's label,
+      and the one policy link the checkout still points at directly. */
   footer: {
-    newsletterTitle: "Newsletter",
-    shopColumn: "Shop",
-    helpColumn: "Help",
-    aboutColumn: "Company",
-    faq: "FAQ",
-    shippingPolicy: "Shipping",
-    returnsPolicy: "Returns & exchanges",
-    orderTracking: "Order tracking",
-    about: "About",
     preorderPolicy: "How pre-orders work",
-    privacy: "Privacy",
-    terms: "Terms",
-    dbdAlt: "DBD Registered",
     rights: "All rights reserved.",
+    legalNav: "Policies",
   },
 
   errors: {
     title: "Something went wrong",
     body: "The shop hit an error loading this page. It is on our side, not yours.",
     retry: "Try again",
-    notFoundTitle: "Page not found",
-    notFoundBody: "That page does not exist — it may have moved with a new drop.",
+    errorCode: "err · load_failed",
+    notFoundTitle: "404 page not found",
+    notFoundBody: "Sorry about this empty page, let's head back",
+    /** The 404's own way out goes home; backHome is the checkout's, and says
+        something different because it is offered from a different place. */
+    returnHome: "Return to home",
     backHome: "Back to the shop",
   },
 
@@ -258,8 +298,9 @@ export const copy = {
     pagination: "Pagination",
     mainNav: "Main navigation",
     gateNav: "Gate navigation",
-    footerNav: "Footer",
-    announcement: "Announcements",
+    minimise: "Minimise",
+    maximise: "Maximise",
+    closeWindow: "Close window",
     rating: (n: number) => `${n} out of 5 stars`,
   },
 } as const
