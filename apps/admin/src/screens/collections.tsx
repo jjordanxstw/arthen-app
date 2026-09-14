@@ -8,6 +8,7 @@ import {
   Checkbox,
   ConfirmDialog,
   DataTable,
+  DatePicker,
   Dialog,
   DialogContent,
   DropdownMenuItem,
@@ -288,10 +289,9 @@ function CollectionDialog({
               />
             </Field>
             <Field label={copy.collections.releasedAt}>
-              <Input
-                type="date"
+              <DatePicker
                 value={form.releasedAt}
-                onChange={(e) => setForm({ ...form, releasedAt: e.target.value })}
+                onChange={(releasedAt) => setForm({ ...form, releasedAt })}
               />
             </Field>
           </FormRow>

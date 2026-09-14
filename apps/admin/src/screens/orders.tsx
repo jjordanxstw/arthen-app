@@ -9,6 +9,7 @@ import {
   type BadgeTone,
   Button,
   DataTable,
+  DatePicker,
   Dialog,
   DialogContent,
   Field,
@@ -175,17 +176,15 @@ export function OrdersScreen() {
           />
         </Field>
         <Field label={copy.orders.from}>
-          <Input
-            type="date"
+          <DatePicker
             value={search.from ?? ""}
-            onChange={(e) => setSearch({ from: e.target.value || undefined })}
+            onChange={(value) => setSearch({ from: value || undefined })}
           />
         </Field>
         <Field label={copy.orders.to}>
-          <Input
-            type="date"
+          <DatePicker
             value={search.to ?? ""}
-            onChange={(e) => setSearch({ to: e.target.value || undefined })}
+            onChange={(value) => setSearch({ to: value || undefined })}
           />
         </Field>
         <Field label={copy.common.search} className="filters__grow">

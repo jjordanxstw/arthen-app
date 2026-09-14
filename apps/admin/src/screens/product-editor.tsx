@@ -13,6 +13,8 @@ import {
   CardHeader,
   Checkbox,
   ConfirmButton,
+  DatePicker,
+  DateTimePicker,
   Field,
   FormRow,
   Input,
@@ -438,24 +440,21 @@ function ProductEditor({
               <CardHeader title={copy.products.sections.schedule} />
               <CardContent>
                 <Field label={copy.products.preorderOpens}>
-                  <Input
-                    type="datetime-local"
+                  <DateTimePicker
                     value={form.preorderOpensAt}
-                    onChange={(e) => set("preorderOpensAt", e.target.value)}
+                    onChange={(value) => set("preorderOpensAt", value)}
                   />
                 </Field>
                 <Field label={copy.products.preorderCloses}>
-                  <Input
-                    type="datetime-local"
+                  <DateTimePicker
                     value={form.preorderClosesAt}
-                    onChange={(e) => set("preorderClosesAt", e.target.value)}
+                    onChange={(value) => set("preorderClosesAt", value)}
                   />
                 </Field>
                 <Field label={copy.products.estimatedShip}>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={form.estimatedShipDate}
-                    onChange={(e) => set("estimatedShipDate", e.target.value)}
+                    onChange={(value) => set("estimatedShipDate", value)}
                   />
                 </Field>
                 <Field label={copy.products.minQuantity}>
