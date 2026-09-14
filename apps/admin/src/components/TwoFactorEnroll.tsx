@@ -1,8 +1,9 @@
-import { Button, Field, Input } from "@arthen/ui"
 import QRCode from "qrcode"
 import { useEffect, useRef, useState } from "react"
 import { copy } from "@/copy"
 import { signOut, twoFactor } from "@/lib/auth"
+import { AuthLayout } from "./AuthLayout"
+import { Button, Field, Form, FormError, Input } from "./ui"
 
 type Step = "password" | "codes" | "verify"
 
@@ -21,21 +22,14 @@ export function TwoFactorEnroll({ embedded = false }: { embedded?: boolean }) {
   const [backupCodes, setBackupCodes] = useState<string[]>([])
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle")
 
-  const body = (
-    <>
-      {embedded ? null : <h1 className="adm-login-title">{copy.twoFactor.setupTitle}</h1>}
-      <p className="adm-muted">{copy.twoFactor.setupIntro}</p>
-      {state === "failed" ? (
-        <p className="adm-form-error" role="alert">
-          {copy.twoFactor.failed}
-        </p>
-      ) : null}
+  const flow = (
+    <div className="form">
+      {embedded ? <p className="muted">{copy.twoFactor.setupIntro}</p> : null}
+      <FormError>{state === "failed" ? copy.twoFactor.failed : null}</FormError>
 
       {step === "password" ? (
-        <form
-          className="adm-form"
-          onSubmit={async (event) => {
-            event.preventDefault()
+        <Form
+          onSubmit={async () => {
             setState("busy")
             const result = await twoFactor.enable({ password })
             // The plugin can answer with an OTP flow; we only enrol TOTP.
@@ -50,45 +44,44 @@ export function TwoFactorEnroll({ embedded = false }: { embedded?: boolean }) {
           }}
         >
           <Field label={copy.twoFactor.passwordLabel} required>
-            {(props) => (
-              <Input
-                {...props}
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            )}
+            <Input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </Field>
-          <Button type="submit" loading={state === "busy"}>
-            {copy.twoFactor.start}
-          </Button>
-        </form>
+          <div>
+            <Button type="submit" loading={state === "busy"}>
+              {copy.twoFactor.start}
+            </Button>
+          </div>
+        </Form>
       ) : null}
 
       {step === "codes" ? (
-        <div className="adm-form">
-          <h2 className="adm-section-title">{copy.twoFactor.backupTitle}</h2>
-          <p className="adm-muted">{copy.twoFactor.backupIntro}</p>
-          <ul className="adm-backup-codes">
+        <div className="form">
+          <div className="stack">
+            <h2 className="card__title">{copy.twoFactor.backupTitle}</h2>
+            <p className="muted">{copy.twoFactor.backupIntro}</p>
+          </div>
+          <ul className="backup-codes">
             {backupCodes.map((backupCode) => (
               <li key={backupCode}>
                 <code>{backupCode}</code>
               </li>
             ))}
           </ul>
-          <Button type="button" onClick={() => setStep("verify")}>
-            {copy.twoFactor.backupConfirm}
-          </Button>
+          <div>
+            <Button onClick={() => setStep("verify")}>{copy.twoFactor.backupConfirm}</Button>
+          </div>
         </div>
       ) : null}
 
       {step === "verify" ? (
-        <form
-          className="adm-form"
-          onSubmit={async (event) => {
-            event.preventDefault()
+        <Form
+          onSubmit={async () => {
             setState("busy")
             const result = await twoFactor.verifyTotp({ code })
             if (result.error) {
@@ -100,44 +93,49 @@ export function TwoFactorEnroll({ embedded = false }: { embedded?: boolean }) {
             window.location.reload()
           }}
         >
-          <h2 className="adm-section-title">{copy.twoFactor.scanTitle}</h2>
+          <h2 className="card__title">{copy.twoFactor.scanTitle}</h2>
           <TotpQr uri={totpUri} />
-          <p className="adm-muted">{copy.twoFactor.manualKey}</p>
-          <code className="adm-totp-secret">{secretFromUri(totpUri)}</code>
-          <p className="adm-muted">{copy.twoFactor.verifyHint}</p>
-          <Field label={copy.login.totpCode} required>
-            {(props) => (
-              <Input
-                {...props}
-                required
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value.trim())}
-              />
-            )}
+          <div className="stack">
+            <p className="muted">{copy.twoFactor.manualKey}</p>
+            <code className="totp-secret">{secretFromUri(totpUri)}</code>
+          </div>
+          <Field label={copy.login.totpCode} hint={copy.twoFactor.verifyHint} required>
+            <Input
+              required
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              mono
+              value={code}
+              onChange={(e) => setCode(e.target.value.trim())}
+            />
           </Field>
-          <Button type="submit" loading={state === "busy"}>
-            {copy.twoFactor.finish}
-          </Button>
-        </form>
+          <div>
+            <Button type="submit" loading={state === "busy"}>
+              {copy.twoFactor.finish}
+            </Button>
+          </div>
+        </Form>
       ) : null}
-    </>
+    </div>
   )
 
   // Embedded: just the flow, inside whatever panel hosts it.
-  if (embedded) return <div className="adm-form">{body}</div>
+  if (embedded) return flow
 
   // Gate: full screen, with a way out for someone who opened the wrong account.
   return (
-    <div className="adm-login">
-      <div className="adm-login-card">
-        {body}
+    <AuthLayout
+      title={copy.twoFactor.setupTitle}
+      intro={copy.twoFactor.setupIntro}
+      hook="two-factor-gate"
+      footer={
         <Button variant="ghost" size="sm" onClick={() => signOut()}>
           {copy.nav.signOut}
         </Button>
-      </div>
-    </div>
+      }
+    >
+      {flow}
+    </AuthLayout>
   )
 }
 
@@ -158,5 +156,9 @@ function TotpQr({ uri }: { uri: string }) {
       console.error("QR render failed", error),
     )
   }, [uri])
-  return <canvas ref={canvasRef} role="img" aria-label={copy.twoFactor.scanTitle} />
+  return (
+    <div className="totp-qr">
+      <canvas ref={canvasRef} role="img" aria-label={copy.twoFactor.scanTitle} />
+    </div>
+  )
 }

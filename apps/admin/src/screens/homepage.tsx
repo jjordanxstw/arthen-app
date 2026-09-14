@@ -4,22 +4,38 @@ import {
   type HomeSectionType,
   homeSectionContentSchemas,
 } from "@arthen/contracts"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ChevronDown, ExternalLink, House, Pencil, Plus, Trash, X } from "lucide-react"
+import { type ChangeEvent, useState } from "react"
 import {
-  Badge,
   Button,
   Checkbox,
+  ConfirmDialog,
   Dialog,
+  DialogContent,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  EmptyState,
   Field,
-  IconExternal,
+  Form,
+  FormError,
+  FormRow,
+  FormSection,
   Input,
+  ListSkeleton,
+  PageHeader,
+  QueryView,
+  RowActions,
   Select,
-  Skeleton,
+  type SelectOption,
+  SortableList,
+  Switch,
   Textarea,
   toast,
-} from "@arthen/ui"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
-import { ConfirmButton, LoadError, ScreenHeader, SortableList } from "@/components/shared"
+} from "@/components/ui"
 import { copy } from "@/copy"
 import { api } from "@/lib/api"
 import { STOREFRONT_URL } from "@/lib/image"
@@ -32,8 +48,29 @@ interface SectionRow {
   content: Record<string, unknown>
 }
 
+interface FeatureItem {
+  icon: string
+  label: string
+  description?: string
+}
+
 // Contract-driven so a new type can never be silently missing from the picker.
 const TYPES: readonly HomeSectionType[] = HOME_SECTION_TYPES
+
+const typeLabel = (type: HomeSectionType) => copy.homepage.sectionTypes[type] ?? type
+
+const GATE_EFFECT_OPTIONS: SelectOption[] = [
+  { value: "bloom", label: copy.homepage.fields.gateEffectBloom },
+  { value: "none", label: copy.homepage.fields.gateEffectNone },
+]
+const GATE_DENSITY_OPTIONS: SelectOption[] = Object.entries(
+  copy.homepage.fields.gateDensityLevels,
+).map(([value, label]) => ({ value, label }))
+const FEATURE_ICON_OPTIONS: SelectOption[] = FEATURE_ICONS.map((icon) => ({
+  value: icon,
+  label: icon,
+}))
+const DEFAULT_NAV_ITEMS = ["shop", "lookbook", "archive", "about", "contact"]
 
 export function HomepageScreen() {
   const queryClient = useQueryClient()
@@ -42,7 +79,7 @@ export function HomepageScreen() {
     queryFn: () => api.get<{ items: SectionRow[] }>("/v1/admin/home-sections"),
   })
   const [editing, setEditing] = useState<SectionRow | null>(null)
-  const [addType, setAddType] = useState<HomeSectionType | "">("")
+  const [deleting, setDeleting] = useState<SectionRow | null>(null)
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["home-sections"] })
 
@@ -96,78 +133,87 @@ export function HomepageScreen() {
     onSuccess: (section) => {
       invalidate()
       setEditing(section)
-      setAddType("")
     },
     onError: (error) => toast(error.message, "error"),
   })
 
+  const addMenu = <AddSectionMenu loading={add.isPending} onAdd={(type) => add.mutate(type)} />
+
   return (
-    <div className="adm-screen" data-hook="homepage-builder">
-      <ScreenHeader title={copy.homepage.title}>
-        <a
-          href={STOREFRONT_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="ui-button ui-button--secondary ui-button--sm"
-        >
-          <IconExternal size={14} /> {copy.homepage.preview}
-        </a>
-      </ScreenHeader>
-      <p className="adm-muted">{copy.homepage.intro}</p>
+    <div className="screen" data-hook="homepage-builder">
+      <PageHeader
+        title={copy.homepage.title}
+        description={copy.homepage.subtitle}
+        actions={
+          <>
+            <Button asChild variant="secondary">
+              <a href={STOREFRONT_URL} target="_blank" rel="noreferrer">
+                <ExternalLink />
+                {copy.homepage.preview}
+              </a>
+            </Button>
+            {addMenu}
+          </>
+        }
+      />
 
-      <div className="adm-add-section">
-        <Select value={addType} onChange={(e) => setAddType(e.target.value as HomeSectionType)}>
-          <option value="">{copy.homepage.addSection}…</option>
-          {TYPES.map((type) => (
-            <option key={type} value={type}>
-              {copy.homepage.sectionTypes[type] ?? type}
-            </option>
-          ))}
-        </Select>
-        <Button size="sm" disabled={!addType} onClick={() => addType && add.mutate(addType)}>
-          {copy.common.add}
-        </Button>
-      </div>
+      <QueryView query={sections} skeleton={<ListSkeleton />}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState
+              icon={<House />}
+              title={copy.homepage.empty}
+              description={copy.homepage.emptyHint}
+              action={addMenu}
+            />
+          ) : (
+            <SortableList
+              items={data.items}
+              onReorder={(ids) => reorder.mutate(ids)}
+              renderItem={(section) => (
+                <div className="row">
+                  <div className="row__main">
+                    <span className="row__title">{typeLabel(section.type)}</span>
+                    <p className="row__meta">{summarize(section)}</p>
+                  </div>
+                  <div className="row__side">
+                    <Switch
+                      size="sm"
+                      checked={section.isActive}
+                      onCheckedChange={() => toggle.mutate(section)}
+                      aria-label={`${copy.homepage.showOnSite}: ${typeLabel(section.type)}`}
+                    />
+                    <RowActions label={`${copy.common.moreActions}: ${typeLabel(section.type)}`}>
+                      <DropdownMenuItem icon={<Pencil />} onSelect={() => setEditing(section)}>
+                        {copy.common.edit}
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        tone="danger"
+                        icon={<Trash />}
+                        onSelect={() => setDeleting(section)}
+                      >
+                        {copy.common.delete}
+                      </DropdownMenuItem>
+                    </RowActions>
+                  </div>
+                </div>
+              )}
+            />
+          )
+        }
+      </QueryView>
 
-      {sections.isPending ? (
-        <Skeleton height="16rem" />
-      ) : sections.isError ? (
-        <LoadError retry={() => sections.refetch()} />
-      ) : (
-        <SortableList
-          items={sections.data.items}
-          onReorder={(ids) => reorder.mutate(ids)}
-          renderItem={(section) => (
-            <div className="adm-section-row">
-              <div className="adm-section-info">
-                <span className="adm-section-type">
-                  {copy.homepage.sectionTypes[section.type] ?? section.type}
-                </span>
-                <span className="adm-muted">{summarize(section)}</span>
-              </div>
-              <Badge tone={section.isActive ? "success" : "neutral"}>
-                {section.isActive ? copy.common.active : copy.common.inactive}
-              </Badge>
-              <div className="adm-btn-row">
-                <Button size="sm" variant="secondary" onClick={() => setEditing(section)}>
-                  {copy.common.edit}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => toggle.mutate(section)}>
-                  {section.isActive ? copy.common.inactive : copy.common.active}
-                </Button>
-                <ConfirmButton
-                  label={copy.common.delete}
-                  title={copy.common.confirmDeleteTitle}
-                  body={copy.common.confirmDeleteBody(
-                    copy.homepage.sectionTypes[section.type] ?? section.type,
-                  )}
-                  onConfirm={() => remove.mutateAsync(section.id)}
-                />
-              </div>
-            </div>
-          )}
-        />
-      )}
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null)
+        }}
+        title={copy.common.confirmDeleteTitle}
+        description={deleting ? copy.common.confirmDeleteBody(typeLabel(deleting.type)) : ""}
+        confirmLabel={copy.common.delete}
+        onConfirm={() => (deleting ? remove.mutateAsync(deleting.id) : null)}
+      />
 
       {editing ? (
         <SectionDialog
@@ -180,6 +226,34 @@ export function HomepageScreen() {
         />
       ) : null}
     </div>
+  )
+}
+
+/** "Add section" picker: one entry per contract section type. */
+function AddSectionMenu({
+  loading,
+  onAdd,
+}: {
+  loading: boolean
+  onAdd: (type: HomeSectionType) => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button loading={loading}>
+          <Plus />
+          {copy.homepage.addSection}
+          <ChevronDown />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        {TYPES.map((type) => (
+          <DropdownMenuItem key={type} onSelect={() => onAdd(type)}>
+            {typeLabel(type)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -212,6 +286,12 @@ function summarize(section: SectionRow): string {
 
 // ── Per-type form (spec §12.1: form matched to each type) ───────────
 
+const splitLines = (value: string) =>
+  value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+
 function SectionDialog({
   section,
   onClose,
@@ -240,6 +320,7 @@ function SectionDialog({
   })
 
   const submit = () => {
+    if (save.isPending) return
     const parsed = homeSectionContentSchemas[section.type].safeParse(content)
     if (!parsed.success) {
       setValidationError(
@@ -251,88 +332,92 @@ function SectionDialog({
     save.mutate()
   }
 
+  const patch = (changes: Record<string, unknown>) => setContent({ ...content, ...changes })
   const text = (key: string) => ({
     value: (content[key] as string | undefined) ?? "",
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setContent({ ...content, [key]: e.target.value || undefined }),
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      patch({ [key]: e.target.value || undefined }),
   })
   const f = copy.homepage.fields
 
   return (
     <Dialog
       open
-      onClose={onClose}
-      title={copy.homepage.editSection(copy.homepage.sectionTypes[section.type] ?? section.type)}
-      className="adm-wide-dialog"
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
     >
-      <div className="adm-form">
-        {section.type === "hero" ? (
+      <DialogContent
+        size="lg"
+        title={copy.homepage.editSection(typeLabel(section.type))}
+        footer={
           <>
-            <Field label={f.imageKey} required>
-              {(props) => <Input {...props} {...text("imageKey")} />}
-            </Field>
-            <Field label={f.heading}>{(props) => <Input {...props} {...text("heading")} />}</Field>
-            <Field label={f.subheading}>
-              {(props) => <Input {...props} {...text("subheading")} />}
-            </Field>
-            <div className="adm-form-row">
-              <Field label={f.ctaLabel}>
-                {(props) => <Input {...props} {...text("ctaLabel")} />}
-              </Field>
-              <Field label={f.ctaHref}>
-                {(props) => <Input {...props} {...text("ctaHref")} />}
-              </Field>
-            </div>
+            <Button variant="ghost" onClick={onClose}>
+              {copy.common.cancel}
+            </Button>
+            <Button loading={save.isPending} onClick={submit}>
+              {copy.common.save}
+            </Button>
           </>
-        ) : null}
+        }
+      >
+        <Form onSubmit={submit}>
+          {section.type === "hero" ? (
+            <>
+              <Field label={f.imageKey} required>
+                <Input mono {...text("imageKey")} />
+              </Field>
+              <Field label={f.heading}>
+                <Input {...text("heading")} />
+              </Field>
+              <Field label={f.subheading}>
+                <Input {...text("subheading")} />
+              </Field>
+              <FormRow>
+                <Field label={f.ctaLabel}>
+                  <Input {...text("ctaLabel")} />
+                </Field>
+                <Field label={f.ctaHref}>
+                  <Input {...text("ctaHref")} />
+                </Field>
+              </FormRow>
+            </>
+          ) : null}
 
-        {section.type === "marquee" ? (
-          <Field label={f.items}>
-            {(props) => (
+          {section.type === "marquee" ? (
+            <Field label={f.items}>
               <Textarea
-                {...props}
                 rows={4}
                 value={((content.items as string[] | undefined) ?? []).join("\n")}
-                onChange={(e) =>
-                  setContent({
-                    ...content,
-                    items: e.target.value
-                      .split("\n")
-                      .map((line) => line.trim())
-                      .filter(Boolean),
-                  })
-                }
+                onChange={(e) => patch({ items: splitLines(e.target.value) })}
               />
-            )}
-          </Field>
-        ) : null}
+            </Field>
+          ) : null}
 
-        {section.type === "product_grid" ? (
-          <>
-            <Field label={f.title}>{(props) => <Input {...props} {...text("title")} />}</Field>
-            <div className="adm-form-row">
-              <Field label={f.collectionSlug}>
-                {(props) => <Input {...props} {...text("collectionSlug")} />}
+          {section.type === "product_grid" ? (
+            <>
+              <Field label={f.title}>
+                <Input {...text("title")} />
               </Field>
-              <Field label={f.limit}>
-                {(props) => (
+              <FormRow>
+                <Field label={f.collectionSlug}>
+                  <Input mono {...text("collectionSlug")} />
+                </Field>
+                <Field label={f.limit}>
                   <Input
-                    {...props}
+                    mono
                     inputMode="numeric"
                     value={String((content.limit as number | undefined) ?? 8)}
-                    onChange={(e) => setContent({ ...content, limit: Number(e.target.value) || 8 })}
+                    onChange={(e) => patch({ limit: Number(e.target.value) || 8 })}
                   />
-                )}
-              </Field>
-            </div>
-            <Field label={f.productSlugs}>
-              {(props) => (
+                </Field>
+              </FormRow>
+              <Field label={f.productSlugs}>
                 <Input
-                  {...props}
+                  mono
                   value={((content.productSlugs as string[] | undefined) ?? []).join(", ")}
                   onChange={(e) =>
-                    setContent({
-                      ...content,
+                    patch({
                       productSlugs: e.target.value
                         .split(",")
                         .map((s) => s.trim())
@@ -340,189 +425,146 @@ function SectionDialog({
                     })
                   }
                 />
-              )}
-            </Field>
-          </>
-        ) : null}
+              </Field>
+            </>
+          ) : null}
 
-        {section.type === "editorial" ? (
-          <>
-            <Field label={f.heading}>{(props) => <Input {...props} {...text("heading")} />}</Field>
-            <Field label={f.body} required>
-              {(props) => (
+          {section.type === "editorial" ? (
+            <>
+              <Field label={f.heading}>
+                <Input {...text("heading")} />
+              </Field>
+              <Field label={f.body} required>
                 <Textarea
-                  {...props}
                   rows={5}
                   value={(content.body as string | undefined) ?? ""}
-                  onChange={(e) => setContent({ ...content, body: e.target.value })}
+                  onChange={(e) => patch({ body: e.target.value })}
                 />
-              )}
-            </Field>
-            <div className="adm-form-row">
-              <Field label={f.ctaLabel}>
-                {(props) => <Input {...props} {...text("ctaLabel")} />}
               </Field>
-              <Field label={f.ctaHref}>
-                {(props) => <Input {...props} {...text("ctaHref")} />}
+              <FormRow>
+                <Field label={f.ctaLabel}>
+                  <Input {...text("ctaLabel")} />
+                </Field>
+                <Field label={f.ctaHref}>
+                  <Input {...text("ctaHref")} />
+                </Field>
+              </FormRow>
+            </>
+          ) : null}
+
+          {section.type === "image_banner" ? (
+            <>
+              <Field label={f.imageKey} required>
+                <Input mono {...text("imageKey")} />
               </Field>
-            </div>
-          </>
-        ) : null}
+              <Field label={f.caption}>
+                <Input {...text("caption")} />
+              </Field>
+              <Field label={f.href}>
+                <Input {...text("href")} />
+              </Field>
+            </>
+          ) : null}
 
-        {section.type === "image_banner" ? (
-          <>
-            <Field label={f.imageKey} required>
-              {(props) => <Input {...props} {...text("imageKey")} />}
-            </Field>
-            <Field label={f.caption}>{(props) => <Input {...props} {...text("caption")} />}</Field>
-            <Field label={f.href}>{(props) => <Input {...props} {...text("href")} />}</Field>
-          </>
-        ) : null}
+          {section.type === "feature_row" ? (
+            <FeatureItemsEditor
+              items={(content.items as FeatureItem[] | undefined) ?? []}
+              onChange={(items) => patch({ items })}
+            />
+          ) : null}
 
-        {section.type === "feature_row" ? (
-          <FeatureItemsEditor
-            items={(content.items as { icon: string; label: string; description?: string }[]) ?? []}
-            onChange={(items) => setContent({ ...content, items })}
-          />
-        ) : null}
-
-        {section.type === "faq" ? (
-          <>
-            <Field label={f.title}>{(props) => <Input {...props} {...text("title")} />}</Field>
-            <Field label={f.question}>
-              {(props) => (
+          {section.type === "faq" ? (
+            <>
+              <Field label={f.title}>
+                <Input {...text("title")} />
+              </Field>
+              <Field label={f.question}>
                 <Input
-                  {...props}
+                  mono
                   inputMode="numeric"
                   value={content.limit === undefined ? "" : String(content.limit)}
                   onChange={(e) =>
-                    setContent({
-                      ...content,
-                      limit: e.target.value === "" ? undefined : Number(e.target.value),
-                    })
+                    patch({ limit: e.target.value === "" ? undefined : Number(e.target.value) })
                   }
                 />
-              )}
-            </Field>
-          </>
-        ) : null}
+              </Field>
+            </>
+          ) : null}
 
-        {section.type === "reviews" ? (
-          <>
-            <Field label={f.title}>{(props) => <Input {...props} {...text("title")} />}</Field>
-            <div className="adm-form-row">
+          {section.type === "reviews" ? (
+            <>
+              <Field label={f.title}>
+                <Input {...text("title")} />
+              </Field>
+              <FormRow>
+                <Field label={f.limit}>
+                  <Input
+                    mono
+                    inputMode="numeric"
+                    value={String((content.limit as number | undefined) ?? 6)}
+                    onChange={(e) => patch({ limit: Number(e.target.value) || 6 })}
+                  />
+                </Field>
+              </FormRow>
               <Checkbox
                 label={f.featuredOnly}
                 checked={(content.featuredOnly as boolean | undefined) ?? true}
-                onChange={(e) => setContent({ ...content, featuredOnly: e.target.checked })}
+                onCheckedChange={(checked) => patch({ featuredOnly: checked })}
               />
-              <Field label={f.limit}>
-                {(props) => (
-                  <Input
-                    {...props}
-                    inputMode="numeric"
-                    value={String((content.limit as number | undefined) ?? 6)}
-                    onChange={(e) => setContent({ ...content, limit: Number(e.target.value) || 6 })}
-                  />
-                )}
+            </>
+          ) : null}
+
+          {section.type === "newsletter" ? (
+            <>
+              <Field label={f.heading}>
+                <Input {...text("heading")} />
               </Field>
-            </div>
-          </>
-        ) : null}
+              <Field label={f.subheading}>
+                <Input {...text("subheading")} />
+              </Field>
+            </>
+          ) : null}
 
-        {section.type === "newsletter" ? (
-          <>
-            <Field label={f.heading}>{(props) => <Input {...props} {...text("heading")} />}</Field>
-            <Field label={f.subheading}>
-              {(props) => <Input {...props} {...text("subheading")} />}
-            </Field>
-          </>
-        ) : null}
-
-        {section.type === "gate" ? (
-          <>
-            <div className="adm-form-row">
-              <Field label={f.gateEffect}>
-                {(props) => (
+          {section.type === "gate" ? (
+            <>
+              <FormRow>
+                <Field label={f.gateEffect}>
                   <Select
-                    {...props}
                     value={(content.effect as string | undefined) ?? "bloom"}
-                    onChange={(e) => setContent({ ...content, effect: e.target.value })}
-                  >
-                    <option value="bloom">{f.gateEffectBloom}</option>
-                    <option value="none">{f.gateEffectNone}</option>
-                  </Select>
-                )}
-              </Field>
-              <Field label={f.gateDensity}>
-                {(props) => (
+                    onValueChange={(value) => patch({ effect: value })}
+                    options={GATE_EFFECT_OPTIONS}
+                  />
+                </Field>
+                <Field label={f.gateDensity}>
                   <Select
-                    {...props}
                     value={(content.density as string | undefined) ?? "auto"}
-                    onChange={(e) => setContent({ ...content, density: e.target.value })}
-                  >
-                    <option value="auto">auto</option>
-                    <option value="low">low</option>
-                    <option value="high">high</option>
-                  </Select>
-                )}
-              </Field>
-            </div>
-            <Field label={f.gateNavItems} hint={f.gateNavItemsHint}>
-              {(props) => (
+                    onValueChange={(value) => patch({ density: value })}
+                    options={GATE_DENSITY_OPTIONS}
+                  />
+                </Field>
+              </FormRow>
+              <Field label={f.gateNavItems} hint={f.gateNavItemsHint}>
                 <Textarea
-                  {...props}
                   rows={5}
-                  value={(
-                    (content.navItems as string[] | undefined) ?? [
-                      "shop",
-                      "lookbook",
-                      "archive",
-                      "about",
-                      "contact",
-                    ]
-                  ).join("\n")}
-                  onChange={(e) =>
-                    setContent({
-                      ...content,
-                      navItems: e.target.value
-                        .split("\n")
-                        .map((line) => line.trim())
-                        .filter(Boolean),
-                    })
-                  }
+                  value={((content.navItems as string[] | undefined) ?? DEFAULT_NAV_ITEMS).join(
+                    "\n",
+                  )}
+                  onChange={(e) => patch({ navItems: splitLines(e.target.value) })}
                 />
-              )}
-            </Field>
-            <Checkbox
-              label={f.gateShowSubscribe}
-              checked={(content.showSubscribe as boolean | undefined) ?? true}
-              onChange={(e) => setContent({ ...content, showSubscribe: e.target.checked })}
-            />
-          </>
-        ) : null}
+              </Field>
+              <Checkbox
+                label={f.gateShowSubscribe}
+                checked={(content.showSubscribe as boolean | undefined) ?? true}
+                onCheckedChange={(checked) => patch({ showSubscribe: checked })}
+              />
+            </>
+          ) : null}
 
-        <Checkbox
-          label={copy.common.active}
-          checked={isActive}
-          onChange={(e) => setIsActive(e.target.checked)}
-        />
+          <Switch label={copy.common.active} checked={isActive} onCheckedChange={setIsActive} />
 
-        {validationError ? (
-          <p className="adm-form-error" role="alert">
-            {validationError}
-          </p>
-        ) : null}
-
-        <div className="adm-btn-row">
-          <Button loading={save.isPending} onClick={submit}>
-            {copy.common.save}
-          </Button>
-          <Button variant="ghost" onClick={onClose}>
-            {copy.common.cancel}
-          </Button>
-        </div>
-      </div>
+          <FormError>{validationError}</FormError>
+        </Form>
+      </DialogContent>
     </Dialog>
   )
 }
@@ -531,69 +573,60 @@ function FeatureItemsEditor({
   items,
   onChange,
 }: {
-  items: { icon: string; label: string; description?: string }[]
-  onChange: (items: { icon: string; label: string; description?: string }[]) => void
+  items: FeatureItem[]
+  onChange: (items: FeatureItem[]) => void
 }) {
   const f = copy.homepage.fields
+  const update = (index: number, item: FeatureItem, changes: Partial<FeatureItem>) => {
+    const next = [...items]
+    next[index] = { ...item, ...changes }
+    onChange(next)
+  }
   return (
-    <fieldset className="adm-fieldset">
-      <legend>{f.featureItems}</legend>
+    <FormSection title={f.featureItems}>
       {items.map((item, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: positional editor rows
-        <div className="adm-feature-item-row" key={index}>
+        <div className="feature-item" key={index}>
           <Select
-            value={item.icon}
             aria-label={f.icon}
-            onChange={(e) => {
-              const next = [...items]
-              next[index] = { ...item, icon: e.target.value }
-              onChange(next)
-            }}
-          >
-            {FEATURE_ICONS.map((icon) => (
-              <option key={icon} value={icon}>
-                {icon}
-              </option>
-            ))}
-          </Select>
+            value={item.icon}
+            onValueChange={(icon) => update(index, item, { icon })}
+            options={FEATURE_ICON_OPTIONS}
+          />
           <Input
             value={item.label}
             placeholder={f.label}
             aria-label={f.label}
-            onChange={(e) => {
-              const next = [...items]
-              next[index] = { ...item, label: e.target.value }
-              onChange(next)
-            }}
+            onChange={(e) => update(index, item, { label: e.target.value })}
           />
           <Input
             value={item.description ?? ""}
             placeholder={f.descriptionShort}
             aria-label={f.descriptionShort}
-            onChange={(e) => {
-              const next = [...items]
-              next[index] = { ...item, description: e.target.value || undefined }
-              onChange(next)
-            }}
+            onChange={(e) => update(index, item, { description: e.target.value || undefined })}
           />
           <Button
-            size="sm"
             variant="ghost"
+            size="icon-sm"
+            aria-label={`${copy.common.remove} ${item.label || index + 1}`}
             onClick={() => onChange(items.filter((_, i) => i !== index))}
           >
-            {copy.common.remove}
+            <X />
           </Button>
         </div>
       ))}
       {items.length < 4 ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => onChange([...items, { icon: "star", label: "" }])}
-        >
-          {copy.common.add}
-        </Button>
+        <div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => onChange([...items, { icon: "star", label: "" }])}
+          >
+            <Plus />
+            {copy.common.add}
+          </Button>
+        </div>
       ) : null}
-    </fieldset>
+    </FormSection>
   )
 }

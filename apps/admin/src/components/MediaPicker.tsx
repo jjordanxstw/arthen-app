@@ -1,79 +1,58 @@
-import { Button, Dialog, Input, Skeleton } from "@arthen/ui"
 import { useQuery } from "@tanstack/react-query"
+import { ImageOff, Search } from "lucide-react"
 import { useState } from "react"
 import { copy } from "@/copy"
-import { api } from "@/lib/api"
-import { mediaUrl } from "@/lib/image"
-
-export interface MediaRow {
-  id: string
-  r2Key: string
-  filename: string
-  mime: string
-  width: number | null
-  height: number | null
-  alt: string | null
-}
-
-export function useMediaList(q: string) {
-  return useQuery({
-    queryKey: ["media", q],
-    queryFn: () =>
-      api.get<{ items: MediaRow[]; total: number }>(
-        `/v1/admin/media?pageSize=60${q ? `&q=${encodeURIComponent(q)}` : ""}`,
-      ),
-  })
-}
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { type MediaRow, mediaListQuery } from "@/queries"
+import { MediaGrid, MediaGridSkeleton } from "./MediaGrid"
+import { Dialog, DialogContent, EmptyState, Input, QueryView } from "./ui"
 
 /** Pick an image from the media library (products, homepage, settings). */
 export function MediaPicker({
   open,
-  onClose,
+  onOpenChange,
   onPick,
 }: {
   open: boolean
-  onClose: () => void
+  onOpenChange: (open: boolean) => void
   onPick: (row: MediaRow) => void
 }) {
   const [q, setQ] = useState("")
-  const media = useMediaList(q)
+  const media = useQuery(mediaListQuery(useDebouncedValue(q)))
 
   return (
-    <Dialog open={open} onClose={onClose} title={copy.media.title} className="adm-media-picker">
-      <div className="adm-form">
-        <Input
-          type="search"
-          placeholder={copy.common.search}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        {media.isPending ? (
-          <Skeleton height="12rem" />
-        ) : media.isError ? (
-          <p className="adm-form-error">{copy.common.loadError}</p>
-        ) : (
-          <ul className="adm-media-grid adm-media-grid--picker">
-            {media.data.items.map((row) => (
-              <li key={row.id}>
-                <button
-                  type="button"
-                  className="adm-media-cell"
-                  onClick={() => {
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="xl" title={copy.media.pickTitle} description={copy.media.pickHint}>
+        <div className="form">
+          <Input
+            type="search"
+            leadingIcon={<Search />}
+            placeholder={copy.common.search}
+            aria-label={copy.common.search}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <QueryView query={media} skeleton={<MediaGridSkeleton />}>
+            {(data) =>
+              data.items.length === 0 ? (
+                <EmptyState
+                  icon={<ImageOff />}
+                  title={copy.media.empty}
+                  description={copy.media.emptyHint}
+                />
+              ) : (
+                <MediaGrid
+                  items={data.items}
+                  onSelect={(row) => {
                     onPick(row)
-                    onClose()
+                    onOpenChange(false)
                   }}
-                >
-                  <img src={mediaUrl(row.r2Key)} alt={row.alt ?? row.filename} loading="lazy" />
-                  <span className="adm-media-cell-name">{row.filename}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Button variant="ghost" onClick={onClose}>
-          {copy.common.cancel}
-        </Button>
-      </div>
+                />
+              )
+            }
+          </QueryView>
+        </div>
+      </DialogContent>
     </Dialog>
   )
 }

@@ -1,19 +1,32 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ExternalLink, FileText, Plus, Save, Trash } from "lucide-react"
+import { marked } from "marked"
+import { useState } from "react"
 import {
   Badge,
   Button,
-  Checkbox,
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  ConfirmButton,
+  EmptyState,
   Field,
-  IconExternal,
+  FormRow,
   Input,
-  Skeleton,
+  ListSkeleton,
+  PageHeader,
+  QueryView,
+  Switch,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   Textarea,
   toast,
-} from "@arthen/ui"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { marked } from "marked"
-import { useEffect, useState } from "react"
-import { ConfirmButton, LoadError, ScreenHeader } from "@/components/shared"
+} from "@/components/ui"
 import { copy } from "@/copy"
+import { useHotkey } from "@/hooks/use-hotkey"
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import { api } from "@/lib/api"
 import { STOREFRONT_URL } from "@/lib/image"
 
@@ -26,6 +39,26 @@ interface PageRow {
   seoTitle: string | null
   seoDescription: string | null
 }
+
+interface PageForm {
+  slug: string
+  title: string
+  body: string
+  isPublished: boolean
+  seoTitle: string
+  seoDescription: string
+}
+
+type EditorMode = "write" | "split" | "preview"
+
+const toForm = (page: PageRow | null): PageForm => ({
+  slug: page?.slug ?? "",
+  title: page?.title ?? "",
+  body: page?.body ?? "",
+  isPublished: page?.isPublished ?? false,
+  seoTitle: page?.seoTitle ?? "",
+  seoDescription: page?.seoDescription ?? "",
+})
 
 export function PagesScreen() {
   const queryClient = useQueryClient()
@@ -48,50 +81,69 @@ export function PagesScreen() {
   const selected =
     selectedId === "new" ? null : (pages.data?.items.find((p) => p.id === selectedId) ?? null)
 
+  const newPageButton = (
+    <Button onClick={() => setSelectedId("new")}>
+      <Plus />
+      {copy.pages.newPage}
+    </Button>
+  )
+
   return (
-    <div className="adm-screen" data-hook="pages">
-      <ScreenHeader title={copy.pages.title}>
-        <Button size="sm" onClick={() => setSelectedId("new")}>
-          {copy.pages.newPage}
-        </Button>
-      </ScreenHeader>
+    <div className="screen" data-hook="pages">
+      <PageHeader
+        title={copy.pages.title}
+        description={copy.pages.subtitle}
+        actions={newPageButton}
+      />
 
-      {pages.isPending ? (
-        <Skeleton height="12rem" />
-      ) : pages.isError ? (
-        <LoadError retry={() => pages.refetch()} />
-      ) : (
-        <div className="adm-pages-layout">
-          <ul className="adm-page-list">
-            {pages.data.items.map((page) => (
-              <li key={page.id}>
-                <button
-                  type="button"
-                  className="adm-page-list-item"
-                  data-selected={page.id === selectedId || undefined}
-                  onClick={() => setSelectedId(page.id)}
-                >
-                  <span>{page.title}</span>
-                  <Badge tone={page.isPublished ? "success" : "neutral"}>
-                    {page.isPublished ? copy.common.published : copy.common.draft}
-                  </Badge>
-                </button>
-              </li>
-            ))}
-          </ul>
+      <QueryView query={pages} skeleton={<ListSkeleton />}>
+        {(data) => (
+          <div className="master-detail">
+            <Card flush>
+              <CardContent>
+                {data.items.length === 0 ? (
+                  <p className="card__empty">{copy.common.emptyTable}</p>
+                ) : (
+                  <ul className="list-nav">
+                    {data.items.map((page) => (
+                      <li key={page.id}>
+                        <button
+                          type="button"
+                          className="list-nav__item"
+                          data-selected={page.id === selectedId || undefined}
+                          onClick={() => setSelectedId(page.id)}
+                        >
+                          <span className="list-nav__title">{page.title}</span>
+                          <Badge tone={page.isPublished ? "success" : "neutral"}>
+                            {page.isPublished ? copy.common.published : copy.common.draft}
+                          </Badge>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
 
-          {selectedId ? (
-            <PageEditor
-              key={selectedId}
-              page={selected}
-              onSaved={invalidate}
-              onDelete={selected ? () => remove.mutate(selected.id) : undefined}
-            />
-          ) : (
-            <p className="adm-muted">{copy.common.emptyTable}</p>
-          )}
-        </div>
-      )}
+            {selectedId ? (
+              <PageEditor
+                key={selectedId}
+                page={selected}
+                onSaved={invalidate}
+                onCreated={setSelectedId}
+                onDelete={selected ? () => remove.mutate(selected.id) : undefined}
+              />
+            ) : (
+              <EmptyState
+                icon={<FileText />}
+                title={copy.pages.empty}
+                description={copy.pages.emptyHint}
+                action={newPageButton}
+              />
+            )}
+          </div>
+        )}
+      </QueryView>
     </div>
   )
 }
@@ -99,31 +151,25 @@ export function PagesScreen() {
 function PageEditor({
   page,
   onSaved,
+  onCreated,
   onDelete,
 }: {
   page: PageRow | null
   onSaved: () => void
+  /** A brand-new page was created: select it so the editor leaves "new" mode. */
+  onCreated: (id: string) => void
   onDelete?: () => void
 }) {
-  const [form, setForm] = useState({
-    slug: page?.slug ?? "",
-    title: page?.title ?? "",
-    body: page?.body ?? "",
-    isPublished: page?.isPublished ?? false,
-    seoTitle: page?.seoTitle ?? "",
-    seoDescription: page?.seoDescription ?? "",
-  })
-  const [showPreview, setShowPreview] = useState(true)
-  useEffect(() => {
-    setForm({
-      slug: page?.slug ?? "",
-      title: page?.title ?? "",
-      body: page?.body ?? "",
-      isPublished: page?.isPublished ?? false,
-      seoTitle: page?.seoTitle ?? "",
-      seoDescription: page?.seoDescription ?? "",
-    })
-  }, [page])
+  // The form is the operator's working copy: only the baseline moves on save,
+  // so a refetch never clobbers their edits.
+  const [baseline, setBaseline] = useState<PageForm>(() => toForm(page))
+  const [form, setForm] = useState<PageForm>(baseline)
+  const [mode, setMode] = useState<EditorMode>("split")
+  const dirty = JSON.stringify(form) !== JSON.stringify(baseline)
+  useUnsavedChanges(dirty)
+
+  const set = <K extends keyof PageForm>(key: K, value: PageForm[K]) =>
+    setForm((current) => ({ ...current, [key]: value }))
 
   const save = useMutation({
     mutationFn: () => {
@@ -136,15 +182,20 @@ function PageEditor({
         seoDescription: form.seoDescription || null,
       }
       return page
-        ? api.patch(`/v1/admin/pages/${page.id}`, payload)
-        : api.post("/v1/admin/pages", payload)
+        ? api.patch<PageRow>(`/v1/admin/pages/${page.id}`, payload)
+        : api.post<PageRow>("/v1/admin/pages", payload)
     },
-    onSuccess: () => {
+    onSuccess: (row) => {
       toast(copy.common.saved)
+      setBaseline(form)
       onSaved()
+      if (!page) onCreated(row.id)
     },
     onError: (error) => toast(error.message, "error"),
   })
+
+  const canSave = Boolean(form.title.trim() && form.slug.trim()) && !save.isPending
+  useHotkey("s", () => canSave && save.mutate(), { mod: true })
 
   // Same hardening as the storefront renderer: raw HTML stripped before
   // parsing, link schemes validated after.
@@ -163,81 +214,85 @@ function PageEditor({
     })
 
   return (
-    <div className="adm-page-editor">
-      <div className="adm-form-row">
-        <Field label={copy.pages.pageTitle} required>
-          {(props) => (
-            <Input
-              {...props}
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-            />
-          )}
-        </Field>
-        <Field label={copy.pages.slug} required>
-          {(props) => (
-            <Input
-              {...props}
-              value={form.slug}
-              onChange={(e) => setForm({ ...form, slug: e.target.value })}
-            />
-          )}
-        </Field>
-      </div>
-
-      <div className="adm-editor-toolbar">
-        <Checkbox
-          label={copy.pages.publishToggle}
-          checked={form.isPublished}
-          onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-        />
-        <Checkbox
-          label={copy.pages.preview}
-          checked={showPreview}
-          onChange={(e) => setShowPreview(e.target.checked)}
-        />
-        {page ? (
-          <a
-            href={`${STOREFRONT_URL}/pages/${page.slug}`}
-            target="_blank"
-            rel="noreferrer"
-            className="adm-text-link"
-          >
-            <IconExternal size={13} /> {copy.pages.openOnSite}
-          </a>
-        ) : null}
-      </div>
-
-      <div className="adm-markdown-split" data-preview={showPreview || undefined}>
-        <Textarea
-          aria-label={copy.pages.body}
-          value={form.body}
-          rows={22}
-          onChange={(e) => setForm({ ...form, body: e.target.value })}
-          className="adm-markdown-input"
-        />
-        {showPreview ? (
-          <div
-            className="adm-markdown-preview adm-prose"
-            // biome-ignore lint/security/noDangerouslySetInnerHtml: marked over HTML-stripped input, same as storefront
-            dangerouslySetInnerHTML={{ __html: previewHtml }}
+    <Card>
+      <CardHeader
+        title={page ? page.title : copy.pages.newPage}
+        actions={
+          <Switch
+            label={copy.pages.publishToggle}
+            checked={form.isPublished}
+            onCheckedChange={(checked) => set("isPublished", checked)}
           />
-        ) : null}
-      </div>
+        }
+      />
+      <CardContent>
+        <FormRow>
+          <Field label={copy.pages.pageTitle} required>
+            <Input value={form.title} onChange={(e) => set("title", e.target.value)} />
+          </Field>
+          <Field label={copy.pages.slug} required>
+            <Input mono value={form.slug} onChange={(e) => set("slug", e.target.value)} />
+          </Field>
+        </FormRow>
 
-      <div className="adm-btn-row">
-        <Button loading={save.isPending} onClick={() => save.mutate()}>
+        <div className="split">
+          <Tabs value={mode} onValueChange={(value) => setMode(value as EditorMode)}>
+            <TabsList className="tabs__list--segmented" aria-label={copy.pages.body}>
+              <TabsTrigger value="write">{copy.pages.write}</TabsTrigger>
+              <TabsTrigger value="split">{copy.pages.split}</TabsTrigger>
+              <TabsTrigger value="preview">{copy.pages.preview}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {page ? (
+            <Button asChild variant="ghost" size="sm">
+              <a href={`${STOREFRONT_URL}/pages/${page.slug}`} target="_blank" rel="noreferrer">
+                <ExternalLink />
+                {copy.pages.openOnSite}
+              </a>
+            </Button>
+          ) : null}
+        </div>
+
+        <div className="markdown-split" data-mode={mode}>
+          {mode !== "preview" ? (
+            <Textarea
+              mono
+              className="markdown-input"
+              rows={22}
+              aria-label={copy.pages.body}
+              value={form.body}
+              onChange={(e) => set("body", e.target.value)}
+            />
+          ) : null}
+          {mode !== "write" ? (
+            <div
+              className="markdown-preview prose"
+              // biome-ignore lint/security/noDangerouslySetInnerHtml: marked over HTML-stripped input, same as storefront
+              dangerouslySetInnerHTML={{ __html: previewHtml }}
+            />
+          ) : null}
+        </div>
+      </CardContent>
+      <CardFooter>
+        <div className="btn-row">
+          {onDelete && page ? (
+            <ConfirmButton
+              variant="ghost"
+              title={copy.common.confirmDeleteTitle}
+              description={copy.common.confirmDeleteBody(page.title)}
+              confirmLabel={copy.common.delete}
+              onConfirm={onDelete}
+            >
+              <Trash />
+              {copy.common.delete}
+            </ConfirmButton>
+          ) : null}
+        </div>
+        <Button disabled={!canSave} loading={save.isPending} onClick={() => save.mutate()}>
+          <Save />
           {copy.common.save}
         </Button>
-        {onDelete && page ? (
-          <ConfirmButton
-            label={copy.common.delete}
-            title={copy.common.confirmDeleteTitle}
-            body={copy.common.confirmDeleteBody(page.title)}
-            onConfirm={onDelete}
-          />
-        ) : null}
-      </div>
-    </div>
+      </CardFooter>
+    </Card>
   )
 }

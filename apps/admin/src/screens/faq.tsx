@@ -1,7 +1,26 @@
-import { Badge, Button, Dialog, Field, Input, Skeleton, Textarea, toast } from "@arthen/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { CircleQuestionMark, Pencil, Plus, Trash } from "lucide-react"
 import { useState } from "react"
-import { ConfirmButton, LoadError, ScreenHeader, SortableList } from "@/components/shared"
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  EmptyState,
+  Field,
+  Form,
+  Input,
+  ListSkeleton,
+  PageHeader,
+  QueryView,
+  RowActions,
+  SortableList,
+  Switch,
+  Textarea,
+  toast,
+} from "@/components/ui"
 import { copy } from "@/copy"
 import { api } from "@/lib/api"
 
@@ -20,6 +39,7 @@ export function FaqScreen() {
     queryFn: () => api.get<{ items: FaqRow[] }>("/v1/admin/faq"),
   })
   const [editing, setEditing] = useState<FaqRow | "new" | null>(null)
+  const [deleting, setDeleting] = useState<FaqRow | null>(null)
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin-faq"] })
 
   const reorder = useMutation({
@@ -40,52 +60,85 @@ export function FaqScreen() {
       toast(error.message, "error")
     },
   })
+  const setVisible = useMutation({
+    mutationFn: (input: { row: FaqRow; isActive: boolean }) =>
+      api.patch(`/v1/admin/faq/${input.row.id}`, {
+        question: input.row.question,
+        answer: input.row.answer,
+        position: input.row.position,
+        isActive: input.isActive,
+      }),
+    onSuccess: () => {
+      toast(copy.common.saved)
+      invalidate()
+    },
+    onError: (error) => toast(error.message, "error"),
+  })
   const remove = useMutation({
     mutationFn: (id: string) => api.del(`/v1/admin/faq/${id}`),
     onSuccess: invalidate,
     onError: (error) => toast(error.message, "error"),
   })
 
-  return (
-    <div className="adm-screen" data-hook="faq">
-      <ScreenHeader title={copy.faq.title}>
-        <Button size="sm" onClick={() => setEditing("new")}>
-          {copy.faq.newItem}
-        </Button>
-      </ScreenHeader>
+  const newItemButton = (
+    <Button onClick={() => setEditing("new")}>
+      <Plus />
+      {copy.faq.newItem}
+    </Button>
+  )
 
-      {faq.isPending ? (
-        <Skeleton height="12rem" />
-      ) : faq.isError ? (
-        <LoadError retry={() => faq.refetch()} />
-      ) : (
-        <SortableList
-          items={faq.data.items}
-          onReorder={(ids) => reorder.mutate(ids)}
-          renderItem={(item) => (
-            <div className="adm-faq-row">
-              <div>
-                <p className="adm-card-title">{item.question}</p>
-                <p className="adm-muted adm-clamp">{item.answer}</p>
-              </div>
-              <Badge tone={item.isActive ? "success" : "neutral"}>
-                {item.isActive ? copy.common.active : copy.common.inactive}
-              </Badge>
-              <div className="adm-btn-row">
-                <Button size="sm" variant="secondary" onClick={() => setEditing(item)}>
-                  {copy.common.edit}
-                </Button>
-                <ConfirmButton
-                  label={copy.common.delete}
-                  title={copy.common.confirmDeleteTitle}
-                  body={copy.common.confirmDeleteBody(item.question)}
-                  onConfirm={() => remove.mutateAsync(item.id)}
-                />
-              </div>
-            </div>
-          )}
-        />
-      )}
+  return (
+    <div className="screen" data-hook="faq">
+      <PageHeader title={copy.faq.title} description={copy.faq.subtitle} actions={newItemButton} />
+
+      <QueryView query={faq} skeleton={<ListSkeleton />}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState
+              icon={<CircleQuestionMark />}
+              title={copy.faq.empty}
+              description={copy.faq.emptyHint}
+              action={newItemButton}
+            />
+          ) : (
+            <SortableList
+              items={data.items}
+              onReorder={(ids) => reorder.mutate(ids)}
+              renderItem={(item) => (
+                <div className="row">
+                  <div className="row__main">
+                    <p className="row__title">{item.question}</p>
+                    <p className="row__meta row__meta--wrap clamp-2">{item.answer}</p>
+                  </div>
+                  <div className="row__side">
+                    <Switch
+                      size="sm"
+                      checked={item.isActive}
+                      onCheckedChange={(checked) =>
+                        setVisible.mutate({ row: item, isActive: checked })
+                      }
+                      aria-label={copy.faq.visible}
+                    />
+                    <RowActions label={`${copy.common.moreActions}: ${item.question}`}>
+                      <DropdownMenuItem icon={<Pencil />} onSelect={() => setEditing(item)}>
+                        {copy.common.edit}
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        tone="danger"
+                        icon={<Trash />}
+                        onSelect={() => setDeleting(item)}
+                      >
+                        {copy.common.delete}
+                      </DropdownMenuItem>
+                    </RowActions>
+                  </div>
+                </div>
+              )}
+            />
+          )
+        }
+      </QueryView>
 
       {editing ? (
         <FaqDialog
@@ -98,6 +151,17 @@ export function FaqScreen() {
           }}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null)
+        }}
+        title={copy.common.confirmDeleteTitle}
+        description={deleting ? copy.common.confirmDeleteBody(deleting.question) : ""}
+        confirmLabel={copy.common.delete}
+        onConfirm={() => (deleting ? remove.mutateAsync(deleting.id) : null)}
+      />
     </div>
   )
 }
@@ -115,6 +179,7 @@ function FaqDialog({
 }) {
   const [question, setQuestion] = useState(item?.question ?? "")
   const [answer, setAnswer] = useState(item?.answer ?? "")
+  const [isActive, setIsActive] = useState(item?.isActive ?? true)
 
   const save = useMutation({
     mutationFn: () => {
@@ -122,7 +187,7 @@ function FaqDialog({
         question,
         answer,
         position: item?.position ?? position,
-        isActive: item?.isActive ?? true,
+        isActive,
       }
       return item
         ? api.patch(`/v1/admin/faq/${item.id}`, payload)
@@ -135,37 +200,39 @@ function FaqDialog({
     onError: (error) => toast(error.message, "error"),
   })
 
+  const canSave = Boolean(question.trim() && answer.trim()) && !save.isPending
+
   return (
-    <Dialog open onClose={onClose} title={item ? copy.common.edit : copy.faq.newItem}>
-      <div className="adm-form">
-        <Field label={copy.faq.question} required>
-          {(props) => (
-            <Input {...props} value={question} onChange={(e) => setQuestion(e.target.value)} />
-          )}
-        </Field>
-        <Field label={copy.faq.answer} required>
-          {(props) => (
-            <Textarea
-              {...props}
-              rows={5}
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-            />
-          )}
-        </Field>
-        <div className="adm-btn-row">
-          <Button
-            disabled={!question.trim() || !answer.trim()}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {copy.common.save}
-          </Button>
-          <Button variant="ghost" onClick={onClose}>
-            {copy.common.cancel}
-          </Button>
-        </div>
-      </div>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent
+        size="md"
+        title={item ? copy.faq.editItem : copy.faq.newItem}
+        footer={
+          <>
+            <Button variant="ghost" onClick={onClose}>
+              {copy.common.cancel}
+            </Button>
+            <Button disabled={!canSave} loading={save.isPending} onClick={() => save.mutate()}>
+              {copy.common.save}
+            </Button>
+          </>
+        }
+      >
+        <Form onSubmit={() => canSave && save.mutate()}>
+          <Field label={copy.faq.question} required>
+            <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
+          </Field>
+          <Field label={copy.faq.answer} required>
+            <Textarea rows={5} value={answer} onChange={(e) => setAnswer(e.target.value)} />
+          </Field>
+          <Switch label={copy.faq.visible} checked={isActive} onCheckedChange={setIsActive} />
+        </Form>
+      </DialogContent>
     </Dialog>
   )
 }

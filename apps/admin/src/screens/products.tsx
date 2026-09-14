@@ -1,51 +1,57 @@
-import { Badge, Button, Skeleton, toast } from "@arthen/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { ConfirmButton, LoadError, ScreenHeader, SortableList } from "@/components/shared"
+import { Archive, Copy, ImageOff, Package, Pencil, Plus } from "lucide-react"
+import { useState } from "react"
+import {
+  Badge,
+  type BadgeTone,
+  Button,
+  ConfirmDialog,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  EmptyState,
+  ListSkeleton,
+  PageHeader,
+  QueryView,
+  RowActions,
+  SortableList,
+  Switch,
+  toast,
+} from "@/components/ui"
 import { copy } from "@/copy"
 import { api } from "@/lib/api"
 import { priceMinor } from "@/lib/format"
 import { mediaUrl } from "@/lib/image"
+import { type AdminProductRow, productsQuery } from "@/queries"
 
-export interface AdminProductRow {
-  product: {
-    id: string
-    slug: string
-    name: string
-    status: "draft" | "active" | "archived"
-    sellingMode: "preorder" | "stocked"
-    priceMinor: number
-    currency: string
-    isFeatured: boolean
-  }
-  variants: { id: string; size: string; claimed: number; quota: number | null; stock: number }[]
-  images: { r2Key: string; alt: string }[]
+const STATUS_TONE: Record<AdminProductRow["product"]["status"], BadgeTone> = {
+  draft: "neutral",
+  active: "success",
+  archived: "danger",
 }
 
 export function ProductsScreen() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const products = useQuery({
-    queryKey: ["admin-products"],
-    queryFn: () => api.get<{ items: AdminProductRow[] }>("/v1/admin/products"),
-  })
+  const products = useQuery(productsQuery)
+  const [archiving, setArchiving] = useState<AdminProductRow | null>(null)
 
   const reorder = useMutation({
     mutationFn: (ids: string[]) => api.post("/v1/admin/products/reorder", { ids }),
     // Optimistic: reorder locally, roll back on failure (spec §12.2).
     onMutate: async (ids) => {
-      await queryClient.cancelQueries({ queryKey: ["admin-products"] })
-      const previous = queryClient.getQueryData<{ items: AdminProductRow[] }>(["admin-products"])
+      await queryClient.cancelQueries(productsQuery)
+      const previous = queryClient.getQueryData(productsQuery.queryKey)
       if (previous) {
         const byId = new Map(previous.items.map((row) => [row.product.id, row]))
-        queryClient.setQueryData(["admin-products"], {
+        queryClient.setQueryData(productsQuery.queryKey, {
           items: ids.map((id) => byId.get(id)).filter((r): r is AdminProductRow => Boolean(r)),
         })
       }
       return { previous }
     },
     onError: (error, _ids, context) => {
-      if (context?.previous) queryClient.setQueryData(["admin-products"], context.previous)
+      if (context?.previous) queryClient.setQueryData(productsQuery.queryKey, context.previous)
       toast(error.message, "error")
     },
     onSuccess: () => toast(copy.common.saved),
@@ -54,118 +60,151 @@ export function ProductsScreen() {
   const duplicate = useMutation({
     mutationFn: (id: string) => api.post<{ id: string }>(`/v1/admin/products/${id}/duplicate`),
     onSuccess: (row) => {
-      queryClient.invalidateQueries({ queryKey: ["admin-products"] })
+      queryClient.invalidateQueries(productsQuery)
       navigate({ to: "/products/$productId", params: { productId: row.id } })
     },
     onError: (error) => toast(error.message, "error"),
   })
 
   const setStatus = useMutation({
-    mutationFn: (input: { id: string; status: string }) =>
+    mutationFn: (input: { id: string; status: AdminProductRow["product"]["status"] }) =>
       api.post(`/v1/admin/products/${input.id}/status`, { status: input.status }),
     onSuccess: () => {
       toast(copy.common.saved)
-      queryClient.invalidateQueries({ queryKey: ["admin-products"] })
+      queryClient.invalidateQueries(productsQuery)
     },
     onError: (error) => toast(error.message, "error"),
   })
 
-  return (
-    <div className="adm-screen" data-hook="products">
-      <ScreenHeader title={copy.products.title}>
-        <Link
-          to="/products/$productId"
-          params={{ productId: "new" }}
-          className="ui-button ui-button--primary ui-button--sm"
-        >
-          {copy.products.newProduct}
-        </Link>
-      </ScreenHeader>
+  const newProductButton = (
+    <Button asChild>
+      <Link to="/products/$productId" params={{ productId: "new" }}>
+        <Plus />
+        {copy.products.newProduct}
+      </Link>
+    </Button>
+  )
 
-      {products.isPending ? (
-        <Skeleton height="16rem" />
-      ) : products.isError ? (
-        <LoadError retry={() => products.refetch()} />
-      ) : products.data.items.length === 0 ? (
-        <p className="adm-muted">{copy.common.emptyTable}</p>
-      ) : (
-        <SortableList
-          items={products.data.items.map((row) => ({ ...row, id: row.product.id }))}
-          onReorder={(ids) => reorder.mutate(ids)}
-          renderItem={(row) => (
-            <div className="adm-product-row">
-              {row.images[0] ? (
-                <img
-                  src={mediaUrl(row.images[0].r2Key)}
-                  alt=""
-                  className="adm-product-thumb"
-                  width={48}
-                  height={60}
+  return (
+    <div className="screen" data-hook="products">
+      <PageHeader
+        title={copy.products.title}
+        description={copy.products.subtitle}
+        actions={newProductButton}
+      />
+
+      <QueryView query={products} skeleton={<ListSkeleton />}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState
+              icon={<Package />}
+              title={copy.products.empty}
+              description={copy.products.emptyHint}
+              action={newProductButton}
+            />
+          ) : (
+            <SortableList
+              items={data.items.map((row) => ({ ...row, id: row.product.id }))}
+              onReorder={(ids) => reorder.mutate(ids)}
+              renderItem={(row) => (
+                <ProductRow
+                  row={row}
+                  onEdit={() =>
+                    navigate({ to: "/products/$productId", params: { productId: row.product.id } })
+                  }
+                  onPublishedChange={(published) =>
+                    setStatus.mutate({ id: row.product.id, status: published ? "active" : "draft" })
+                  }
+                  onDuplicate={() => duplicate.mutate(row.product.id)}
+                  onArchive={() => setArchiving(row)}
                 />
-              ) : (
-                <span className="adm-product-thumb adm-product-thumb--empty" />
               )}
-              <div className="adm-product-info">
-                <Link
-                  to="/products/$productId"
-                  params={{ productId: row.product.id }}
-                  className="adm-product-name"
-                >
-                  {row.product.name}
-                </Link>
-                <p className="adm-muted">
-                  {priceMinor(row.product.priceMinor, row.product.currency)} ·{" "}
-                  {row.product.sellingMode === "preorder"
-                    ? copy.products.preorder
-                    : copy.products.stocked}{" "}
-                  · {row.variants.length} {copy.products.variants.toLowerCase().slice(0, 8)}
-                </p>
-              </div>
-              <Badge
-                tone={
-                  row.product.status === "active"
-                    ? "success"
-                    : row.product.status === "archived"
-                      ? "danger"
-                      : "neutral"
-                }
-              >
-                {row.product.status}
-              </Badge>
-              <div className="adm-btn-row">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    setStatus.mutate({
-                      id: row.product.id,
-                      status: row.product.status === "active" ? "draft" : "active",
-                    })
-                  }
-                >
-                  {row.product.status === "active"
-                    ? copy.products.unpublish
-                    : copy.products.publish}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => duplicate.mutate(row.product.id)}>
-                  {copy.products.duplicate}
-                </Button>
-                <ConfirmButton
-                  label={copy.products.archive}
-                  title={copy.products.archive}
-                  body={copy.common
-                    .confirmDeleteBody(row.product.name)
-                    .replace("deleted", "archived")}
-                  variant="ghost"
-                  onConfirm={() =>
-                    setStatus.mutateAsync({ id: row.product.id, status: "archived" })
-                  }
-                />
-              </div>
-            </div>
-          )}
-        />
+            />
+          )
+        }
+      </QueryView>
+
+      <ConfirmDialog
+        open={archiving !== null}
+        onOpenChange={(open) => {
+          if (!open) setArchiving(null)
+        }}
+        title={copy.products.archive}
+        description={archiving ? copy.products.archiveBody(archiving.product.name) : ""}
+        confirmLabel={copy.products.archive}
+        onConfirm={() =>
+          archiving ? setStatus.mutateAsync({ id: archiving.product.id, status: "archived" }) : null
+        }
+      />
+    </div>
+  )
+}
+
+function ProductRow({
+  row,
+  onEdit,
+  onPublishedChange,
+  onDuplicate,
+  onArchive,
+}: {
+  row: AdminProductRow
+  onEdit: () => void
+  onPublishedChange: (published: boolean) => void
+  onDuplicate: () => void
+  onArchive: () => void
+}) {
+  const { product, variants, images } = row
+  const cover = images[0]
+  const claimed = variants.reduce((sum, variant) => sum + variant.claimed, 0)
+  return (
+    <div className="row">
+      {cover ? (
+        <img src={mediaUrl(cover.r2Key)} alt="" className="row__thumb" width={48} height={60} />
+      ) : (
+        <span className="row__thumb row__thumb--empty" aria-hidden="true">
+          <ImageOff />
+        </span>
       )}
+      <div className="row__main">
+        <Link to="/products/$productId" params={{ productId: product.id }} className="row__title">
+          {product.name}
+        </Link>
+        <p className="row__meta">
+          <span className="num">{priceMinor(product.priceMinor, product.currency)}</span> ·{" "}
+          {copy.products.mode[product.sellingMode]} ·{" "}
+          {copy.common.count(variants.length, "variant", "variants")}
+          {claimed > 0 ? ` · ${claimed} ${copy.products.claimed.toLowerCase()}` : ""}
+        </p>
+      </div>
+      <div className="row__side">
+        <Badge tone={STATUS_TONE[product.status]} dot>
+          {copy.products.statusBadge[product.status]}
+        </Badge>
+        <Switch
+          size="sm"
+          checked={product.status === "active"}
+          disabled={product.status === "archived"}
+          onCheckedChange={onPublishedChange}
+          aria-label={product.status === "active" ? copy.products.unpublish : copy.products.publish}
+        />
+        <RowActions label={`${copy.common.moreActions}: ${product.name}`}>
+          <DropdownMenuItem icon={<Pencil />} onSelect={onEdit}>
+            {copy.common.edit}
+          </DropdownMenuItem>
+          <DropdownMenuItem icon={<Copy />} onSelect={onDuplicate}>
+            {copy.products.duplicate}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            icon={<Archive />}
+            tone="danger"
+            disabled={product.status === "archived"}
+            onSelect={onArchive}
+          >
+            {copy.products.archive}
+          </DropdownMenuItem>
+        </RowActions>
+      </div>
     </div>
   )
 }
