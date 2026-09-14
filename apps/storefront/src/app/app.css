@@ -1387,6 +1387,18 @@ body:has(.sf-cover) {
 .sf-gate-box > * + * {
   border-top: 4px solid var(--color-border);
 }
+/* The atelier draws its own frame — a mirror's — around the panel, and the
+   temple a doorway's, and both paint the dark behind it, so the box gives up
+   its rule and its scrim: with them the menu would be framed twice. The
+   attribute is set on the server for whichever room ships, so nothing flips
+   when the canvas arms. */
+.sf-gate[data-gate-room="atelier"] .sf-gate-box,
+.sf-gate[data-gate-room="atelier"] .sf-gate-box > * + *,
+.sf-gate[data-gate-room="temple"] .sf-gate-box,
+.sf-gate[data-gate-room="temple"] .sf-gate-box > * + * {
+  border-color: transparent;
+  background: transparent;
+}
 /* No gap — the rows are plates, and they touch. */
 .sf-gate-nav {
   display: grid;

@@ -23,6 +23,7 @@
  */
 
 import type { GateEffect, GateEffectContext, GateEffectOptions } from "../effects/types"
+import type { Box } from "../surface-config"
 import { type Framing, resolveFraming } from "./framing"
 import type { Mesh } from "./gfx/mesh"
 import {
@@ -67,6 +68,34 @@ export interface BackdropState {
 }
 
 /**
+ * Where the menu panel is, in the pixel grid's own units: its centre and its
+ * size in coarse pixels, and the grid it sits in. Measured off the live DOM
+ * on every build, so it follows the panel through any reflow.
+ */
+export interface PanelRect {
+  readonly cx: number
+  readonly cy: number
+  readonly width: number
+  readonly height: number
+  readonly cols: number
+  readonly rows: number
+}
+
+/**
+ * A camera worked out from the panel rather than from the clock: the pose,
+ * plus the lens shift that lands its aim on a given pixel. A room that holds
+ * the menu *inside* something it draws — a mirror, a screen — answers with
+ * one of these, and the shot is then fixed for as long as the panel is.
+ */
+export interface AnchoredCamera {
+  readonly pose: CameraPose
+  readonly shiftX: number
+  readonly shiftY: number
+  /** A lens for this fit, degrees; the room's own when omitted. */
+  readonly fov?: number
+}
+
+/**
  * A room the gate can mount.
  *
  * `stateAt` and `build` are declared as methods on purpose: TypeScript checks
@@ -96,6 +125,14 @@ export interface Backdrop<S extends BackdropState = BackdropState> {
   build(state: S, frame: Frame): readonly Mesh[]
   /** Lights may move with the room; called after `stateAt`, before `build`. */
   lightsFor?(state: S): DrawOptions
+  /**
+   * Fit the shot to the panel: the room builds something around the menu and
+   * wants it to land exactly there. Called on every build with the panel's
+   * measured rect; the answer replaces `cameraAt`/`forLayout` and the lens
+   * shift for every frame until the next build. When the panel cannot be
+   * measured the room is asked nothing and the clock's camera applies.
+   */
+  anchor?(panel: PanelRect): AnchoredCamera
 }
 
 /**
@@ -116,6 +153,51 @@ function edgeFactors(width: number, strength: number): Float32Array | undefined 
   return factors
 }
 
+/**
+ * The panel's rows as one rect in grid pixels, or nothing if there are none.
+ * The rows are measured in CSS px; the grid is `block` device pixels to a
+ * coarse pixel, so a CSS px is `dpr / block` of one.
+ */
+export function panelRectOf(
+  keepOut: readonly Box[],
+  grid: PixelGrid,
+  dpr: number,
+): PanelRect | null {
+  if (keepOut.length === 0) return null
+  let left = Number.POSITIVE_INFINITY
+  let right = Number.NEGATIVE_INFINITY
+  let top = Number.POSITIVE_INFINITY
+  let bottom = Number.NEGATIVE_INFINITY
+  for (const box of keepOut) {
+    left = Math.min(left, box.x)
+    right = Math.max(right, box.x + box.width)
+    top = Math.min(top, box.y)
+    bottom = Math.max(bottom, box.y + box.height)
+  }
+  const scale = dpr / grid.block
+  const width = (right - left) * scale
+  const height = (bottom - top) * scale
+  if (!(width >= 1) || !(height >= 1)) return null
+  return {
+    cx: ((left + right) / 2) * scale,
+    cy: ((top + bottom) / 2) * scale,
+    width,
+    height,
+    cols: grid.cols,
+    rows: grid.rows,
+  }
+}
+
+function anchorTo<S extends BackdropState>(
+  backdrop: Backdrop<S>,
+  keepOut: readonly Box[],
+  grid: PixelGrid,
+  dpr: number,
+): AnchoredCamera | null {
+  const panel = panelRectOf(keepOut, grid, dpr)
+  return panel && backdrop.anchor ? backdrop.anchor(panel) : null
+}
+
 export function create<S extends BackdropState>(
   backdrop: Backdrop<S>,
   options: GateEffectOptions = {},
@@ -132,6 +214,7 @@ export function create<S extends BackdropState>(
   let preset: QualityPreset = PRESETS.desktop
   let grid: PixelGrid = { cols: 1, rows: 1, block: 1 }
   let framing: Framing | null = null
+  let anchored: AnchoredCamera | null = null
   let fade: Float32Array | undefined
   let dpr = 1
   let lut: SnapLut | null = null
@@ -160,14 +243,17 @@ export function create<S extends BackdropState>(
     ) {
       return
     }
-    const pose = backdrop.forLayout(backdrop.cameraAt(seconds), framing.reachWeight)
+    // A room anchored to the panel has already fixed its shot; any other
+    // follows its clock, with the lens shifted clear of the menu.
+    const pose =
+      anchored?.pose ?? backdrop.forLayout(backdrop.cameraAt(seconds), framing.reachWeight)
     const frame = resolveFrame(
       {
         eye: pose.eye,
         target: pose.target,
-        fov: backdrop.fov,
-        shiftX: framing.shiftX,
-        shiftY: framing.bandScale * framing.ndcTop * 0.34,
+        fov: anchored?.fov ?? backdrop.fov,
+        shiftX: anchored?.shiftX ?? framing.shiftX,
+        shiftY: anchored?.shiftY ?? framing.bandScale * framing.ndcTop * 0.34,
       },
       grid.cols,
       grid.rows,
@@ -235,6 +321,7 @@ export function create<S extends BackdropState>(
       })
       // The shadow only belongs where the panel is actually at the edge.
       fade = framing.layout === "side" ? edgeFactors(grid.cols, backdrop.edgeShade) : undefined
+      anchored = backdrop.anchor ? anchorTo(backdrop, next.keepOut, grid, dpr) : null
       const bg = toRgb255(readTokenRgb(next.scratch, next.palette.bg, MONO_FALLBACK.bg))
       const dot = toRgb255(readTokenRgb(next.scratch, next.palette.dot, MONO_FALLBACK.dot))
       const glow = toRgb255(readTokenRgb(next.scratch, next.palette.glow, MONO_FALLBACK.glow))
@@ -277,6 +364,7 @@ export function create<S extends BackdropState>(
       target = null
       context = null
       framing = null
+      anchored = null
       fade = undefined
       lut = null
       state = "idle"

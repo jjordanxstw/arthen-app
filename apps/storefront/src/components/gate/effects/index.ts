@@ -1,13 +1,13 @@
 /**
  * The gate effect registry.
  *
- * Two rooms the gate can open on, each a lazy `import()` so only the one that
- * mounts is ever downloaded. Which one ships is `DEFAULT_GATE_EFFECT` below —
- * one line, deliberately, because the admin's gate control is an on/off switch
- * (`bloom | none`) and teaching it to name a room would mean widening a schema
- * in `packages/contracts` that seeded rows already depend on. Outside
- * production `?scene=` picks either one, so both can be looked at without
- * touching this file.
+ * Four rooms the gate can open on, each a lazy `import()` so only the one
+ * that mounts is ever downloaded. Which one ships is `DEFAULT_GATE_EFFECT`
+ * below — one line, deliberately, because the admin's gate control is an
+ * on/off switch (`bloom | none`) and teaching it to name a room would mean
+ * widening a schema in `packages/contracts` that seeded rows already depend
+ * on. Outside production `?scene=` picks any of them, so all can be looked at
+ * without touching this file.
  */
 
 import type { GateEffectFactory } from "./types"
@@ -20,6 +20,18 @@ export interface GateEffectEntry {
 }
 
 export const GATE_EFFECTS: readonly GateEffectEntry[] = [
+  {
+    id: "temple",
+    label: "The fallen gate",
+    labelTh: "ประตูวิหารร้าง",
+    load: () => import("./temple"),
+  },
+  {
+    id: "atelier",
+    label: "Clothier's atelier",
+    labelTh: "ห้องตัดเสื้อ",
+    load: () => import("./atelier"),
+  },
   {
     id: "studio",
     label: "Painter's bedroom",
@@ -34,7 +46,7 @@ export const GATE_EFFECTS: readonly GateEffectEntry[] = [
   },
 ]
 
-export const DEFAULT_GATE_EFFECT = "studio"
+export const DEFAULT_GATE_EFFECT = "temple"
 
 /**
  * Falls back to the first entry, so an id from anywhere — a stale URL, a

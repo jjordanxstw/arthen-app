@@ -18,7 +18,7 @@ import type { GateEffectOptions } from "./effects/types"
  * Outside production the URL can pick the room, the palette and the second of
  * the loop, so any of them can be compared frame by frame:
  *
- *   ?scene=bar|studio  which backdrop mounts
+ *   ?scene=temple|atelier|studio|bar  which backdrop mounts
  *   ?gate=mono|color   the quantisation
  *   &t=<seconds>       hold the 28-second loop at this second
  *
@@ -95,6 +95,9 @@ export function BloomGate({
 
     const boot = async () => {
       const entry = findEffect(readDevScene() ?? DEFAULT_GATE_EFFECT)
+      // The server stamped the default; a `?scene=` override re-dresses the
+      // panel for the room that actually mounts.
+      if (entry.id !== DEFAULT_GATE_EFFECT) section.dataset.gateRoom = entry.id
       const [{ mountGateSurface }, module] = await Promise.all([import("./surface"), entry.load()])
       if (disposed) return
       cleanup = mountGateSurface(section, canvas, module.create(readDevGateOptions()), { density })

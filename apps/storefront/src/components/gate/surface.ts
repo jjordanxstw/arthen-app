@@ -100,6 +100,17 @@ export function mountGateSurface(
       .filter((box) => box.width >= 1 && box.height >= 1)
   }
 
+  /**
+   * The rows as one string, so a reflow of the panel — a subscribe field
+   * turning into its thank-you, a late font — can be told from a scroll. A
+   * room that fits itself round the panel has to follow it.
+   */
+  let panelSignature = ""
+  const signPanel = () =>
+    readPanelRows()
+      .map((box) => [box.x, box.y, box.width, box.height].map(Math.round).join(","))
+      .join(";")
+
   const paintStill = () => {
     if (!built) return
     if (effect.finish) effect.finish()
@@ -138,6 +149,7 @@ export function mountGateSurface(
       still,
       requestPaint,
     })
+    panelSignature = signPanel()
     built = true
     return true
   }
@@ -227,14 +239,22 @@ export function mountGateSurface(
       if (dead || !built || disposed) return
       // Mobile browsers fire resize as the address bar slides away. The gate
       // is sized in svh so its box does not actually move — without this
-      // guard every scroll would rebuild.
-      if (section.clientWidth === width && section.clientHeight === height) return
+      // guard every scroll would rebuild. A panel that has reflowed is a
+      // different matter: the effect was built round the old rows.
+      if (
+        section.clientWidth === width &&
+        section.clientHeight === height &&
+        signPanel() === panelSignature
+      ) {
+        return
+      }
       plant()
     }, surfaceConfig.resizeDebounceMs)
   }
   window.addEventListener("resize", onResize, { passive: true })
   const ro = new ResizeObserver(onResize)
   ro.observe(section)
+  for (const row of section.querySelectorAll(".sf-gate-panel > *")) ro.observe(row)
 
   const localPoint = (event: { clientX: number; clientY: number }) => {
     const origin = section.getBoundingClientRect()

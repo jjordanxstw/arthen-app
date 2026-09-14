@@ -20,9 +20,9 @@ order numbers) in JetBrains Mono with tabular numerals.
 | `apps/storefront/src/app/app.css` | Every storefront page's layout/visual layer, incl. the gate, lookbook, and micro-interaction CSS. |
 | `apps/admin/src/styles/{base,ui,app}.css` | The admin's visual layer: document defaults, the component kit's styles, and the shell/screen layouts. The admin also has its own geometry block (`[data-app="admin"]`) at the foot of `tokens.css` — radii, control heights, sidebar/topbar sizes. |
 | `apps/admin/src/components/ui/` | The admin component kit: every control is a thin styled wrapper over a Radix UI primitive (dialogs, menus, selects, switches, tabs, tooltips, toasts) or TanStack Table. Screens import only from this barrel. |
-| `apps/storefront/src/components/gate/effects/index.ts` | **Which backdrop the gate opens on.** Two are registered — `bar` and `studio`; `DEFAULT_GATE_EFFECT` is the one line that swaps them. |
-| `apps/storefront/src/components/gate/pixel/backdrops/` | **The two rooms.** `bar.ts`/`bar-room.ts` and `studio.ts`/`studio-room.ts` — a camera, a light rig and a clock in one file, the geometry in the other. |
-| `apps/storefront/src/components/gate/pixel/palette.ts` | **The gate's palette** — the ~65 named tones every pixel is shaded onto, in ramps (oak, panelling, glass, felt, arcade inks, night blues, linen, plaster), plus the mono variant's three token tones; `DEFAULT_PALETTE_MODE` picks. |
+| `apps/storefront/src/components/gate/effects/index.ts` | **Which backdrop the gate opens on.** Four are registered — `temple` (the default), `atelier`, `studio` and `bar`; `DEFAULT_GATE_EFFECT` is the one line that swaps them. |
+| `apps/storefront/src/components/gate/pixel/backdrops/` | **The four rooms.** `temple.ts`/`temple-room.ts`, `atelier.ts`/`atelier-room.ts`, `studio.ts`/`studio-room.ts` and `bar.ts`/`bar-room.ts` — a camera, a light rig and a clock in one file, the geometry in the other. |
+| `apps/storefront/src/components/gate/pixel/palette.ts` | **The gate's palette** — the 88 named tones every pixel is shaded onto, in ramps (oak, panelling, glass, felt, arcade inks, night blues, linen, plaster, stone, walnut, moonlight), plus the mono variant's three token tones; `DEFAULT_PALETTE_MODE` picks. |
 | Component markup (`.tsx`) | You may adjust structure/classes if a layout needs it — see the guardrails below. |
 | `apps/storefront/public/dev-media/**` | Placeholder art. Replace via the **admin media library** (real photography uploads to R2) — these files are only the local fallback. The placeholders are light-background; real photography shot for a dark canvas will land much better. |
 | `apps/storefront/src/copy.ts`, `apps/admin/src/copy.ts` | Every string, if tone needs tuning. |
@@ -193,7 +193,7 @@ only), and the `Listbox` primitive in `@arthen/ui` (hand-rolled APG
 select-only combobox — the storefront's dropdowns; admin keeps native
 selects).
 
-## The gate and its two backdrops
+## The gate and its four backdrops
 
 The homepage opens on a full-viewport **gate**: logo, minimal nav, optional
 subscribe, socials, and behind them a **backdrop** rendered in pixels. Owner
@@ -201,23 +201,26 @@ controls: Admin → Homepage → "Gate (intro panel)" (active toggle, effect
 bloom/none, density, nav items, subscribe). "None" keeps the panel and drops
 the scene.
 
-There are **two backdrops**, and the admin does not choose between them — its
-control is on/off. Which room the gate opens on is one line of code:
+There are **four backdrops**, and the admin does not choose between them —
+its control is on/off. Which room the gate opens on is one line of code:
 
 ```ts
 // components/gate/effects/index.ts
-export const DEFAULT_GATE_EFFECT = "studio"   // or "bar"
+export const DEFAULT_GATE_EFFECT = "temple"   // or "atelier", "studio", "bar"
 ```
 
-Outside production `/?scene=bar` or `/?scene=studio` overrides it for one page
-load, so both can be reviewed without a deploy. Nothing about the choice is
-persisted and the `bloom` value in `packages/contracts` is untouched — it still
-means "the gate has a backdrop", as it always did.
+Outside production `/?scene=temple`, `/?scene=atelier`, `/?scene=studio` or
+`/?scene=bar` overrides it for one page load, so all four can be reviewed
+without a deploy.
+Nothing about the choice is persisted and the `bloom` value in
+`packages/contracts` is untouched — it still means "the gate has a backdrop",
+as it always did.
 
 Only the chosen room is downloaded. Each is its own deferred chunk, arriving
-after idle: the bar is 23.9 KB raw / 9.9 KB gzipped, the studio 26.9 KB / 11.2 KB.
+after idle: the bar is 23.9 KB raw / 9.9 KB gzipped, the studio 26.9 KB / 11.2 KB,
+the atelier and the temple about the studio's size.
 
-### What both rooms are made of
+### What the rooms are made of
 
 Nothing is loaded as a picture and nothing is drawn flat. Both rooms are **real
 geometry in metres**, rendered in perspective by a **software rasteriser**
@@ -254,9 +257,109 @@ vertical; a narrow portrait frame additionally takes a step back
 (`forLayout`), because at this lens a phone would otherwise see one object.
 
 Each room declares **the ramps it paints with** (`Backdrop.tones`), and the
-snap lookup is built from those alone. Both draw on one shared swatch table, so
+snap lookup is built from those alone. All draw on one shared swatch table, so
 they look like the same hour of the same night, but a bar pixel can never land
 on a bedroom blue that happens to sit a shade nearer.
+
+### The temple (the default)
+
+A ruined Greek temple by moonlight, in the manner of the dark-romantic
+pictures the owner collects: one subject, one moon, fog and silhouettes. The
+cella wall has come down to a few courses, and in the middle of it a marble
+**doorway** still stands — panelled jambs, a lintel cut with a meander,
+dentils under the cornice, the stump of a pediment with a worn medallion —
+opening onto nothing, and a raven on the end of the cornice. **The menu is the dark inside it.** Two fluted Doric
+columns flank the door and run off the top of the frame; a third is broken
+at the shoulder with its drum lying beside it; two more stand far back in the
+fog. On the steps to the right a **fallen angel kneels under a robe**, head
+bowed toward the door, one wing raised and spread, the other broken and
+trailing down the steps with its feathers shed on the stone. A skull and a
+bone by the threshold, fallen blocks, its broken halo on the steps, a
+statue's head gone blank in the rubble, its sword driven into the floor, ivy
+up the near column, and the moon over the fallen wall with clouds crossing
+it. Marble, moon-grey and black — and **one hue: blood**. It came out of the
+gate and walked: bare footprints lead from the dark over the threshold and
+across the floor to where it kneels, wet and whole at the door and smeared
+by the end; a pool under the torn wing, a streak down the robe from the
+shoulder, a rivulet over the edge of the floor and drips down the top step.
+The oxblood ramp (`x*` in the palette) is the only colour the room paints.
+
+The camera is solved from the panel exactly as the atelier's is (the shared
+solve is `pixel/anchor.ts`), but the door faces the viewer square-on and the
+eye looks level at it, so the eye stands at the height of the door's middle
+— a person on the ground below the steps. The door's width is fixed; its
+height follows the menu; the moon is placed **on a ray from the eye** through
+a point over the wall, so it sits in the same place in the picture whatever
+the gate's shape. A phone sees the doorway edge to edge and nothing beside
+it (a smaller margin, `DOOR_PAD_PORTRAIT`, is what lets the jambs show).
+
+The angel is deliberately **hooded and draped**: a kneeling figure under a
+robe whose anatomy never has to be right, bowed so the face is hidden. The
+wings are the hero — each is a fan of stone feathers off an arm that runs
+from the shoulder to the wrist, hanging near the body and reaching up at the
+tip, layered coverts over primaries, every feather a quad the material cuts
+a rounded vane out of.
+
+**What moves**: the raised wing, whose feathers give to the draught more
+toward the tips (`wing()` takes a sway, so the angel is rebuilt every frame),
+fog along the floor (camera-facing quads that drift right, thin toward their
+edges, and fade in and out at the ends of their run, so the wrap never
+shows), feathers coming down out of the dark and turning as they fall, three
+clouds crossing the moon — and **the moonlight dims while one is across**
+(`moonlightAt`), so the whole ruin breathes with the sky — the raven turning
+its head, grass in the joints leaning, stars that fade and return one at a
+time, ivy stirring in a draught every 7 s, a few motes rising through the
+dark in the door — and once a loop each: three bats beating across the moon
+(`t=16.5`), a star falling far to the right (`t=22.9`), and **two red eyes**
+that open in the dark of the gate between the mark and the menu, blink, and
+close (`t=16.6`; `MOMENTS` in `temple.ts` times all three). The dark itself is
+capped under the second step of its ramp, and a test samples it.
+
+### The atelier
+
+A clothier's fitting room at night, by candlelight, in the manner of the old
+adventure games whose title screens put the menu *inside* something on the
+desk. Here the something is a **cheval mirror**: the menu — mark, rows,
+subscribe field, socials — sits in its glass, and the room draws the frame,
+the crest and the stand round it. Beside it a tall iron candle stand; a dress
+form in bone muslin with a length of cloth over its shoulder; a tall arched
+window with rain on it and a curtain drawn half across; the cutting table with
+its candle, shears, spools, a pincushion, a tape, chalk and a bolt of muslin; a
+rail with a coat and a shirt; a portrait gone to a silhouette; beams overhead
+and a worn rug underfoot. The palette is stone, near-black walnut and bone,
+and **amber is the only hue** — it appears where a flame touches something,
+carried by the ramps (candlelit muslin walks up to a cream, not a white).
+
+**The camera never moves, and it is not the clock's.** The room is built in
+metres round a mirror whose foot and width are fixed; on every build the
+surface measures the panel's rows and the room answers with the one camera
+that lands the glass exactly on them (`Backdrop.anchor` in
+`pixel/backdrop.ts`, the solve in `backdrops/atelier.ts`). The eye stands off
+the glass along its normal at whatever distance makes the glass the panel's
+width plus a margin, aims at its centre, and an off-axis lens shift moves that
+point to the panel's centre — so the glass is a rectangle, verticals stay
+vertical, and the mirror's *height* follows the menu's shape. A taller menu
+gets a taller mirror on the same stand; a phone gets a wider lens
+(`FOV_PORTRAIT`) so the room behind the glass opens out. A subscribe field
+turning into its thank-you refits the mirror: the surface watches the panel's
+rows, not only the section's size. A test projects the four corners of the
+glass and checks they land on the padded panel to a tenth of a pixel.
+
+Because the room draws the frame, the panel's own box stands down: the
+section carries `data-gate-room="atelier"` from the server (so nothing flips
+when the canvas arms) and `app.css` drops the box's rule and scrim for it.
+With the effect set to "None", or under saveData, the box keeps its own edge.
+
+**What moves**: the two flames (three incommensurate-looking flickers that
+are really 29, 47 and 71 cycles a loop, so they close at the seam), a moth on
+a fifteen-key spline round the table candle, out to the window and back by
+the candle stand, rain on the window, a curtain and the muslin stirring in a
+draught every 7 s, a glint crossing the glass every 14 s, the table candle's
+flame reflected small in the glass, and **lightning** — a double flash at
+9.4 s and a single at 22.2 s that fills the sky, forks down the pane, lights
+the rain and throws a wide flat light through the room for a quarter of a
+second. The glass itself is near-black with a soft fall-off toward the frame,
+capped so white text stays legible over it; a test samples it.
 
 ### The bar
 
@@ -331,19 +434,24 @@ loop pauses when hidden or off-screen and resumes where it stopped; the canvas
 takes no pointer. If a 2D context cannot be had the gate stays bare black — the
 panel never depends on the backdrop.
 
-Outside production the URL is a harness: `/?scene=bar|studio` picks the room,
-`&gate=mono|color` the palette, `&t=<seconds>` holds the loop at that second,
-and the canvas carries a `data-gate-frame` counter once a real frame has
-landed. Compare `t=27.95` with `t=0.05` to see the seam; in the bar `t=3.9`
-catches the cigarette flaring, in the studio `t=18.8` catches the brush in the
-palette.
+Outside production the URL is a harness: `/?scene=temple|atelier|studio|bar`
+picks the room, `&gate=mono|color` the palette, `&t=<seconds>` holds the loop
+at that second, and the canvas carries a `data-gate-frame` counter once a
+real frame has landed. Compare `t=27.95` with `t=0.05` to see the seam; in
+the temple `t=4` is the still, `t=12` has a cloud across the moon and
+`t=16.6` the eyes in the door, in the
+atelier `t=9.45` catches the lightning and `t=20` the moth at the candle
+stand, in the bar `t=3.9` catches the cigarette flaring, in the studio
+`t=18.8` catches the brush in the palette.
 
 ### Tuning
 
 | Where | What it changes |
 | --- | --- |
 | `effects/index.ts` `DEFAULT_GATE_EFFECT` | Which room the gate opens on. |
-| `backdrops/<room>.ts` `CAMERA_KEYS` | Where the camera sits and what it looks at, around the loop. `BASE_EYE`/`BASE_TARGET`/`FOV` are the shot; `forLayout` is how a portrait frame steps back and re-aims. |
+| `backdrops/<room>.ts` `CAMERA_KEYS` | Where the camera sits and what it looks at, around the loop. `BASE_EYE`/`BASE_TARGET`/`FOV` are the shot; `forLayout` is how a portrait frame steps back and re-aims. The atelier has no keys: its camera is solved from the panel. |
+| `backdrops/atelier-room.ts` `MIRROR`, `backdrops/atelier.ts` `GLASS_PAD`, `FOV`/`FOV_PORTRAIT` | The mirror's width, foot and lean; how much glass shows round the menu; the lens per orientation. Everything else about the shot follows from the panel. |
+| `backdrops/temple-room.ts` `DOOR`, `ANGEL_AT`, `COLUMN`, `moonAt`; `backdrops/temple.ts` `DOOR_PAD`/`DOOR_PAD_PORTRAIT`, `CLOUDS` | The doorway's width and threshold; where the angel kneels and the columns stand; where the moon hangs in the picture; how much stone shows round the menu; the clouds and how far each dims the moon. |
 | `backdrops/<room>.ts` lights, `SPREAD`, `FOG` | Where each lamp hangs, how fast it falls off, how far a material walks its ramp, and how much the dark at the back of the room eats. The single biggest lever on the mood. |
 | `backdrops/<room>.ts` `TONES` | The ramps this room's snap lookup is built from. Paint with a tone that is not listed and a test fails. |
 | `backdrops/studio.ts` `edgeShade` | How hard the menu side of the frame is pushed into shadow. `0` turns it off, as the bar has it. |
@@ -353,7 +461,7 @@ palette.
 | `palette.ts` `GRAIN_AMOUNT` | How hard the film grain bites. It only shows where two ramp steps are close, which is why it reads as grain and not as noise. |
 | `backdrops/*-room.ts` | The rooms themselves: the materials at the top, then the geometry. Everything is built from `gfx/mesh.ts` — boxes, swept tubes, subdivided planes. Large flat surfaces are subdivided on purpose, or a lamp cannot pool on them. |
 | `gfx/render.ts` | The rasteriser: how a material's ramp, ambient, spread, stipple, cutout and texture become a pixel, and how several lights add up. |
-| `backdrop.ts` | What a room has to provide, and the whole effect lifecycle around it. A third room is this interface and two files. |
+| `backdrop.ts` | What a room has to provide, and the whole effect lifecycle around it. Another room is this interface and two files; `anchor` is the optional hook for a room that fits itself round the menu. |
 
 ## Storefront pages — route · purpose · states · hooks
 
@@ -419,7 +527,7 @@ participates in LCP.
 
 Storefront, at 375px and 1280px unless noted:
 
-- [ ] Home — gate first paint (bare black + panel), the studio (`?scene=studio&t=6.6`), the brush in the palette (`t=18.8`), the bar (`?scene=bar&t=6.5`) and its cigarette flaring (`t=3.9`), the seam (`t=27.95` against `t=0.05`), the same in `?gate=mono`, and the phone crop at 390×844
+- [ ] Home — gate first paint (bare black + panel), the temple (`?scene=temple&t=4`) and a cloud across its moon (`t=12`), the atelier (`?scene=atelier&t=6`), its lightning (`t=9.45`) and the moth at the stand (`t=20`), the studio (`?scene=studio&t=6.6`), the brush in the palette (`t=18.8`), the bar (`?scene=bar&t=6.5`) and its cigarette flaring (`t=3.9`), the seam (`t=27.95` against `t=0.05`), the same in `?gate=mono`, and the phone crop at 390×844 — in the temple and the atelier the menu must sit inside the doorway / the mirror's frame with a margin on every side, on every size
 - [ ] Home — full page below the gate (all section types), reveal mid-scroll
 - [ ] Home — loading skeleton (throttle network)
 - [ ] PDP — default, size selected, XXL struck, "Only N left", desktop scrolling stack with the buy box staying pinned
