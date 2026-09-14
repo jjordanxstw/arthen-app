@@ -18,7 +18,8 @@ order numbers) in JetBrains Mono with tabular numerals.
 | `packages/ui/src/tokens.css` | **The design system.** Colours, type scale, spacing, radii, shadows, motion, image treatment, gate dot colours. Both apps consume it. Start here. |
 | `packages/ui/src/styles.css` | Shared primitives (buttons, inputs, dialogs, accordion, badges, toasts, skeletons). |
 | `apps/storefront/src/app/app.css` | Every storefront page's layout/visual layer, incl. the gate, lookbook, and micro-interaction CSS. |
-| `apps/admin/src/app.css` | The admin's visual layer. |
+| `apps/admin/src/styles/{base,ui,app}.css` | The admin's visual layer: document defaults, the component kit's styles, and the shell/screen layouts. The admin also has its own geometry block (`[data-app="admin"]`) at the foot of `tokens.css` — radii, control heights, sidebar/topbar sizes. |
+| `apps/admin/src/components/ui/` | The admin component kit: every control is a thin styled wrapper over a Radix UI primitive (dialogs, menus, selects, switches, tabs, tooltips, toasts) or TanStack Table. Screens import only from this barrel. |
 | `apps/storefront/src/components/gate/effects/index.ts` | **Which backdrop the gate opens on.** Two are registered — `bar` and `studio`; `DEFAULT_GATE_EFFECT` is the one line that swaps them. |
 | `apps/storefront/src/components/gate/pixel/backdrops/` | **The two rooms.** `bar.ts`/`bar-room.ts` and `studio.ts`/`studio-room.ts` — a camera, a light rig and a clock in one file, the geometry in the other. |
 | `apps/storefront/src/components/gate/pixel/palette.ts` | **The gate's palette** — the ~65 named tones every pixel is shaded onto, in ramps (oak, panelling, glass, felt, arcade inks, night blues, linen, plaster), plus the mono variant's three token tones; `DEFAULT_PALETTE_MODE` picks. |
@@ -378,13 +379,32 @@ spinners) · **empty** · **error + retry** · **success** · **sold out** ·
 
 ## Admin screens (`http://localhost:5173`, owner@arthen.local / arthen-dev-password)
 
-Same tokens, tuned for long sessions: canvas one step off black, panels one
-step above, zebra tables with sticky elevated headers, every numeric column
-mono, slips on the light plate. Dashboard · Orders (drawer: slip zoom,
-approve/reject, transitions, ship) · Products · Collections · Inventory ·
-Homepage builder (incl. the gate form) · Pages · FAQ · Reviews · Site
-settings · Media · Waitlist · Audit log · Login · Ctrl/⌘K palette.
-Optimised for 1280px; mobile is read-only-acceptable.
+Same tokens, tuned for long sessions, and rebuilt (2026-09) on a component
+kit in `apps/admin/src/components/ui/`: Radix UI primitives styled with the
+tokens, TanStack Table for read-only tables. The admin opts into the light
+palette by default and offers dark / match-system from the account menu;
+its own geometry (soft radii, 36px controls, sidebar and topbar sizes)
+lives in the `[data-app="admin"]` block of `tokens.css`.
+
+Shell: grouped sidebar (Overview · Sales · Catalog · Content · System) that
+collapses to icons and becomes a sheet on phones; topbar with breadcrumb,
+Ctrl/⌘K search and the account menu; a pending-slips count on Orders.
+Screens: Dashboard (stat tiles, MOQ + per-size meters, activity) · Orders
+(filters, sortable table, detail sheet with slip zoom and approve/reject
+pinned to its footer, transitions, ship form, note, history) · Products
+(drag order, publish switch, row menu) · Product editor (main + sticky
+aside, unsaved-changes badge, Ctrl+S) · Collections · Inventory (inline
+quota/stock, adjust dialog, ledger) · Homepage builder (add-section menu,
+per-type dialogs incl. the gate form) · Pages (master-detail, write / split /
+preview) · FAQ · Reviews · Site settings (tabs) · Media (drop zone, detail
+dialog) · Waitlist · Audit log (diff dialog) · Login · 2FA gate.
+Optimised for 1280px; usable at phone width.
+
+Conventions the kit enforces: one `<h1>` per screen via `PageHeader`; every
+query renders through `QueryView` (skeleton → error + retry → data); empty
+lists get an `EmptyState`; destructive actions confirm through
+`ConfirmDialog`; immediate on/off state is a `Switch`; secondary row actions
+sit in a `RowActions` menu; every string comes from `copy.ts`.
 
 ## Performance notes (measured on this machine, dev-seeded data)
 

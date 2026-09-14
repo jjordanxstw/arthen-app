@@ -1,23 +1,48 @@
 import type { ListingView } from "@arthen/contracts"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Plus, Save, ShieldCheck, Trash } from "lucide-react"
+import { useState } from "react"
+import { TwoFactorEnroll } from "@/components/TwoFactorEnroll"
 import {
+  Badge,
   Button,
-  Checkbox,
+  Card,
+  CardContent,
+  CardHeader,
   Field,
-  IconPlus,
-  IconTrash,
+  FormRow,
+  FormSection,
   Input,
+  PageHeader,
+  QueryView,
   Select,
+  type SelectOption,
   Skeleton,
+  Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   Textarea,
   toast,
-} from "@arthen/ui"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
-import { LoadError, ScreenHeader } from "@/components/shared"
-import { TwoFactorEnroll } from "@/components/TwoFactorEnroll"
+} from "@/components/ui"
 import { copy } from "@/copy"
+import { useHotkey } from "@/hooks/use-hotkey"
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import { api } from "@/lib/api"
 import { useSession } from "@/lib/auth"
+
+type SocialNetwork = "instagram" | "tiktok" | "line" | "facebook"
+
+const NETWORKS: SocialNetwork[] = ["instagram", "tiktok", "line", "facebook"]
+
+/** Brand spellings of the networks — proper names, not translatable copy. */
+const NETWORK_LABELS: Record<SocialNetwork, string> = {
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  line: "LINE",
+  facebook: "Facebook",
+}
 
 interface SiteSettingsRow {
   announcementItems: string[]
@@ -27,7 +52,7 @@ interface SiteSettingsRow {
   contactEmail: string | null
   contactPhone: string | null
   contactAddress: string | null
-  socialLinks: { instagram?: string; tiktok?: string; line?: string; facebook?: string }
+  socialLinks: Partial<Record<SocialNetwork, string>>
   defaultSeoTitle: string | null
   defaultSeoDescription: string | null
   ogImageR2Key: string | null
@@ -37,7 +62,63 @@ interface SiteSettingsRow {
   listingViews: ListingView[]
 }
 
+/** The operator's working copy: every nullable text field becomes a string. */
+interface FormState {
+  announcementText: string
+  announcementActive: boolean
+  brandName: string
+  tagline: string
+  contactEmail: string
+  contactPhone: string
+  contactAddress: string
+  socialLinks: Record<SocialNetwork, string>
+  defaultSeoTitle: string
+  defaultSeoDescription: string
+  ogImageKey: string
+  shippingNote: string
+  dbdBadgeKey: string
+  dbdBadgeUrl: string
+  listingViews: ListingView[]
+}
+
 const SORTS: ListingView["sort"][] = ["featured", "newest", "price_asc", "price_desc"]
+const SORT_OPTIONS: SelectOption[] = SORTS.map((sort) => ({
+  value: sort,
+  label: copy.settings.listingViewSorts[sort],
+}))
+const MAX_VIEWS = 6
+
+type TabKey = keyof typeof copy.settings.tabs
+const TAB_KEYS: TabKey[] = ["general", "socialSeo", "shop", "security"]
+
+const toForm = (row: SiteSettingsRow): FormState => ({
+  announcementText: row.announcementItems.join("\n"),
+  announcementActive: row.announcementActive,
+  brandName: row.brandName,
+  tagline: row.tagline ?? "",
+  contactEmail: row.contactEmail ?? "",
+  contactPhone: row.contactPhone ?? "",
+  contactAddress: row.contactAddress ?? "",
+  socialLinks: {
+    instagram: row.socialLinks.instagram ?? "",
+    tiktok: row.socialLinks.tiktok ?? "",
+    line: row.socialLinks.line ?? "",
+    facebook: row.socialLinks.facebook ?? "",
+  },
+  defaultSeoTitle: row.defaultSeoTitle ?? "",
+  defaultSeoDescription: row.defaultSeoDescription ?? "",
+  ogImageKey: row.ogImageR2Key ?? "",
+  shippingNote: row.shippingNote ?? "",
+  dbdBadgeKey: row.dbdBadgeR2Key ?? "",
+  dbdBadgeUrl: row.dbdBadgeUrl ?? "",
+  listingViews: row.listingViews,
+})
+
+const announcementLines = (text: string): string[] =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
 
 export function SettingsScreen() {
   const queryClient = useQueryClient()
@@ -46,327 +127,329 @@ export function SettingsScreen() {
     queryFn: () => api.get<SiteSettingsRow>("/v1/admin/site"),
   })
 
-  if (settings.isPending) {
-    return (
-      <div className="adm-screen" aria-busy="true">
-        <ScreenHeader title={copy.settings.title} />
-        <Skeleton height="24rem" />
-      </div>
-    )
-  }
-  if (settings.isError) {
-    return (
-      <div className="adm-screen">
-        <ScreenHeader title={copy.settings.title} />
-        <LoadError retry={() => settings.refetch()} />
-      </div>
-    )
-  }
   return (
-    <SettingsForm
-      initial={settings.data}
-      onSaved={() => queryClient.invalidateQueries({ queryKey: ["site-settings"] })}
-    />
+    <div className="screen" data-hook="settings">
+      <QueryView query={settings} skeleton={<SettingsSkeleton />}>
+        {(data) => (
+          <SettingsForm
+            initial={data}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: ["site-settings"] })}
+          />
+        )}
+      </QueryView>
+    </div>
+  )
+}
+
+function SettingsSkeleton() {
+  return (
+    <div className="screen" aria-busy="true">
+      <PageHeader title={copy.settings.title} description={copy.settings.subtitle} />
+      <Skeleton height="2.5rem" width="24rem" />
+      <Skeleton height="24rem" />
+    </div>
   )
 }
 
 function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved: () => void }) {
-  const [form, setForm] = useState(initial)
-  useEffect(() => setForm(initial), [initial])
+  // Only the baseline moves on save, so a refetch never clobbers in-progress edits.
+  const [baseline, setBaseline] = useState<FormState>(() => toForm(initial))
+  const [form, setForm] = useState<FormState>(baseline)
+  const dirty = JSON.stringify(form) !== JSON.stringify(baseline)
+  useUnsavedChanges(dirty)
+
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+    setForm((current) => ({ ...current, [key]: value }))
+
+  const setSocial = (network: SocialNetwork, value: string) =>
+    setForm((current) => ({
+      ...current,
+      socialLinks: { ...current.socialLinks, [network]: value },
+    }))
+
+  const setView = (index: number, patch: Partial<ListingView>) =>
+    setForm((current) => ({
+      ...current,
+      listingViews: current.listingViews.map((view, i) =>
+        i === index ? { ...view, ...patch } : view,
+      ),
+    }))
 
   const save = useMutation({
     mutationFn: () =>
       api.patch("/v1/admin/site", {
-        announcementItems: form.announcementItems,
+        announcementItems: announcementLines(form.announcementText),
         announcementActive: form.announcementActive,
         brandName: form.brandName,
-        tagline: form.tagline,
-        contactEmail: form.contactEmail,
-        contactPhone: form.contactPhone,
-        contactAddress: form.contactAddress,
+        tagline: form.tagline || null,
+        contactEmail: form.contactEmail || null,
+        contactPhone: form.contactPhone || null,
+        contactAddress: form.contactAddress || null,
         socialLinks: Object.fromEntries(
           Object.entries(form.socialLinks).filter(([, value]) => value),
         ),
-        defaultSeoTitle: form.defaultSeoTitle,
-        defaultSeoDescription: form.defaultSeoDescription,
-        ogImageKey: form.ogImageR2Key,
-        shippingNote: form.shippingNote,
-        dbdBadgeKey: form.dbdBadgeR2Key,
-        dbdBadgeUrl: form.dbdBadgeUrl,
+        defaultSeoTitle: form.defaultSeoTitle || null,
+        defaultSeoDescription: form.defaultSeoDescription || null,
+        ogImageKey: form.ogImageKey || null,
+        shippingNote: form.shippingNote || null,
+        dbdBadgeKey: form.dbdBadgeKey || null,
+        dbdBadgeUrl: form.dbdBadgeUrl || null,
         listingViews: form.listingViews,
       }),
     onSuccess: () => {
       toast(copy.common.saved)
+      setBaseline(form)
       onSaved()
     },
     onError: (error) => toast(error.message, "error"),
   })
 
-  const setSocial = (key: keyof SiteSettingsRow["socialLinks"], value: string) =>
-    setForm({ ...form, socialLinks: { ...form.socialLinks, [key]: value || undefined } })
-
-  const setView = (index: number, patch: Partial<ListingView>) =>
-    setForm({
-      ...form,
-      listingViews: form.listingViews.map((view, i) =>
-        i === index ? { ...view, ...patch } : view,
-      ),
-    })
+  const canSave = dirty && !save.isPending
+  useHotkey("s", () => canSave && save.mutate(), { mod: true })
 
   return (
-    <div className="adm-screen" data-hook="settings">
-      <ScreenHeader title={copy.settings.title}>
-        <Button loading={save.isPending} onClick={() => save.mutate()}>
-          {copy.common.save}
-        </Button>
-      </ScreenHeader>
+    <>
+      <PageHeader
+        title={copy.settings.title}
+        description={copy.settings.subtitle}
+        meta={
+          dirty ? (
+            <Badge tone="warn" dot>
+              {copy.common.unsavedChanges}
+            </Badge>
+          ) : null
+        }
+        actions={
+          <Button disabled={!dirty} loading={save.isPending} onClick={() => save.mutate()}>
+            <Save />
+            {copy.common.save}
+          </Button>
+        }
+      />
 
-      <div className="adm-editor-grid">
-        <section className="adm-panel adm-form">
-          <h2 className="adm-panel-title">{copy.settings.announcement}</h2>
-          <Field label={copy.settings.announcementItems}>
-            {(props) => (
-              <Textarea
-                {...props}
-                rows={3}
-                value={form.announcementItems.join("\n")}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    announcementItems: e.target.value
-                      .split("\n")
-                      .map((line) => line.trim())
-                      .filter(Boolean),
-                  })
-                }
-              />
-            )}
-          </Field>
-          <Checkbox
-            label={copy.settings.announcementActive}
-            checked={form.announcementActive}
-            onChange={(e) => setForm({ ...form, announcementActive: e.target.checked })}
-          />
-
-          <h2 className="adm-panel-title">{copy.settings.brand}</h2>
-          <div className="adm-form-row">
-            <Field label={copy.settings.brandName} required>
-              {(props) => (
-                <Input
-                  {...props}
-                  value={form.brandName}
-                  onChange={(e) => setForm({ ...form, brandName: e.target.value })}
-                />
-              )}
-            </Field>
-            <Field label={copy.settings.tagline}>
-              {(props) => (
-                <Input
-                  {...props}
-                  value={form.tagline ?? ""}
-                  onChange={(e) => setForm({ ...form, tagline: e.target.value || null })}
-                />
-              )}
-            </Field>
-          </div>
-
-          <h2 className="adm-panel-title">{copy.settings.contact}</h2>
-          <div className="adm-form-row">
-            <Field label={copy.settings.email}>
-              {(props) => (
-                <Input
-                  {...props}
-                  type="email"
-                  value={form.contactEmail ?? ""}
-                  onChange={(e) => setForm({ ...form, contactEmail: e.target.value || null })}
-                />
-              )}
-            </Field>
-            <Field label={copy.settings.phone}>
-              {(props) => (
-                <Input
-                  {...props}
-                  value={form.contactPhone ?? ""}
-                  onChange={(e) => setForm({ ...form, contactPhone: e.target.value || null })}
-                />
-              )}
-            </Field>
-          </div>
-          <Field label={copy.settings.address}>
-            {(props) => (
-              <Textarea
-                {...props}
-                rows={2}
-                value={form.contactAddress ?? ""}
-                onChange={(e) => setForm({ ...form, contactAddress: e.target.value || null })}
-              />
-            )}
-          </Field>
-          <Field label={copy.settings.shippingNote}>
-            {(props) => (
-              <Textarea
-                {...props}
-                rows={2}
-                value={form.shippingNote ?? ""}
-                onChange={(e) => setForm({ ...form, shippingNote: e.target.value || null })}
-              />
-            )}
-          </Field>
-        </section>
-
-        <section className="adm-panel adm-form">
-          <h2 className="adm-panel-title">{copy.settings.social}</h2>
-          {(["instagram", "tiktok", "line", "facebook"] as const).map((network) => (
-            <Field key={network} label={network}>
-              {(props) => (
-                <Input
-                  {...props}
-                  type="url"
-                  value={form.socialLinks[network] ?? ""}
-                  onChange={(e) => setSocial(network, e.target.value)}
-                />
-              )}
-            </Field>
+      <Tabs defaultValue="general">
+        <TabsList aria-label={copy.settings.title}>
+          {TAB_KEYS.map((key) => (
+            <TabsTrigger key={key} value={key}>
+              {copy.settings.tabs[key]}
+            </TabsTrigger>
           ))}
+        </TabsList>
 
-          <h2 className="adm-panel-title">{copy.settings.seo}</h2>
-          <Field label={copy.settings.seoTitle}>
-            {(props) => (
-              <Input
-                {...props}
-                value={form.defaultSeoTitle ?? ""}
-                onChange={(e) => setForm({ ...form, defaultSeoTitle: e.target.value || null })}
-              />
-            )}
-          </Field>
-          <Field label={copy.settings.seoDescription}>
-            {(props) => (
-              <Textarea
-                {...props}
-                rows={2}
-                value={form.defaultSeoDescription ?? ""}
-                onChange={(e) =>
-                  setForm({ ...form, defaultSeoDescription: e.target.value || null })
-                }
-              />
-            )}
-          </Field>
-          <Field label={copy.settings.ogImage}>
-            {(props) => (
-              <Input
-                {...props}
-                value={form.ogImageR2Key ?? ""}
-                onChange={(e) => setForm({ ...form, ogImageR2Key: e.target.value || null })}
-              />
-            )}
-          </Field>
-
-          <h2 className="adm-panel-title">{copy.settings.dbd}</h2>
-          <div className="adm-form-row">
-            <Field label={copy.settings.dbdKey}>
-              {(props) => (
-                <Input
-                  {...props}
-                  value={form.dbdBadgeR2Key ?? ""}
-                  onChange={(e) => setForm({ ...form, dbdBadgeR2Key: e.target.value || null })}
+        <TabsContent value="general" className="settings-tab">
+          <Card>
+            <CardHeader title={copy.settings.announcement} />
+            <CardContent>
+              <Field label={copy.settings.announcementItems}>
+                <Textarea
+                  rows={3}
+                  value={form.announcementText}
+                  onChange={(e) => set("announcementText", e.target.value)}
                 />
-              )}
-            </Field>
-            <Field label={copy.settings.dbdUrl}>
-              {(props) => (
-                <Input
-                  {...props}
-                  type="url"
-                  value={form.dbdBadgeUrl ?? ""}
-                  onChange={(e) => setForm({ ...form, dbdBadgeUrl: e.target.value || null })}
-                />
-              )}
-            </Field>
-          </div>
-        </section>
+              </Field>
+              <Switch
+                label={copy.settings.announcementActive}
+                checked={form.announcementActive}
+                onCheckedChange={(checked) => set("announcementActive", checked)}
+              />
+            </CardContent>
+          </Card>
 
-        <section className="adm-panel adm-form">
-          <h2 className="adm-panel-title">{copy.settings.listingViews}</h2>
-          <p className="adm-muted">{copy.settings.listingViewsHelp}</p>
-          {form.listingViews.map((view, index) => (
-            // Rows have no id of their own and reorder only by the buttons
-            // below, so position is the only stable key there is.
-            // biome-ignore lint/suspicious/noArrayIndexKey: no stable id on a jsonb row
-            <div className="adm-listing-view" key={index}>
-              <div className="adm-form-row">
-                <Field label={copy.settings.listingViewLabel} required>
-                  {(props) => (
-                    <Input
-                      {...props}
-                      value={view.label}
-                      maxLength={24}
-                      onChange={(e) => setView(index, { label: e.target.value })}
-                    />
-                  )}
+          <Card>
+            <CardHeader title={copy.settings.brand} />
+            <CardContent>
+              <FormRow>
+                <Field label={copy.settings.brandName} required>
+                  <Input
+                    value={form.brandName}
+                    onChange={(e) => set("brandName", e.target.value)}
+                  />
                 </Field>
-                <Field label={copy.settings.listingViewSort}>
-                  {(props) => (
-                    <Select
-                      {...props}
-                      value={view.sort}
-                      onChange={(e) =>
-                        setView(index, { sort: e.target.value as ListingView["sort"] })
+                <Field label={copy.settings.tagline}>
+                  <Input value={form.tagline} onChange={(e) => set("tagline", e.target.value)} />
+                </Field>
+              </FormRow>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader title={copy.settings.contact} />
+            <CardContent>
+              <FormRow>
+                <Field label={copy.settings.email}>
+                  <Input
+                    type="email"
+                    value={form.contactEmail}
+                    onChange={(e) => set("contactEmail", e.target.value)}
+                  />
+                </Field>
+                <Field label={copy.settings.phone}>
+                  <Input
+                    value={form.contactPhone}
+                    onChange={(e) => set("contactPhone", e.target.value)}
+                  />
+                </Field>
+              </FormRow>
+              <Field label={copy.settings.address}>
+                <Textarea
+                  rows={2}
+                  value={form.contactAddress}
+                  onChange={(e) => set("contactAddress", e.target.value)}
+                />
+              </Field>
+              <Field label={copy.settings.shippingNote}>
+                <Textarea
+                  rows={2}
+                  value={form.shippingNote}
+                  onChange={(e) => set("shippingNote", e.target.value)}
+                />
+              </Field>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="socialSeo" className="settings-tab">
+          <Card>
+            <CardHeader title={copy.settings.social} />
+            <CardContent>
+              {NETWORKS.map((network) => (
+                <Field key={network} label={NETWORK_LABELS[network]}>
+                  <Input
+                    type="url"
+                    value={form.socialLinks[network]}
+                    onChange={(e) => setSocial(network, e.target.value)}
+                  />
+                </Field>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader title={copy.settings.seo} />
+            <CardContent>
+              <Field label={copy.settings.seoTitle}>
+                <Input
+                  value={form.defaultSeoTitle}
+                  onChange={(e) => set("defaultSeoTitle", e.target.value)}
+                />
+              </Field>
+              <Field label={copy.settings.seoDescription}>
+                <Textarea
+                  rows={2}
+                  value={form.defaultSeoDescription}
+                  onChange={(e) => set("defaultSeoDescription", e.target.value)}
+                />
+              </Field>
+              <Field label={copy.settings.ogImage}>
+                <Input
+                  mono
+                  value={form.ogImageKey}
+                  onChange={(e) => set("ogImageKey", e.target.value)}
+                />
+              </Field>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader title={copy.settings.dbd} />
+            <CardContent>
+              <FormRow>
+                <Field label={copy.settings.dbdKey}>
+                  <Input
+                    mono
+                    value={form.dbdBadgeKey}
+                    onChange={(e) => set("dbdBadgeKey", e.target.value)}
+                  />
+                </Field>
+                <Field label={copy.settings.dbdUrl}>
+                  <Input
+                    type="url"
+                    value={form.dbdBadgeUrl}
+                    onChange={(e) => set("dbdBadgeUrl", e.target.value)}
+                  />
+                </Field>
+              </FormRow>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="shop" className="settings-tab">
+          <Card>
+            <CardHeader
+              title={copy.settings.listingViews}
+              description={copy.settings.listingViewsHelp}
+            />
+            <CardContent>
+              {form.listingViews.map((view, index) => (
+                // Rows have no id of their own and never reorder, so position
+                // is the only stable key there is.
+                // biome-ignore lint/suspicious/noArrayIndexKey: no stable id on a jsonb row
+                <FormSection key={index} title={copy.settings.listingView(index + 1)}>
+                  <FormRow>
+                    <Field label={copy.settings.listingViewLabel} required>
+                      <Input
+                        value={view.label}
+                        maxLength={24}
+                        onChange={(e) => setView(index, { label: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={copy.settings.listingViewSort}>
+                      <Select
+                        value={view.sort}
+                        onValueChange={(value) =>
+                          setView(index, { sort: value as ListingView["sort"] })
+                        }
+                        options={SORT_OPTIONS}
+                      />
+                    </Field>
+                  </FormRow>
+                  <div className="split">
+                    <Switch
+                      label={copy.settings.listingViewFeatured}
+                      checked={view.featuredOnly}
+                      onCheckedChange={(checked) => setView(index, { featuredOnly: checked })}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={form.listingViews.length <= 1}
+                      aria-label={`${copy.settings.listingViewRemove} ${index + 1}`}
+                      onClick={() =>
+                        set(
+                          "listingViews",
+                          form.listingViews.filter((_, i) => i !== index),
+                        )
                       }
                     >
-                      {SORTS.map((sort) => (
-                        <option key={sort} value={sort}>
-                          {copy.settings.listingViewSorts[sort]}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-              </div>
-              <div className="adm-listing-view-foot">
-                <Checkbox
-                  label={copy.settings.listingViewFeatured}
-                  checked={view.featuredOnly}
-                  onChange={(e) => setView(index, { featuredOnly: e.target.checked })}
-                />
+                      <Trash />
+                    </Button>
+                  </div>
+                </FormSection>
+              ))}
+              <div>
                 <Button
-                  variant="ghost"
-                  disabled={form.listingViews.length <= 1}
-                  aria-label={copy.settings.listingViewRemove}
+                  variant="secondary"
+                  disabled={form.listingViews.length >= MAX_VIEWS}
                   onClick={() =>
-                    setForm({
-                      ...form,
-                      listingViews: form.listingViews.filter((_, i) => i !== index),
-                    })
+                    set("listingViews", [
+                      ...form.listingViews,
+                      { label: "", sort: "featured", featuredOnly: false },
+                    ])
                   }
                 >
-                  <IconTrash size={16} />
+                  <Plus />
+                  {copy.settings.listingViewAdd}
                 </Button>
               </div>
-            </div>
-          ))}
-          <div>
-            <Button
-              variant="secondary"
-              disabled={form.listingViews.length >= 6}
-              onClick={() =>
-                setForm({
-                  ...form,
-                  listingViews: [
-                    ...form.listingViews,
-                    { label: "", sort: "featured", featuredOnly: false },
-                  ],
-                })
-              }
-            >
-              <IconPlus size={16} />
-              {copy.settings.listingViewAdd}
-            </Button>
-          </div>
-        </section>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-        <SecurityPanel />
-      </div>
-    </div>
+        <TabsContent value="security" className="settings-tab">
+          <SecurityCard />
+        </TabsContent>
+      </Tabs>
+    </>
   )
 }
 
@@ -375,27 +458,41 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
  * but that gate only fires for an account without 2FA — this is the way in
  * before it applies, and the only way at all in development.
  */
-function SecurityPanel() {
+function SecurityCard() {
   const session = useSession()
   const [enrolling, setEnrolling] = useState(false)
-  const enabled = (session.data?.user as { twoFactorEnabled?: boolean } | undefined)
-    ?.twoFactorEnabled
+  const enabled = Boolean(
+    (session.data?.user as { twoFactorEnabled?: boolean } | undefined)?.twoFactorEnabled,
+  )
 
   return (
-    <section className="adm-panel adm-form" data-hook="two-factor">
-      <h2 className="adm-panel-title">{copy.twoFactor.manageTitle}</h2>
-      {enabled ? (
-        <p className="adm-muted">{copy.twoFactor.enabledBadge}</p>
-      ) : enrolling ? (
-        <TwoFactorEnroll embedded />
-      ) : (
-        <>
-          <p className="adm-muted">{copy.twoFactor.setupIntro}</p>
-          <div>
-            <Button onClick={() => setEnrolling(true)}>{copy.twoFactor.setupTitle}</Button>
-          </div>
-        </>
-      )}
-    </section>
+    <Card data-hook="two-factor">
+      <CardHeader
+        title={copy.twoFactor.manageTitle}
+        description={copy.twoFactor.manageIntro}
+        actions={
+          <Badge tone={enabled ? "success" : "neutral"} dot>
+            {enabled ? copy.twoFactor.enabled : copy.twoFactor.notEnabled}
+          </Badge>
+        }
+      />
+      <CardContent>
+        {enabled ? (
+          <p className="muted">{copy.twoFactor.enabledBadge}</p>
+        ) : enrolling ? (
+          <TwoFactorEnroll embedded />
+        ) : (
+          <>
+            <p className="muted">{copy.twoFactor.setupIntro}</p>
+            <div>
+              <Button onClick={() => setEnrolling(true)}>
+                <ShieldCheck />
+                {copy.twoFactor.setupTitle}
+              </Button>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
   )
 }

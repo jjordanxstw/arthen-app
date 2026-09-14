@@ -1,104 +1,112 @@
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { Command } from "cmdk"
-import { useEffect, useState } from "react"
+import { Package, ShoppingBag } from "lucide-react"
+import { useState } from "react"
 import { copy } from "@/copy"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { api } from "@/lib/api"
-import { NAV } from "./Shell"
+import { NAV_ITEMS } from "@/nav"
+import { productsQuery } from "@/queries"
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "./ui"
 
 interface OrderHit {
   id: string
   orderNumber: string
   email: string
 }
-interface ProductHit {
-  product: { id: string; name: string }
-}
 
-/** ⌘K / Ctrl+K: jump to any screen, order, or product (spec §12.2). */
-export function CommandPalette() {
-  const [open, setOpen] = useState(false)
+/** Ctrl/⌘K: jump to any screen, order, or product (spec §12.2). */
+export function CommandPalette({
+  open,
+  onOpenChange,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   const [query, setQuery] = useState("")
+  const term = useDebouncedValue(query, 200)
   const navigate = useNavigate()
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault()
-        setOpen((current) => !current)
-      }
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [])
-
   const orders = useQuery({
-    queryKey: ["palette-orders", query],
+    queryKey: ["palette-orders", term],
     queryFn: () =>
-      api.get<{ items: OrderHit[] }>(`/v1/admin/orders?q=${encodeURIComponent(query)}&pageSize=5`),
-    enabled: open && query.length >= 2,
+      api.get<{ items: OrderHit[] }>(`/v1/admin/orders?q=${encodeURIComponent(term)}&pageSize=5`),
+    enabled: open && term.length >= 2,
   })
-  const products = useQuery({
-    queryKey: ["palette-products"],
-    queryFn: () => api.get<{ items: ProductHit[] }>("/v1/admin/products"),
-    enabled: open,
-  })
+  const products = useQuery({ ...productsQuery, enabled: open })
 
-  const go = (to: string, search?: Record<string, unknown>) => {
-    setOpen(false)
+  const close = () => {
+    onOpenChange(false)
     setQuery("")
-    navigate({ to, search: search as never })
   }
 
   return (
-    <Command.Dialog
-      open={open}
-      onOpenChange={setOpen}
-      label={copy.nav.palette}
-      className="adm-palette"
-    >
-      <Command.Input
+    <CommandDialog open={open} onOpenChange={onOpenChange} label={copy.nav.palette}>
+      <CommandInput
         value={query}
         onValueChange={setQuery}
-        placeholder={copy.nav.palette}
-        className="adm-palette-input"
+        placeholder={copy.nav.paletteHint}
+        autoFocus
       />
-      <Command.List className="adm-palette-list">
-        <Command.Empty className="adm-palette-empty">{copy.common.emptyTable}</Command.Empty>
-        <Command.Group heading="Screens">
-          {NAV.map((item) => (
-            <Command.Item key={item.to} onSelect={() => go(item.to)} value={`screen ${item.label}`}>
+      <CommandList>
+        <CommandEmpty>{copy.common.noResults}</CommandEmpty>
+        <CommandGroup heading={copy.nav.screens}>
+          {NAV_ITEMS.map((item) => (
+            <CommandItem
+              key={item.to}
+              value={`screen ${item.label}`}
+              icon={<item.icon />}
+              onSelect={() => {
+                close()
+                navigate({ to: item.to })
+              }}
+            >
               {item.label}
-            </Command.Item>
+            </CommandItem>
           ))}
-        </Command.Group>
+        </CommandGroup>
         {(orders.data?.items.length ?? 0) > 0 ? (
-          <Command.Group heading={copy.nav.orders}>
+          <CommandGroup heading={copy.nav.orders}>
             {orders.data?.items.map((order) => (
-              <Command.Item
+              <CommandItem
                 key={order.id}
                 value={`order ${order.orderNumber} ${order.email}`}
-                onSelect={() => go("/orders", { page: 1, selected: order.id })}
+                icon={<ShoppingBag />}
+                onSelect={() => {
+                  close()
+                  navigate({ to: "/orders", search: { page: 1, selected: order.id } })
+                }}
               >
-                {order.orderNumber} — {order.email}
-              </Command.Item>
+                <span className="mono">{order.orderNumber}</span> · {order.email}
+              </CommandItem>
             ))}
-          </Command.Group>
+          </CommandGroup>
         ) : null}
         {(products.data?.items.length ?? 0) > 0 ? (
-          <Command.Group heading={copy.nav.products}>
+          <CommandGroup heading={copy.nav.products}>
             {products.data?.items.map(({ product }) => (
-              <Command.Item
+              <CommandItem
                 key={product.id}
                 value={`product ${product.name}`}
-                onSelect={() => go(`/products/${product.id}`)}
+                icon={<Package />}
+                onSelect={() => {
+                  close()
+                  navigate({ to: "/products/$productId", params: { productId: product.id } })
+                }}
               >
                 {product.name}
-              </Command.Item>
+              </CommandItem>
             ))}
-          </Command.Group>
+          </CommandGroup>
         ) : null}
-      </Command.List>
-    </Command.Dialog>
+      </CommandList>
+    </CommandDialog>
   )
 }

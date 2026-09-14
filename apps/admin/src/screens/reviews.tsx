@@ -1,17 +1,27 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Pencil, Plus, Star, Trash } from "lucide-react"
+import { useState } from "react"
 import {
-  Badge,
   Button,
-  Checkbox,
+  ConfirmDialog,
   Dialog,
+  DialogContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  EmptyState,
   Field,
+  Form,
+  FormRow,
   Input,
-  Skeleton,
+  ListSkeleton,
+  PageHeader,
+  QueryView,
+  RowActions,
+  Select,
+  Switch,
   Textarea,
   toast,
-} from "@arthen/ui"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
-import { ConfirmButton, LoadError, ScreenHeader } from "@/components/shared"
+} from "@/components/ui"
 import { copy } from "@/copy"
 import { api } from "@/lib/api"
 import { formatDate } from "@/lib/format"
@@ -28,6 +38,20 @@ interface ReviewRow {
   reviewedAt: string
 }
 
+const STARS = [1, 2, 3, 4, 5] as const
+
+const RATING_OPTIONS = STARS.map((n) => ({ value: String(n), label: copy.reviews.ratingLabel(n) }))
+
+function Stars({ rating }: { rating: number }) {
+  return (
+    <span className="stars" role="img" aria-label={copy.reviews.ratingLabel(rating)}>
+      {STARS.map((n) => (
+        <Star key={n} data-empty={n > rating || undefined} aria-hidden="true" />
+      ))}
+    </span>
+  )
+}
+
 export function ReviewsScreen() {
   const queryClient = useQueryClient()
   const reviews = useQuery({
@@ -35,6 +59,7 @@ export function ReviewsScreen() {
     queryFn: () => api.get<{ items: ReviewRow[] }>("/v1/admin/reviews"),
   })
   const [editing, setEditing] = useState<ReviewRow | "new" | null>(null)
+  const [deleting, setDeleting] = useState<ReviewRow | null>(null)
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin-reviews"] })
 
   const patch = useMutation({
@@ -62,71 +87,81 @@ export function ReviewsScreen() {
     onError: (error) => toast(error.message, "error"),
   })
 
-  return (
-    <div className="adm-screen" data-hook="reviews">
-      <ScreenHeader title={copy.reviews.title}>
-        <Button size="sm" onClick={() => setEditing("new")}>
-          {copy.reviews.newReview}
-        </Button>
-      </ScreenHeader>
+  const newReviewButton = (
+    <Button onClick={() => setEditing("new")}>
+      <Plus />
+      {copy.reviews.newReview}
+    </Button>
+  )
 
-      {reviews.isPending ? (
-        <Skeleton height="12rem" />
-      ) : reviews.isError ? (
-        <LoadError retry={() => reviews.refetch()} />
-      ) : (
-        <ul className="adm-cards">
-          {reviews.data.items.map((review) => (
-            <li key={review.id} className="adm-card">
-              <div>
-                <p className="adm-card-title">
-                  {"★".repeat(review.rating)}
-                  {"☆".repeat(5 - review.rating)} {review.title ?? ""}
-                </p>
-                <p className="adm-muted adm-clamp">{review.body}</p>
-                <p className="adm-muted">
-                  {review.authorName} · {formatDate(review.reviewedAt)}
-                </p>
-              </div>
-              <div className="adm-badge-col">
-                {review.isFeatured ? <Badge tone="warn">{copy.common.featured}</Badge> : null}
-                <Badge tone={review.isPublished ? "success" : "neutral"}>
-                  {review.isPublished ? copy.common.published : copy.common.draft}
-                </Badge>
-              </div>
-              <div className="adm-btn-row">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    patch.mutate({ row: review, changes: { isFeatured: !review.isFeatured } })
-                  }
-                >
-                  {copy.common.featured}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    patch.mutate({ row: review, changes: { isPublished: !review.isPublished } })
-                  }
-                >
-                  {review.isPublished ? copy.common.draft : copy.common.published}
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => setEditing(review)}>
-                  {copy.common.edit}
-                </Button>
-                <ConfirmButton
-                  label={copy.common.delete}
-                  title={copy.common.confirmDeleteTitle}
-                  body={copy.common.confirmDeleteBody(review.authorName)}
-                  onConfirm={() => remove.mutateAsync(review.id)}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+  return (
+    <div className="screen" data-hook="reviews">
+      <PageHeader
+        title={copy.reviews.title}
+        description={copy.reviews.subtitle}
+        actions={newReviewButton}
+      />
+
+      <QueryView query={reviews} skeleton={<ListSkeleton />}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState
+              icon={<Star />}
+              title={copy.reviews.empty}
+              description={copy.reviews.emptyHint}
+              action={newReviewButton}
+            />
+          ) : (
+            <ul className="list">
+              {data.items.map((review) => (
+                <li key={review.id} className="list__row">
+                  <div className="row">
+                    <div className="row__main">
+                      <Stars rating={review.rating} />
+                      <p className="row__title">{review.title || review.authorName}</p>
+                      <p className="muted text-xs clamp-2">{review.body}</p>
+                      <p className="row__meta">
+                        {review.authorName} · {formatDate(review.reviewedAt)}
+                      </p>
+                    </div>
+                    <div className="row__side">
+                      <Switch
+                        size="sm"
+                        label={copy.reviews.featured}
+                        checked={review.isFeatured}
+                        onCheckedChange={(checked) =>
+                          patch.mutate({ row: review, changes: { isFeatured: checked } })
+                        }
+                      />
+                      <Switch
+                        size="sm"
+                        label={copy.reviews.published}
+                        checked={review.isPublished}
+                        onCheckedChange={(checked) =>
+                          patch.mutate({ row: review, changes: { isPublished: checked } })
+                        }
+                      />
+                      <RowActions label={`${copy.common.moreActions}: ${review.authorName}`}>
+                        <DropdownMenuItem icon={<Pencil />} onSelect={() => setEditing(review)}>
+                          {copy.common.edit}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          tone="danger"
+                          icon={<Trash />}
+                          onSelect={() => setDeleting(review)}
+                        >
+                          {copy.common.delete}
+                        </DropdownMenuItem>
+                      </RowActions>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </QueryView>
 
       {editing ? (
         <ReviewDialog
@@ -138,6 +173,17 @@ export function ReviewsScreen() {
           }}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null)
+        }}
+        title={copy.common.confirmDeleteTitle}
+        description={deleting ? copy.common.confirmDeleteBody(deleting.authorName) : ""}
+        confirmLabel={copy.common.delete}
+        onConfirm={() => (deleting ? remove.mutateAsync(deleting.id) : null)}
+      />
     </div>
   )
 }
@@ -184,93 +230,79 @@ function ReviewDialog({
     onError: (error) => toast(error.message, "error"),
   })
 
+  const canSave = Boolean(form.authorName.trim() && form.body.trim()) && !save.isPending
+
   return (
-    <Dialog open onClose={onClose} title={review ? copy.common.edit : copy.reviews.newReview}>
-      <div className="adm-form">
-        <div className="adm-form-row">
-          <Field label={copy.reviews.author} required>
-            {(props) => (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent
+        size="md"
+        title={review ? copy.reviews.editReview : copy.reviews.newReview}
+        footer={
+          <>
+            <Button variant="ghost" onClick={onClose}>
+              {copy.common.cancel}
+            </Button>
+            <Button disabled={!canSave} loading={save.isPending} onClick={() => save.mutate()}>
+              {copy.common.save}
+            </Button>
+          </>
+        }
+      >
+        <Form onSubmit={() => canSave && save.mutate()}>
+          <FormRow>
+            <Field label={copy.reviews.author} required>
               <Input
-                {...props}
                 value={form.authorName}
                 onChange={(e) => setForm({ ...form, authorName: e.target.value })}
               />
-            )}
-          </Field>
-          <Field label={copy.reviews.rating}>
-            {(props) => (
-              <Input
-                {...props}
-                type="number"
-                min={1}
-                max={5}
+            </Field>
+            <Field label={copy.reviews.rating}>
+              <Select
                 value={String(form.rating)}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    rating: Math.min(5, Math.max(1, Number(e.target.value) || 5)),
-                  })
-                }
+                onValueChange={(value) => setForm({ ...form, rating: Number(value) })}
+                options={RATING_OPTIONS}
               />
-            )}
-          </Field>
-        </div>
-        <Field label={copy.reviews.reviewTitle}>
-          {(props) => (
+            </Field>
+          </FormRow>
+          <Field label={copy.reviews.reviewTitle}>
             <Input
-              {...props}
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
-          )}
-        </Field>
-        <Field label={copy.reviews.body} required>
-          {(props) => (
+          </Field>
+          <Field label={copy.reviews.body} required>
             <Textarea
-              {...props}
               rows={4}
               value={form.body}
               onChange={(e) => setForm({ ...form, body: e.target.value })}
             />
-          )}
-        </Field>
-        <div className="adm-form-row">
-          <Field label={copy.reviews.reviewedAt}>
-            {(props) => (
-              <Input
-                {...props}
-                type="date"
-                value={form.reviewedAt}
-                onChange={(e) => setForm({ ...form, reviewedAt: e.target.value })}
-              />
-            )}
           </Field>
-          <div className="adm-check-col">
-            <Checkbox
-              label={copy.common.featured}
-              checked={form.isFeatured}
-              onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+          <Field label={copy.reviews.reviewedAt}>
+            <Input
+              type="date"
+              value={form.reviewedAt}
+              onChange={(e) => setForm({ ...form, reviewedAt: e.target.value })}
             />
-            <Checkbox
-              label={copy.common.published}
+          </Field>
+          <div className="stack">
+            <Switch
+              label={copy.reviews.featured}
+              checked={form.isFeatured}
+              onCheckedChange={(checked) => setForm({ ...form, isFeatured: checked })}
+            />
+            <Switch
+              label={copy.reviews.published}
               checked={form.isPublished}
-              onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
+              onCheckedChange={(checked) => setForm({ ...form, isPublished: checked })}
             />
           </div>
-        </div>
-        <div className="adm-btn-row">
-          <Button
-            disabled={!form.authorName.trim() || !form.body.trim()}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {copy.common.save}
-          </Button>
-          <Button variant="ghost" onClick={onClose}>
-            {copy.common.cancel}
-          </Button>
-        </div>
-      </div>
+        </Form>
+      </DialogContent>
     </Dialog>
   )
 }
