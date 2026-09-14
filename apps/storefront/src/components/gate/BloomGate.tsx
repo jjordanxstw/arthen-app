@@ -18,7 +18,7 @@ import type { GateEffectOptions } from "./effects/types"
  * Outside production the URL can pick the room, the palette and the second of
  * the loop, so any of them can be compared frame by frame:
  *
- *   ?scene=temple|atelier|studio|bar  which backdrop mounts
+ *   ?scene=<room>     which registered backdrop mounts
  *   ?gate=mono|color   the quantisation
  *   &t=<seconds>       hold the 28-second loop at this second
  *

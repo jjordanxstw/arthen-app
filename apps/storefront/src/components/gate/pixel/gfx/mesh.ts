@@ -1,5 +1,5 @@
 /**
- * Geometry: the few primitives a bar is built out of, and the transforms that
+ * Geometry: the few primitives a room is built out of, and the transforms that
  * put them where they go.
  *
  * A mesh is a list of points in metres and a list of triangles into it, each

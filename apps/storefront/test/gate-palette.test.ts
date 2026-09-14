@@ -47,10 +47,8 @@ describe("SWATCHES", () => {
       ramps[group] = list
     }
     // Every swatch belongs to a named ramp, and each ramp is at least a pair.
-    // "s" is the exception: those are the arcade's inks, hues not a ramp.
     for (const [group, names] of Object.entries(ramps)) {
       expect(names.length, group).toBeGreaterThan(1)
-      if (group === "s") continue
       for (let i = 1; i < names.length; i++) {
         const before = hexToRgb255(SWATCHES[(names[i - 1] ?? "d0") as keyof typeof SWATCHES])
         const here = hexToRgb255(SWATCHES[(names[i] ?? "d0") as keyof typeof SWATCHES])
@@ -92,7 +90,7 @@ describe("snapColor", () => {
   })
 
   it("resolves a blend to a palette colour, and makes it opaque", () => {
-    const skin = hexToRgb255(SWATCHES.w4)
+    const skin = hexToRgb255(SWATCHES.m4)
     const data = new Uint8ClampedArray([
       Math.round(skin[0] / 2),
       Math.round(skin[1] / 2),
@@ -121,8 +119,8 @@ describe("snapColor", () => {
     const width = 16
     const flat = new Uint8ClampedArray(width * 16 * 4)
     // Half-way between two neighbouring tones, where grain does its work.
-    const lower = hexToRgb255(SWATCHES.w3)
-    const upper = hexToRgb255(SWATCHES.w4)
+    const lower = hexToRgb255(SWATCHES.m3)
+    const upper = hexToRgb255(SWATCHES.m4)
     for (let i = 0; i < flat.length; i += 4) {
       flat[i] = Math.round((lower[0] + upper[0]) / 2)
       flat[i + 1] = Math.round((lower[1] + upper[1]) / 2)

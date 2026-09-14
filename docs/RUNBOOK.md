@@ -38,8 +38,7 @@ automatically. The shop link inside the gate panel is always visible without
 scrolling.
 
 Which room the gate opens on is a code change, not an admin one — see the gate
-section of `docs/UI-HANDOFF.md`. The default room (the temple, like the
-atelier) draws the menu's frame itself, so with the effect set to "None" — or
+section of `docs/UI-HANDOFF.md`. The default room (the temple) draws the menu's frame itself, so with the effect set to "None" — or
 for data-saver visitors — the panel's own bordered box is what shows; that is
 expected.
 

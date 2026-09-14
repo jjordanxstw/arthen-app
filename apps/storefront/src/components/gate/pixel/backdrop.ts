@@ -99,7 +99,7 @@ export interface AnchoredCamera {
  * A room the gate can mount.
  *
  * `stateAt` and `build` are declared as methods on purpose: TypeScript checks
- * method parameters bivariantly, which is what lets a `Backdrop<StudioState>`
+ * method parameters bivariantly, which is what lets a `Backdrop<TempleState>`
  * be handed to code that only knows about `Backdrop` without the state type
  * escaping into this file.
  */
