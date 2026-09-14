@@ -4,6 +4,7 @@ import { useState } from "react"
 import {
   Button,
   ConfirmDialog,
+  DatePicker,
   Dialog,
   DialogContent,
   DropdownMenuItem,
@@ -283,10 +284,9 @@ function ReviewDialog({
             />
           </Field>
           <Field label={copy.reviews.reviewedAt}>
-            <Input
-              type="date"
+            <DatePicker
               value={form.reviewedAt}
-              onChange={(e) => setForm({ ...form, reviewedAt: e.target.value })}
+              onChange={(reviewedAt) => setForm({ ...form, reviewedAt })}
             />
           </Field>
           <div className="stack">

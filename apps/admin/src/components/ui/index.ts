@@ -21,6 +21,14 @@ export {
   CommandList,
 } from "./command"
 export {
+  DatePicker,
+  type DatePickerProps,
+  DateTimePicker,
+  type DateTimePickerProps,
+  parseDateString,
+  toDateString,
+} from "./date-picker"
+export {
   Dialog,
   DialogClose,
   DialogContent,
@@ -47,6 +55,7 @@ export { Input, type InputProps, Textarea, type TextareaProps } from "./input"
 export { Kbd } from "./kbd"
 export { PageHeader } from "./page-header"
 export { Pagination } from "./pagination"
+export { Popover, PopoverContent, PopoverTrigger } from "./popover"
 export { MeterRow, Progress, type ProgressProps } from "./progress"
 export { LoadError, QueryView } from "./query-state"
 export { Select, type SelectOption, type SelectProps } from "./select"
