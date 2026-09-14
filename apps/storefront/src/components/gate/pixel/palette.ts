@@ -7,10 +7,10 @@
  * warm oak of the table top, the brown of the bottles, the felt of the pool
  * table, the six bright inks the arcade screen is allowed.
  *
- * Both rooms the gate can open on draw from it: the bar's warm oak and dark
- * panelling, and the bedroom's cold window blues and bedlinen. Sharing one
- * table keeps the two scenes looking like the same place at the same hour,
- * and keeps the snap to a single lookup.
+ * Every room the gate can open on draws from it: the bar's warm oak and dark
+ * panelling, the bedroom's cold window blues and bedlinen, the atelier's stone
+ * and bone and candle amber. Sharing one table keeps the scenes looking like
+ * the same place at the same hour, and keeps the snap to a single lookup.
  *
  *   color — the default: the swatches below, on the ground read off `--bloom-bg`.
  *   mono  — three tones and nothing else, all read off the gate tokens: the
@@ -110,6 +110,36 @@ export const SWATCHES = {
   v2: "#2d2833",
   v3: "#38333f",
   v4: "#4d4654",
+  // the atelier's stone: flagstones, lime-washed walls, pewter and old silver
+  g0: "#181a1d",
+  g1: "#1c1d21",
+  g2: "#27282d",
+  g3: "#34363b",
+  g4: "#45474d",
+  g5: "#5a5c62",
+  g6: "#73757b",
+  g7: "#8e9096",
+  // the atelier's wood: walnut gone almost black, a mirror's frame and a rail
+  n0: "#15120f",
+  n1: "#201b16",
+  n2: "#2c251e",
+  n3: "#3a3128",
+  n4: "#4a3f34",
+  n5: "#5c5043",
+  // moonlight: the temple's sky, its fog, and marble where the moon does not reach
+  m0: "#0e1219",
+  m1: "#171c25",
+  m2: "#222933",
+  m3: "#303843",
+  m4: "#414b58",
+  m5: "#59646f",
+  m6: "#7b8794",
+  m7: "#a4b0bc",
+  // blood on the temple's marble: the one hue in that picture
+  x0: "#200407",
+  x1: "#3a0810",
+  x2: "#5c0f18",
+  x3: "#82161f",
 } as const
 
 export type Swatch = keyof typeof SWATCHES

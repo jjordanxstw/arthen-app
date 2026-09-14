@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { Backdrop, BackdropState } from "@/components/gate/pixel/backdrop"
+import { ATELIER, MOTH_KEYS } from "@/components/gate/pixel/backdrops/atelier"
+import {
+  SCENE as ATELIER_SCENE,
+  currentFit,
+  glassCorners,
+} from "@/components/gate/pixel/backdrops/atelier-room"
 import { BAR } from "@/components/gate/pixel/backdrops/bar"
 import { SCENE as BAR_SCENE } from "@/components/gate/pixel/backdrops/bar-room"
 import { STUDIO } from "@/components/gate/pixel/backdrops/studio"
@@ -9,18 +15,26 @@ import {
   PALETTE_AT,
   SCENE as STUDIO_SCENE,
 } from "@/components/gate/pixel/backdrops/studio-room"
+import { TEMPLE } from "@/components/gate/pixel/backdrops/temple"
+import {
+  SCENE as TEMPLE_SCENE,
+  currentFit as templeFit,
+  voidCorners,
+} from "@/components/gate/pixel/backdrops/temple-room"
 import { bounds } from "@/components/gate/pixel/gfx/mesh"
-import { resolveFrame } from "@/components/gate/pixel/gfx/render"
+import { project, resolveFrame } from "@/components/gate/pixel/gfx/render"
 import { LOOP_SECONDS } from "@/components/gate/pixel/loop"
 import { SWATCHES } from "@/components/gate/pixel/palette"
 
-// Two rooms, one set of promises. Whichever the gate opens on has to loop
+// Four rooms, one set of promises. Whichever the gate opens on has to loop
 // without a seam, keep its camera slow enough to read as a photograph, paint
 // only in tones its own palette has, and stay inside the room it claims.
 
 const ROOMS: readonly Backdrop<never>[] = [
   BAR as unknown as Backdrop<never>,
   STUDIO as unknown as Backdrop<never>,
+  ATELIER as unknown as Backdrop<never>,
+  TEMPLE as unknown as Backdrop<never>,
 ]
 
 /**
@@ -267,5 +281,175 @@ describe("the studio", () => {
       const contact = key.values[3] ?? 0
       if (contact > 0.5) expect(Math.abs((key.values[2] ?? 0) - CANVAS.z)).toBeLessThan(0.12)
     }
+  })
+})
+
+describe("the atelier", () => {
+  const room = ATELIER as unknown as Backdrop<never>
+  const frame = frameFor(room)
+  const state = ATELIER.stateAt(ATELIER.still)
+
+  it("keeps everything inside the fitting room", () => {
+    for (const mesh of ATELIER.build(state, frame)) {
+      const b = bounds(mesh)
+      expect(b.min[0]).toBeGreaterThanOrEqual(ATELIER_SCENE.ROOM.left - 0.2)
+      expect(b.max[0]).toBeLessThanOrEqual(ATELIER_SCENE.ROOM.right + 0.2)
+      expect(b.min[1]).toBeGreaterThanOrEqual(-0.2)
+      expect(b.max[1]).toBeLessThanOrEqual(ATELIER_SCENE.ROOM.ceiling + 0.2)
+      expect(b.min[2]).toBeGreaterThanOrEqual(ATELIER_SCENE.ROOM.back - 0.5)
+      expect(b.max[2]).toBeLessThanOrEqual(ATELIER_SCENE.ROOM.front + 0.2)
+    }
+  })
+
+  it("never lets the camera drift: the menu is in the glass", () => {
+    const a = ATELIER.cameraAt(0)
+    for (let i = 1; i < 50; i++) {
+      const b = ATELIER.cameraAt((i / 50) * LOOP_SECONDS)
+      expect(b.eye).toEqual(a.eye)
+      expect(b.target).toEqual(a.target)
+    }
+  })
+
+  it("puts nothing between the lens and the glass", () => {
+    // The glass rect on screen, and its depth; anything nearer that projects
+    // inside it would cover the menu.
+    const corners = glassCorners(currentFit()).map((p) => project(frame, p))
+    const left = Math.min(...corners.map((c) => c.x))
+    const right = Math.max(...corners.map((c) => c.x))
+    const top = Math.min(...corners.map((c) => c.y))
+    const bottom = Math.max(...corners.map((c) => c.y))
+    const depth = Math.min(...corners.map((c) => c.depth))
+    for (const t of [0, 4, 9.5, 13, 19.6, 25]) {
+      const meshes = ATELIER.build(ATELIER.stateAt(t), frame)
+      // The first mesh is the room itself, whose frame surrounds the glass;
+      // the second is the glass. Everything after must stay out of the way.
+      for (const mesh of meshes.slice(2)) {
+        for (const p of mesh.points) {
+          const s = project(frame, p)
+          if (s.depth >= depth - 0.02) continue
+          const inside = s.x > left && s.x < right && s.y > top && s.y < bottom
+          expect(inside, `${p.join(",")} at ${t}s`).toBe(false)
+        }
+      }
+    }
+  })
+
+  it("keeps the moth in the room, off the glass, and in the air", () => {
+    const near = (a: readonly number[], b: readonly number[], r: number) =>
+      Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0), (a[2] ?? 0) - (b[2] ?? 0)) <
+      r
+    let atCandle = 0
+    let atSconce = 0
+    for (let i = 0; i < 560; i++) {
+      const { moth, wing } = ATELIER.stateAt((i / 560) * LOOP_SECONDS)
+      // Right of the mirror's frame, above the table, below the beams.
+      expect(moth[0], `moth at ${moth.join(",")}`).toBeGreaterThan(0.44)
+      expect(moth[0]).toBeLessThan(ATELIER_SCENE.ROOM.right)
+      expect(moth[1]).toBeGreaterThan(0.9)
+      expect(moth[1]).toBeLessThan(ATELIER_SCENE.ROOM.ceiling - 0.2)
+      expect(moth[2]).toBeGreaterThan(ATELIER_SCENE.ROOM.back)
+      expect(moth[2]).toBeLessThan(0)
+      expect(Math.abs(wing)).toBeLessThanOrEqual(1)
+      if (near(moth, ATELIER_SCENE.CANDLE_AT, 0.45)) atCandle += 1
+      if (near(moth, ATELIER_SCENE.SCONCE_AT, 0.45)) atSconce += 1
+    }
+    // It spends real time at both flames.
+    expect(atCandle).toBeGreaterThan(80)
+    expect(atSconce).toBeGreaterThan(40)
+    for (const key of MOTH_KEYS) expect(key.values[3] ?? 0).toBeGreaterThan(0)
+  })
+
+  it("flickers, and strikes twice a loop", () => {
+    let low = 2
+    let high = 0
+    let bolts = 0
+    let struck = false
+    for (let i = 0; i < 2800; i++) {
+      const s = ATELIER.stateAt((i / 2800) * LOOP_SECONDS)
+      low = Math.min(low, s.flame, s.sconce)
+      high = Math.max(high, s.flame, s.sconce)
+      expect(s.bolt).toBeGreaterThanOrEqual(0)
+      expect(s.bolt).toBeLessThanOrEqual(1)
+      const on = s.bolt > 0.9
+      if (on && !struck) bolts += 1
+      struck = on
+    }
+    expect(low).toBeGreaterThan(0.6)
+    expect(high).toBeLessThanOrEqual(1)
+    expect(bolts).toBeGreaterThanOrEqual(2)
+    // Most of the loop is quiet.
+    let quiet = 0
+    for (let i = 0; i < 280; i++) if (ATELIER.stateAt(i / 10).bolt < 0.05) quiet += 1
+    expect(quiet).toBeGreaterThan(240)
+  })
+})
+
+describe("the temple", () => {
+  const room = TEMPLE as unknown as Backdrop<never>
+  const frame = frameFor(room)
+  const state = TEMPLE.stateAt(TEMPLE.still)
+
+  it("keeps everything inside the ruin and under its sky", () => {
+    for (const mesh of TEMPLE.build(state, frame)) {
+      const b = bounds(mesh)
+      expect(b.min[0]).toBeGreaterThanOrEqual(TEMPLE_SCENE.ROOM.left - 30)
+      expect(b.max[0]).toBeLessThanOrEqual(TEMPLE_SCENE.ROOM.right + 40)
+      expect(b.min[1]).toBeGreaterThanOrEqual(-3.2)
+      expect(b.max[1]).toBeLessThanOrEqual(TEMPLE_SCENE.ROOM.ceiling + 2)
+      expect(b.min[2]).toBeGreaterThanOrEqual(TEMPLE_SCENE.ROOM.back - 0.5)
+      expect(b.max[2]).toBeLessThanOrEqual(TEMPLE_SCENE.ROOM.front + 0.2)
+    }
+  })
+
+  it("never lets the camera drift: the menu is in the door", () => {
+    const a = TEMPLE.cameraAt(0)
+    for (let i = 1; i < 50; i++) {
+      const b = TEMPLE.cameraAt((i / 50) * LOOP_SECONDS)
+      expect(b.eye).toEqual(a.eye)
+      expect(b.target).toEqual(a.target)
+    }
+  })
+
+  it("puts nothing between the lens and the dark in the door", () => {
+    const corners = voidCorners(templeFit()).map((p) => project(frame, p))
+    const left = Math.min(...corners.map((c) => c.x))
+    const right = Math.max(...corners.map((c) => c.x))
+    const top = Math.min(...corners.map((c) => c.y))
+    const bottom = Math.max(...corners.map((c) => c.y))
+    const depth = Math.min(...corners.map((c) => c.depth))
+    for (const t of [0, 3.5, 9, 14, 21, 27.5]) {
+      const meshes = TEMPLE.build(TEMPLE.stateAt(t), frame)
+      // The room itself (first) surrounds the door; the void (second) is it.
+      // Everything after — moon, ivy, fog, feathers — must stay out of it.
+      for (const mesh of [meshes[0], ...meshes.slice(2)]) {
+        if (!mesh) continue
+        for (const p of mesh.points) {
+          const s = project(frame, p)
+          if (s.depth >= depth - 0.02) continue
+          const inside = s.x > left && s.x < right && s.y > top && s.y < bottom
+          expect(inside, `${p.join(",")} at ${t}s`).toBe(false)
+        }
+      }
+    }
+  })
+
+  it("dims the moon under cloud and brings it back, and breathes in the ivy", () => {
+    let low = 2
+    let high = 0
+    for (let i = 0; i < 560; i++) {
+      const s = TEMPLE.stateAt((i / 560) * LOOP_SECONDS)
+      low = Math.min(low, s.moon)
+      high = Math.max(high, s.moon)
+      expect(Math.abs(s.draught)).toBeLessThan(1.4)
+    }
+    expect(high).toBeCloseTo(1, 5)
+    expect(low).toBeLessThan(0.75)
+    expect(low).toBeGreaterThan(0.5)
+  })
+
+  it("kneels the angel on the floor beside the door, clear of it", () => {
+    expect(TEMPLE_SCENE.ANGEL_AT[1]).toBe(TEMPLE_SCENE.FLOOR.top)
+    expect(TEMPLE_SCENE.ANGEL_AT[0]).toBeGreaterThan(TEMPLE_SCENE.DOOR.width / 2 + 0.6)
+    expect(TEMPLE_SCENE.COLUMN.x).toBeGreaterThan(TEMPLE_SCENE.DOOR.width / 2 + 0.2)
   })
 })

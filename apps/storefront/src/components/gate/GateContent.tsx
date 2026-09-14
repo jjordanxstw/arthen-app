@@ -8,6 +8,7 @@ import { copy } from "@/copy"
 import { getSite } from "@/lib/site"
 import { NewsletterForm } from "../shared/NewsletterForm"
 import { BloomGate } from "./BloomGate"
+import { DEFAULT_GATE_EFFECT } from "./effects"
 
 type GateContent = Extract<ResolvedHomeSection, { type: "gate" }>["content"]
 
@@ -47,11 +48,20 @@ const GATE_SOCIAL: readonly { key: "instagram" | "tiktok"; label: string; icon: 
  *
  * Server-rendered so the menu paints first and stays the LCP; the canvas arms
  * itself afterwards, and under saveData never arrives at all.
+ *
+ * `data-gate-room` names the room that will arm, so the stylesheet can dress
+ * the panel for it from the first paint — the atelier holds the menu inside a
+ * mirror it draws, and wants no second frame around it. With the effect off
+ * there is no room, and the panel keeps its own box.
  */
 export async function GateSection({ content }: { content: GateContent }) {
   const site = await getSite()
   return (
-    <section className="sf-gate" data-section="gate">
+    <section
+      className="sf-gate"
+      data-section="gate"
+      data-gate-room={content.effect === "bloom" ? DEFAULT_GATE_EFFECT : undefined}
+    >
       <BloomGate effect={content.effect} density={content.density} />
 
       <div className="sf-gate-panel">
