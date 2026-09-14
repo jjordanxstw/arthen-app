@@ -1327,8 +1327,8 @@ body:has(.sf-cover) {
 /* ── gate — the menu screen ───────────────────────────────────────── */
 
 /* Everything sits on the left, vertically centred, and the rest of the frame
-   is deliberately empty: it belongs to the backdrop, which the canvas under
-   the panel is already wired for. */
+   belongs to the backdrop: the pixel figure the canvas under the panel draws
+   once the gate has armed. */
 .sf-gate {
   position: relative;
   height: 100svh;

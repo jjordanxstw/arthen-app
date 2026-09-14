@@ -42,8 +42,8 @@ const GATE_SOCIAL: readonly { key: "instagram" | "tiktok"; label: string; icon: 
  * The mark stands above a single hairline box divided into three rooms — the
  * menu, the subscribe field, the two social marks. The small print in the
  * bottom corners is the layout's, shared with every other route. The rest of
- * the frame is left empty on purpose: it belongs to the backdrop, which the
- * gate canvas is already wired for and which has yet to be drawn.
+ * the frame belongs to the backdrop: the pixel-rendered figure the gate canvas
+ * draws once it has armed (`effects/backdrop.ts`).
  *
  * Server-rendered so the menu paints first and stays the LCP; the canvas arms
  * itself afterwards, and under saveData never arrives at all.

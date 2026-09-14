@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { DEFAULT_GATE_EFFECT, findEffect } from "./effects"
+import type { GateEffectOptions } from "./effects/types"
 
 /**
  * The gate host.
@@ -10,8 +11,41 @@ import { DEFAULT_GATE_EFFECT, findEffect } from "./effects"
  * gate off the LCP path (never SSR'd, armed only after idle, never mounted
  * under saveData), and it hands the registered effect to the surface.
  * Everything about how a gate behaves lives in `surface.ts`; everything about
- * what it draws lives in `effects/backdrop.ts`, which is empty for now.
+ * what it draws lives behind `effects/backdrop.ts`.
  */
+
+/**
+ * Outside production the URL can pick the room, the palette and the second of
+ * the loop, so any of them can be compared frame by frame:
+ *
+ *   ?scene=bar|studio  which backdrop mounts
+ *   ?gate=mono|color   the quantisation
+ *   &t=<seconds>       hold the 28-second loop at this second
+ *
+ * Anything under `gate` also stamps a frame counter on the canvas
+ * (`data-gate-frame`) so a screenshot can wait for a real frame. In production
+ * this is dead code and the registry's default applies.
+ */
+function readDevGateOptions(): GateEffectOptions | undefined {
+  if (process.env.NODE_ENV === "production") return undefined
+  const params = new URLSearchParams(window.location.search)
+  const gate = params.get("gate")
+  if (gate === null) return undefined
+  const mode: GateEffectOptions["mode"] = gate === "color" || gate === "mono" ? gate : undefined
+  const seconds = Number(params.get("t"))
+  return {
+    mode,
+    freezeAtSec: params.has("t") && Number.isFinite(seconds) ? seconds : undefined,
+    debug: true,
+  }
+}
+
+/** Which backdrop the URL asks for, outside production. */
+function readDevScene(): string | undefined {
+  if (process.env.NODE_ENV === "production") return undefined
+  return new URLSearchParams(window.location.search).get("scene") ?? undefined
+}
+
 export function BloomGate({
   effect,
   density,
@@ -60,10 +94,10 @@ export function BloomGate({
     let cleanup: (() => void) | undefined
 
     const boot = async () => {
-      const entry = findEffect(DEFAULT_GATE_EFFECT)
+      const entry = findEffect(readDevScene() ?? DEFAULT_GATE_EFFECT)
       const [{ mountGateSurface }, module] = await Promise.all([import("./surface"), entry.load()])
       if (disposed) return
-      cleanup = mountGateSurface(section, canvas, module.create(), { density })
+      cleanup = mountGateSurface(section, canvas, module.create(readDevGateOptions()), { density })
     }
 
     void boot()

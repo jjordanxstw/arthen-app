@@ -4,6 +4,12 @@ import dynamic from "next/dynamic"
 import Image, { type ImageProps } from "next/image"
 import { Component, type ReactNode, useEffect, useRef, useState } from "react"
 import { hasSaveData, prefersReducedMotion, useIdleArmed } from "./motion-guards"
+import {
+  acquireShaderSlot,
+  isShaderSlotTaken,
+  releaseShaderSlot,
+  supportsWebGL,
+} from "./webgl-slot"
 
 const ImageDithering = dynamic(
   () => import("@paper-design/shaders-react").then((m) => m.ImageDithering),
@@ -27,20 +33,9 @@ const ImageDithering = dynamic(
  * GPU cannot read (cross-origin without CORS) — the taint test below fails
  * closed to the plain photograph.
  */
-let shaderSlotTaken = false
-let webglSupport: boolean | null = null
-
-/** paper-shaders THROWS without WebGL — probe before ever mounting one. */
-export function supportsWebGL(): boolean {
-  if (webglSupport !== null) return webglSupport
-  try {
-    const canvas = document.createElement("canvas")
-    webglSupport = Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"))
-  } catch {
-    webglSupport = false
-  }
-  return webglSupport
-}
+// The slot itself lives in ./webgl-slot so any lazy chunk can ask for it without
+// importing this file; re-exported here for the callers that found it here.
+export { acquireShaderSlot, releaseShaderSlot, supportsWebGL }
 
 /**
  * Last line of defence: a shader that still manages to throw (driver bugs,
@@ -55,16 +50,6 @@ export class ShaderBoundary extends Component<{ children: ReactNode }, { failed:
   override render() {
     return this.state.failed ? null : this.props.children
   }
-}
-
-/** The page's single WebGL slot — shared with every other shader surface. */
-export function acquireShaderSlot(): boolean {
-  if (shaderSlotTaken || !supportsWebGL()) return false
-  shaderSlotTaken = true
-  return true
-}
-export function releaseShaderSlot(): void {
-  shaderSlotTaken = false
 }
 
 /**
@@ -107,7 +92,7 @@ export function DitheredImage({
     if (!armed || element) return
     if (resolved) return // a finished reveal never re-dithers
     if (prefersReducedMotion() || hasSaveData()) return
-    if (shaderSlotTaken) return
+    if (isShaderSlotTaken()) return
     const host = hostRef.current
     const img = host?.querySelector("img")
     if (!host || !img) return
@@ -138,7 +123,7 @@ export function DitheredImage({
   useEffect(() => {
     return () => {
       if (holdsSlot.current) {
-        shaderSlotTaken = false
+        releaseShaderSlot()
         holdsSlot.current = false
       }
     }
@@ -157,7 +142,7 @@ export function DitheredImage({
     const timer = window.setTimeout(() => {
       setElement(null)
       if (holdsSlot.current) {
-        shaderSlotTaken = false
+        releaseShaderSlot()
         holdsSlot.current = false
       }
     }, 700)

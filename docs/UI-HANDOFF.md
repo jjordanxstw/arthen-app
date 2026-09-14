@@ -19,8 +19,9 @@ order numbers) in JetBrains Mono with tabular numerals.
 | `packages/ui/src/styles.css` | Shared primitives (buttons, inputs, dialogs, accordion, badges, toasts, skeletons). |
 | `apps/storefront/src/app/app.css` | Every storefront page's layout/visual layer, incl. the gate, lookbook, and micro-interaction CSS. |
 | `apps/admin/src/app.css` | The admin's visual layer. |
-| `apps/storefront/src/components/gate/bloom/config.ts` | **The gate garden's dial panel** — every constant of the halftone flower field (see the table below). |
-| `apps/storefront/src/components/gate/bloom/species.ts` | **The flowers themselves** — three procedural species. Change a petal count or a tone here and the field follows. |
+| `apps/storefront/src/components/gate/effects/index.ts` | **Which backdrop the gate opens on.** Two are registered — `bar` and `studio`; `DEFAULT_GATE_EFFECT` is the one line that swaps them. |
+| `apps/storefront/src/components/gate/pixel/backdrops/` | **The two rooms.** `bar.ts`/`bar-room.ts` and `studio.ts`/`studio-room.ts` — a camera, a light rig and a clock in one file, the geometry in the other. |
+| `apps/storefront/src/components/gate/pixel/palette.ts` | **The gate's palette** — the ~65 named tones every pixel is shaded onto, in ramps (oak, panelling, glass, felt, arcade inks, night blues, linen, plaster), plus the mono variant's three token tones; `DEFAULT_PALETTE_MODE` picks. |
 | Component markup (`.tsx`) | You may adjust structure/classes if a layout needs it — see the guardrails below. |
 | `apps/storefront/public/dev-media/**` | Placeholder art. Replace via the **admin media library** (real photography uploads to R2) — these files are only the local fallback. The placeholders are light-background; real photography shot for a dark canvas will land much better. |
 | `apps/storefront/src/copy.ts`, `apps/admin/src/copy.ts` | Every string, if tone needs tuning. |
@@ -47,7 +48,7 @@ smaller than conventional (15px) — that alone makes the interface read as
 systematic. Headings weight 500, never above 600, tightest tracking, no
 leading. Lowercase everywhere labels live; never `text-transform` on long
 copy. Breakpoints: 640 / 768 / 1024 / 1280. Reduced-motion is respected
-everywhere — every effect (the gate garden included) degrades to static;
+everywhere — every effect (the gate's bar included) degrades to static;
 keep it that way.
 
 ## Token reference (fill values only)
@@ -64,7 +65,7 @@ keep it that way.
 | Layout | `--container-max` `--header-height` `--titlebar-height` (the slab's caption bar, counted into `--slab-rows`) `--control-height(-sm)` |
 | Effects | `--focus-ring` `--shadow-soft/raised` `--backdrop` `--image-contrast` `--image-brightness` `--grain-opacity` (the site-wide static film grain) |
 | Light theme | one `[data-theme="light"]` block at the bottom of tokens.css — white canvas, near-black ink, `color-scheme: light`. Admin opts in via `<html data-theme="light">`; the storefront never sets the attribute and stays black. Only colour-ish values are redefined; scale/type/spacing are shared |
-| Gate bloom | `--bloom-bg` (pure black — the garden is drawn on nothing else) `--bloom-dot` (fallback ink) `--bloom-glow` (a dot at the top of its twinkle) · **the bouquet**, grouped by the role each plays in a bloom: `--bloom-ink-gold/amber/flame` (ember — the hot centre) `--bloom-ink-blush/rose/magenta/violet/periwinkle/cerulean/peach` (petal — a flower's body) `--bloom-ink-cream/ivory/white` (pale — the tips) `--bloom-ink-leaf/fern/moss` (leaf — stems, never recoloured) `--bloom-ink-teal/crimson/orchid` (spark — loud flecks). Roles are wired in `gate/bloom/config.ts` `palette` |
+| Gate | `--bloom-bg` (pure black — the scene is rendered on nothing else) `--bloom-dot` (the ink the mono variant dithers in) `--bloom-glow` (its highlights). The colour variant's ramps are data in `gate/pixel/palette.ts`, not tokens |
 | Motion | `--duration-fast/base/slow` `--ease-out` |
 
 Fonts are self-hosted (`public/fonts/` in each app), latin subsets,
@@ -130,7 +131,7 @@ any redesign:
   is the single place that rule is written. The gate owns the first
   viewport edge to edge, so on that route the masthead is `position: fixed`
   rather than sticky — a sticky header reserves its row even while
-  invisible, and that band would crop the garden. It materialises over the
+  invisible, and that band would crop the backdrop. It materialises over the
   flowers once `data-scrolled` lands and vanishes again at the top.
 - **The wall label** (`chrome/WallLabel.tsx`) is how a page arrives: title,
   a sentence, then the facts on one mono rule. Galleries and the atelier's
@@ -191,162 +192,167 @@ only), and the `Listbox` primitive in `@arthen/ui` (hand-rolled APG
 select-only combobox — the storefront's dropdowns; admin keeps native
 selects).
 
-## The gate + dot garden
+## The gate and its two backdrops
 
-The homepage can open with a full-viewport **gate**: logo, minimal nav,
-optional subscribe, socials, and (optionally) a **halftone flower field** —
-white dots on pure black that draw themselves in, rendered on Canvas 2D with
-zero dependencies. Owner controls: Admin → Homepage → "Gate (intro panel)"
-(active toggle, effect bloom/none, density, nav items, subscribe).
+The homepage opens on a full-viewport **gate**: logo, minimal nav, optional
+subscribe, socials, and behind them a **backdrop** rendered in pixels. Owner
+controls: Admin → Homepage → "Gate (intro panel)" (active toggle, effect
+bloom/none, density, nav items, subscribe). "None" keeps the panel and drops
+the scene.
 
-Nothing is drawn as a picture. Each flower is grown procedurally from a
-seeded RNG, rasterised once off-screen, and read back through a **halftone
-screen**: the ink under each lattice cell becomes one dot's *radius*. The
-dots never move off the lattice, which is what gives the field its printed
-look however dense the flowers get. Three species — a round-petalled cosmos
-sprig, a wide flare with trailing stamens, and a spiky chrysanthemum crown —
-are dealt from a shuffled bag, so a small screen still shows all three and a
-large one repeats them evenly.
+There are **two backdrops**, and the admin does not choose between them — its
+control is on/off. Which room the gate opens on is one line of code:
 
-The garden is the one place in the system that departs from "emphasis
-through contrast, never colour" (see Design intent, above). Tone is still
-carried by dot **size** — that is the halftone and it has not changed —
-but colour rides over it as a second, independent channel, dealt **per
-dot**: one bloom is a mosaic of many inks the way a pixel-art flower is,
-not a flat plate. Where a dot sits in its flower picks *odds* rather than a
-band — hot `ember` golds at the centre, the flower's own `petal` body
-through the middle, `pale` at the burning-out tips, plus rare loud `spark`
-flecks anywhere — and it is the overlap between those odds that reads as
-pixels instead of as a gradient. Each flower is dealt one dominant petal
-ink plus a couple of accents (`mix.bodyBias` keeps the dominant dominant,
-or the three average into grey and the flower stops having a colour at
-all), independently of species, so a repeated species is never a repeated
-palette. Stems and leaves are held out of the deal entirely and only ever
-dither between greens.
+```ts
+// components/gate/effects/index.ts
+export const DEFAULT_GATE_EFFECT = "studio"   // or "bar"
+```
 
-Three things run on their own, no interaction needed:
+Outside production `/?scene=bar` or `/?scene=studio` overrides it for one page
+load, so both can be reviewed without a deploy. Nothing about the choice is
+persisted and the `bloom` value in `packages/contracts` is untouched — it still
+means "the gate has a backdrop", as it always did.
 
-- **Self-drawing** — the garden lays itself down dot by dot, one flower
-  finished before the next begins. Which flower comes next is *farthest
-  first*: whichever plot sits furthest from everything already drawn. A grid
-  order reads as rows and even a plain shuffle lands neighbours back to back;
-  this fills the page in jumps and never does either.
-  Inside a flower the order is structural: stem, then leaves, then the core,
-  then petals unfurling outward one at a time. The newest dots burn bright,
-  the way the needle used to lead the old stitching.
-- **Twinkle** — the sky. Every twinkling dot is dealt its own moment inside
-  the cycle and its own flare length, so no two ever fire together and the
-  field scintillates instead of pulsing. A dot swells, throws a four-point
-  star at its peak, falls back to its printed self, and waits out the rest of
-  the cycle. Roughly one dot in twenty is lit at any moment.
-- **The cycle** — draw, hold, erase, pause, draw again, forever. Erasing is
-  the drawing run backwards: the last dot of the last flower goes first, and
-  a flower is emptied before the one planted before it starts. Both working
-  edges burn — the ink going down and the ink lifting. Each time round deals
-  a **fresh garden**; the rebuild lands during the pause, on an empty screen,
-  where it cannot be seen. `cycle.loop: false` fills once and stays.
+Only the chosen room is downloaded. Each is its own deferred chunk, arriving
+after idle: the bar is 23.9 KB raw / 9.9 KB gzipped, the studio 26.9 KB / 11.2 KB.
 
-The gate takes **exactly one pointer input**: a click on bare ground plants a
-flower, which blooms dot by dot, holds, and wilts away (`bloom/planter.ts` —
-at most three alive, spam-clicks debounced, clicks on the panel or links pass
-through untouched; under reduced motion the flower appears complete instead
-of animating). The canvas itself stays `pointer-events: none` — clicks bubble
-up from the section and are hit-tested in the island — and nothing reacts to
-hover. The twinkle is otherwise the only thing moving once the garden is full.
+### What both rooms are made of
 
-The garden lives **only in the gate** — an experiment that grew sprigs of it
-through the other dark sections was tried and rolled back; the rest of the
-page stays bare black on purpose. The footer's social links, in the same
-spirit of colour, are the platforms' own marks (`chrome/social-icons.tsx`).
+Nothing is loaded as a picture and nothing is drawn flat. Both rooms are **real
+geometry in metres**, rendered in perspective by a **software rasteriser**
+written for this (`gate/pixel/gfx/`): triangles, a z-buffer, a near-plane clip,
+perspective-correct texture coordinates, and flat shading.
 
-The panel is **held clear** of ink, row by row: the garden reads each row's
-box from the DOM and fades its dots out inside it, corners rounded by the
-feather. Row by row rather than one box around the lot, because the widest
-row is the newsletter field while the tallest is a column of five short
-links — one box around both hollows out the whole middle of a phone, while
-rows let flowers grow up the sides of the nav. Add a row and the clearing
-grows with it; nothing here is tuned to a viewport fraction.
+The shading is the trick that makes it pixel art rather than a small 3D render.
+A material is not a colour, it is a **ramp** of palette tones, and the light
+picks a step along it; between two steps the choice is made by a 4×4 ordered
+dither. So a curved surface breaks into the banded, stippled gradients pixel
+art actually uses, and the frame that comes out of the rasteriser is already on
+the palette. A film grain is added and the whole thing is snapped again, then
+stamped onto the gate canvas in exact integer blocks (~480 columns on a
+desktop, ~156 on a phone — about three device pixels to a pixel,
+`gate/pixel/presets.ts`). **No WebGL**, which leaves the page's one shader slot
+to the dithered photographs.
 
-**A garden is always nine or ten flowers**, on a 27-inch monitor and on a
-phone alike. The count is fixed and the *size* is what gives way: the plots
-are chosen farthest-first out of a pool two-and-a-half times their number, and
-the closest pair that comes out of that sets one size ceiling for all of them.
-One ceiling rather than clipping each flower to its neighbours in turn — that
-is what used to leave a runt standing beside a full-grown flower, and a runt
-of an airy species reads as a smudge, not as a small flower. Flowers are also
-planted *off* the panel (`keepClear`), not merely faded out under it, so ten
-flowers means ten you can see rather than eight and two scatters of debris.
+Light falls off with the square of the distance, per light. That is the whole
+reason either picture works: what the lamp is over is the brightest thing in
+the frame, the floor a few steps down, the far wall nearly the gate's own
+black. Emissive materials — a screen, a bulb, an ember, a lit window — are the
+only things the falloff cannot reach.
 
-**Responsive:** the breakpoint comes from the gate's own box, folding height
-in, so a phone held sideways is treated as the short viewport it is rather
-than as a tablet, and an iPad held sideways is still a tablet. Ten flowers
-sharing the screen is most of what holds their size — a third of the shorter
-side on a roomy screen — with `bloomCap` as the second ceiling underneath it:
-usually slack, it is what stops a phone (little room to spread ten flowers
-apart in) from growing them past what `keepClear` can then stand them off the
-panel by. The pitch follows from the count: a flower reads as a drawing at
-somewhere near fifty dots across, so the pitch is a flower's width divided by
-fifty, and it goes *finer* the smaller the screen even though a small
-screen's flowers are smaller too. The dot budget stays where it was — more
-flowers, each of them cheaper. The clearing is quoted for a roomy screen and
-scaled down below it. Mobile browsers fire `resize` as the address bar slides
-away, so a rebuild only happens when the box has actually changed —
-otherwise every scroll would restart the drawing.
+Everything that moves is a pure function of the second within a **28-second
+loop**, with every period dividing 28 (`gate/pixel/loop.ts`). Nothing
+accumulates and nothing is random, so the seam is invisible, a paused tab
+resumes without a jump, and `?t=` renders the same frame every time. The
+camera is four to five keys joined by a periodic cubic spline: a few
+centimetres of drift over the whole loop, never a tour. What the drift is for
+is parallax — near things turn a degree or two against far things and the eye
+believes the depth. Composition per layout is a **lens shift**
+(`gate/pixel/framing.ts` decides how far), never a tilt, so verticals stay
+vertical; a narrow portrait frame additionally takes a step back
+(`forLayout`), because at this lens a phone would otherwise see one object.
 
-Behaviour already wired in: the shop link is visible without scrolling; the
-site header hides until first scroll while a gate is present; the garden is
-replanted fresh on every page load; saveData visitors get bare black,
-reduced-motion visitors get the finished garden drawn in a single frame with
-no twinkle, and weak mobile hardware freezes to that same still after a 2s
-FPS audit; the loop stops when hidden or off-screen and the reveal clock
-pauses with it, so a tab switch never eats the drawing. If bounce climbs, see
-RUNBOOK "Homepage gate hurting conversion".
+Each room declares **the ramps it paints with** (`Backdrop.tones`), and the
+snap lookup is built from those alone. Both draw on one shared swatch table, so
+they look like the same hour of the same night, but a bar pixel can never land
+on a bedroom blue that happens to sit a shade nearer.
 
-### Garden tuning (`gate/bloom/config.ts`)
+### The bar
 
-| Constant | What it changes |
+A bar an hour before closing: a table under a low lamp with two empty bottles,
+an ashtray with a cigarette still going in it, a glass and a packet; behind
+them a chequered floor, panelled walls, an arcade machine playing to nobody and
+a pool table with the balls still on it. One lamp, hung over the table.
+
+**What moves**: the smoke off the cigarette (camera-facing quads, see-through
+by stipple rather than blending), the ember, which flares twice a loop when the
+cigarette is drawn on, the arcade's screen at six frames a second, and the film
+grain at four. The camera sits at the near edge of the table.
+
+### The studio
+
+The corner of a bedroom that is also somebody's painting corner, at night. A
+bed running away to the left under a wall of album covers; a window with rain
+on the glass and a city too far off to read; a record crate with a deck turning
+on it; an easel under a hung lamp with a study half worked-up on the canvas; a
+desk with a palette, a jar of brushes, tubes and a jar of water; plants, a rug,
+a dust sheet, and canvases stood face-in against the wall.
+
+**A brush paints it, with nobody holding it.** It floats, strokes the canvas
+three times, drifts down and right to the desk, dips itself in the palette and
+comes back — one closed circuit per loop, driven by the same spline the camera
+uses (`BRUSH_KEYS` in `studio-room.ts`, fifteen keys of x, y, z and how hard
+the tip is pressed). The press drives both its lean and the wet mark left under
+it. The painting itself never accumulates: a picture that built up over the
+loop would have to reset at the seam, and the reset would be the only thing
+anyone saw.
+
+**Two lights.** A warm lamp hangs over the easel, short-range, and swings a
+couple of degrees over 14 s — the light itself moves with it, so the whole
+corner's shading breathes. The window is the other: cold, wide and weak, enough
+to lift the bed and the far wall off the ground colour and no more. Hue comes
+from the ramps rather than the lights, because a ramp-shaded renderer cannot
+tint a warm surface cool — so the things near the window are painted in blues
+and the things under the lamp in browns, which is how a pixel artist would pick
+the palette anyway.
+
+**What else moves**: rain running down the glass and beading on it, the record
+turning once every 1.75 s, a degree or two of sway in the leaves every 7 s, and
+the grain at four frames a second.
+
+**The left of the frame is pushed into shadow** (`Backdrop.edgeShade`, 0.72 for
+the studio and 0 for the bar). It is a pass over the colour buffer before the
+palette snap: each column is multiplied by a factor rising from about a quarter
+at the left edge to one by 42 % across, resolved by the same ordered dither as
+everything else so it falls off as a stipple rather than a band. It runs
+**only beside a panel** — on a centred phone layout the menu is in the middle
+and darkening the left would be wrong. The composition is built around it: the
+bed and a bare wall are on the menu's side, the album covers start where the
+panel ends, and the working corner is clear of it entirely.
+
+### Two palettes, one switch
+
+`DEFAULT_PALETTE_MODE` in `gate/pixel/palette.ts`:
+
+- **color** (the default) — the ramps: warm oak, dark red panelling, brown
+  glass, green felt, six bright inks the arcade screen is allowed, night blues,
+  bedlinen and painted plaster.
+- **mono** — three tones and nothing else, all from tokens: the ground
+  (`--bloom-bg`), the ink (`--bloom-dot`) and pure white for highlights
+  (`--bloom-glow`), by luminance under the same ordered dither.
+
+### Behaviour and the dev harness
+
+Inherited from the surface, unchanged by either room: never SSR'd, armed only
+after idle, never mounted under saveData (bare black); reduced motion gets one
+still and so does hardware that cannot hold 30 fps for two audits in a row; the
+loop pauses when hidden or off-screen and resumes where it stopped; the canvas
+takes no pointer. If a 2D context cannot be had the gate stays bare black — the
+panel never depends on the backdrop.
+
+Outside production the URL is a harness: `/?scene=bar|studio` picks the room,
+`&gate=mono|color` the palette, `&t=<seconds>` holds the loop at that second,
+and the canvas carries a `data-gate-frame` counter once a real frame has
+landed. Compare `t=27.95` with `t=0.05` to see the seam; in the bar `t=3.9`
+catches the cigarette flaring, in the studio `t=18.8` catches the brush in the
+palette.
+
+### Tuning
+
+| Where | What it changes |
 | --- | --- |
-| `lattice` (3 / 2.5 / 2.2 px) | The halftone pitch per breakpoint — distance between dot centres. Lower is finer and heavier, higher is coarser, more graphic and much cheaper. Read it against `bloomCount`: it is a flower's width divided by the ~50 dots one needs to read as a drawing. The breakpoint comes from the gate's own box (height folded in), not the window. Admin "density" maps low→mobile, high→desktop. |
-| `dotRadius` (0.5) | Dot radius at full ink, as a fraction of the pitch. 0.5 = dots touch in the darkest areas. |
-| `inkGamma` (0.6) | The ink → radius curve. Below 1 fattens mid-tones (contrasty); above 1 thins them (delicate). |
-| `inkFloor` (0.06) / `dotFloorPx` (0.4) | When a cell is too faint to print, and the smallest speck that still prints. |
-| `superSample` (3) | Ink samples per cell, per axis. Raise for smoother tone, lower to build faster. |
-| `plotSize` (250/180/115) | How wide the *candidate* plots are cut. Not the count dial any more — the flowers are chosen out of this pool, so it only sets the texture of the placement: coarse and regimented, or fine and free. |
-| `plotPool` (2.6) | Candidate plots per flower. 1 is the bare grid; above it, the freedom to walk away from the panel and from each other. |
-| `keepClear` (0.42 → 0) | How far a flower's centre must stand off a panel row before it is planted, as a fraction of `bloomCap`, tried in turn until enough plots survive. The last entry is the surrender: a screen whose panel leaves nowhere to stand takes the crowding over an empty garden. |
-| `bloomCap` (0.42/0.38/0.34) | Hard ceiling on a flower, as a fraction of the viewport's shorter side. The second ceiling under the spacing pass below — usually slack, it is what actually binds on a phone, where there is too little room to spread ten flowers wide apart. |
-| `bloomScale` (0.45…1) / `plotJitter` (0.2) / `tilt` (0.3) | How much smaller the shyest flower may be than the largest that fits — wide on purpose, so a garden reads as big and small flowers together rather than one size repeated — how far a flower wanders off its plot centre, and the tilt spread. Nothing grows perfectly upright. |
-| `bloomCount` (9…10) | **How many flowers a cycle plants** — a fixed count, re-rolled each cycle, not a cap. Raise it and every flower shrinks to make room. |
-| `packing.reach` (√½) / `spread` (0.52) | Spacing, and the main size dial now that the count is fixed. The closest pair in the garden sets one size ceiling for all of them. `reach` is the radius the check is made on and must be the box's half-*diagonal*: a flower's longest side is fitted to its size, so its corners stand 1.41x further out than a circle of size/2 accounts for — measuring on that circle is what let flowers clip corners. `spread` is the breathing room on top, as a multiple of that radius; below 1 it does not cause overlap, because the guaranteed-clear distance it is a fraction of is shared between both flowers in a pair, not owned by either. Lower it for a fuller garden, raise it for more air — either way the flowers stay clear of each other. |
-| `palette` (5 roles) | The bouquet a dot's ink is dealt from, grouped by role — see `--bloom-ink-*` in tokens.css and the token-reference table above. Add or remove a name in any role to retint; nothing else needs to change. |
-| `mix.bodyInks` (3) / `bodyBias` (0.62) | How many petal inks a flower is dealt, and how strongly the first of them dominates. Lower the bias for chaotic confetti flowers, raise it toward 1 for near-monochrome ones. Equal odds across three inks average into grey — that is what the bias exists to prevent. |
-| `mix.emberTo` (0.4) / `paleFrom` (0.56) / `body` (1.05) | Where the hot centre fades out, where the pale tips fade in, and the standing weight of the body against both. They deliberately overlap: clean zones read as a gradient, overlapping odds read as pixels. |
-| `mix.spark` (0.05) / `leafDither` (0.3) | Odds any dot comes out a loud `spark` instead, and odds a stem dot takes a different green. `spark: 0` turns the confetti off. |
-| `order` (`scatter`) | Which flower draws next: `scatter` (farthest from everything drawn so far — the artful one), `ground` (bottom up), `diagonal`, `spiral`, `random`. |
-| `clearing.padPx` (10) / `featherPx` (46) | The bare margin held around each measured panel row, and how far the ink takes to come back — which is also the corner radius of the hollow. Both 0 lets flowers grow over the text. |
-| `clearing.fullAtPx` (720) / `minScale` (0.45) | Above this shorter side the margins are quoted in full; below it they shrink toward `minScale`. On a phone the panel already takes most of the screen. |
-| `reveal.dotsPerSecond` (5200) | Drawing speed. Lower is slow and meditative, higher hurried. Tuned against the *current* flower size — bigger flowers and a finer mobile lattice both mean more dots per garden than an older rate was set for. |
-| `reveal.bloomGapMs` (90) / `popMs` (260) / `startDelayMs` (150) | The beat between flowers, how long one dot takes to press itself down, and the pause before anything starts. |
-| `reveal.headGlow` (60) | How many dots at the drawing edge burn bright. |
-| `cycle.loop` (true) / `holdMs` (6000) / `pauseMs` (800) | Whether the garden loops at all, how long the full field holds before it starts to go, and how long the screen stays empty before it is drawn again. |
-| `cycle.eraseDotsPerSecond` (6800) / `eraseGapMs` (60) | How fast it comes apart, and the beat between flowers. Undoing should feel quicker than doing; 0 reuses the drawing rate. |
-| `cycle.replant` (true) | A fresh garden each time round instead of redrawing the same one. |
-| `twinkle.share` (0.6) | Fraction of dots that ever twinkle. 0 turns the sky off. |
-| `twinkle.cycleMs` (13000) / `flashMs` (900) / `jitter` (0.55) | How long before a dot's turn comes round, how long one flare lasts, and the per-dot spread on that length — the spread is what stops any two matching. |
-| `twinkle.swell` / `flare` / `starAt` | Peak size of the dot, size of the star sprite, and how far into a flare the star appears. |
-| `twinkle.slots` (96) | Time buckets used to find the lit dots each frame. Only raise it if the field gets much denser. |
-| `fpsFloor` / `fpsWindowMs` | Mobile watchdog: below this FPS in the first window → freeze to a still. |
-| `dprCap` (2) | Rendering sharpness ceiling (battery guard). The dots are small, so 2 is worth it here. |
-
-### The flowers (`gate/bloom/species.ts`)
-
-A species is a function of a seeded RNG returning closed polygons in art
-units, each carrying the tone it is inked with. Two rules matter if you edit
-them: **array order is growth order** (push a stem before its leaves, a core
-before its petals), and inside a part dots are laid outward from its
-`anchor`. Petal rings take a `rib` — each petal is drawn twice, a dim
-full-width rim then a bright inner stripe — which is the only reason a ring
-of petals halftones into petals rather than one flat disc.
+| `effects/index.ts` `DEFAULT_GATE_EFFECT` | Which room the gate opens on. |
+| `backdrops/<room>.ts` `CAMERA_KEYS` | Where the camera sits and what it looks at, around the loop. `BASE_EYE`/`BASE_TARGET`/`FOV` are the shot; `forLayout` is how a portrait frame steps back and re-aims. |
+| `backdrops/<room>.ts` lights, `SPREAD`, `FOG` | Where each lamp hangs, how fast it falls off, how far a material walks its ramp, and how much the dark at the back of the room eats. The single biggest lever on the mood. |
+| `backdrops/<room>.ts` `TONES` | The ramps this room's snap lookup is built from. Paint with a tone that is not listed and a test fails. |
+| `backdrops/studio.ts` `edgeShade` | How hard the menu side of the frame is pushed into shadow. `0` turns it off, as the bar has it. |
+| `loop.ts` `LOOP_SECONDS`, `<room>.ts` `STILL_SECONDS` | Loop length, and which second the reduced-motion still shows. |
+| `presets.ts` | Per breakpoint: target columns, the pixel cap, render fps. Fewer columns is chunkier and cheaper. |
+| `palette.ts` `SWATCHES` | Every tone, grouped into ramps by name (`w*` oak, `r*` panelling and rug, `a*` glass and lamplight, `c*` paper and porcelain, `f*` felt and leaves, `d*` iron and shadow, `s*` the arcade's inks, `e*` the ember, `b*` night through glass, `l*` bedlinen, `v*` plaster). Two colours must not share a 6-bit lookup cell — there is a test. |
+| `palette.ts` `GRAIN_AMOUNT` | How hard the film grain bites. It only shows where two ramp steps are close, which is why it reads as grain and not as noise. |
+| `backdrops/*-room.ts` | The rooms themselves: the materials at the top, then the geometry. Everything is built from `gfx/mesh.ts` — boxes, swept tubes, subdivided planes. Large flat surfaces are subdivided on purpose, or a lamp cannot pool on them. |
+| `gfx/render.ts` | The rasteriser: how a material's ramp, ambient, spread, stipple, cutout and texture become a pixel, and how several lights add up. |
+| `backdrop.ts` | What a room has to provide, and the whole effect lifecycle around it. A third room is this interface and two files. |
 
 ## Storefront pages — route · purpose · states · hooks
 
@@ -356,7 +362,7 @@ spinners) · **empty** · **error + retry** · **success** · **sold out** ·
 
 | Route | Purpose | States to check | `data-*` hooks |
 | --- | --- | --- | --- |
-| `/` | Home composed of admin-ordered sections | loading skeleton; each section type; gate (flowers drawing themselves in one at a time in scattered order, dots twinkling, the field erasing itself and redrawing, a click on bare ground planting one, black fallback, landscape phone above the fold); scroll reveal | `data-section="gate\|hero\|product_grid\|editorial\|image_banner\|feature_row\|faq\|reviews\|newsletter"` |
+| `/` | Home composed of admin-ordered sections | loading skeleton; each section type; gate (the bar at rest, the cigarette flaring, the seam, black fallback, landscape phone above the fold); scroll reveal | `data-section="gate\|hero\|product_grid\|editorial\|image_banner\|feature_row\|faq\|reviews\|newsletter"` |
 | `/products/varuna-pants` | PDP — 60/40 split ≥1024 (scrolling image stack + sticky buybox), full-bleed gallery on mobile | size selected (white fill); **XXL diagonal strike**; "Only N left" (mono, <5); pre-order notice + MOQ bar; plus-icon accordions; loading | `product-page` `gallery` `buybox` `size-selector` `low-stock` `moq-progress` `preorder-notice` `size-chart` `also-like` `add-to-cart` |
 | `/lookbook` (+`?collection=slug`) | Chrome-free vertical image sequence from the first active collection | frames + mono caption chips; empty (no products); loading | `lookbook` `lookbook-empty` |
 | `/collections` · `/collections/all` · `/collections/drop-01` | Index, virtual all-products, real collection with hero | filters change URL + results; empty (filter to nothing); loading | `collection` `filter-bar` `product-grid` `product-card` |
@@ -386,14 +392,14 @@ Baseline (before the redesign, production build, local): home 78–79 perf
 with CLS 0.52–0.58; PDP 75 with CLS 2.15–2.8 (pre-existing — placeholder
 SVG dimensions); checkout 98–100 (SEO 63 is its deliberate noindex). Worker
 7861 KiB raw / 1622 KiB gzip (limit 10 MiB). After-numbers live in the
-stage-9 report; the gate garden arrives as its own deferred chunk and never
+stage-9 report; the gate's bar arrives as its own deferred chunk and never
 participates in LCP.
 
 ## Screenshot checklist for review
 
 Storefront, at 375px and 1280px unless noted:
 
-- [ ] Home — gate first paint (bare black + panel), a flower mid-draw with the head burning, the full field with the sky twinkling, mid-erase, and the empty screen between cycles
+- [ ] Home — gate first paint (bare black + panel), the studio (`?scene=studio&t=6.6`), the brush in the palette (`t=18.8`), the bar (`?scene=bar&t=6.5`) and its cigarette flaring (`t=3.9`), the seam (`t=27.95` against `t=0.05`), the same in `?gate=mono`, and the phone crop at 390×844
 - [ ] Home — full page below the gate (all section types), reveal mid-scroll
 - [ ] Home — loading skeleton (throttle network)
 - [ ] PDP — default, size selected, XXL struck, "Only N left", desktop scrolling stack with the buy box staying pinned
