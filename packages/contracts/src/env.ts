@@ -39,6 +39,13 @@ export const apiEnvSchema = z
      *  (anti-bot for inventory-hold abuse). Optional in dev, required in
      *  production so the control can never be silently off. */
     TURNSTILE_SECRET_KEY: optionalString,
+    /** Cloudflare Web Analytics — visitors and pageviews for the admin's
+     *  Analytics screen. Cookieless, free, and (the point) never touches the
+     *  database. All three are optional: without them the traffic panels say
+     *  so and every money figure still works. */
+    CF_ACCOUNT_ID: optionalString,
+    CF_ANALYTICS_TOKEN: optionalString,
+    CF_ANALYTICS_SITE_TAG: optionalString,
     STOREFRONT_URL: emptyToUndefined(z.url().optional()).default("http://localhost:3000"),
     ADMIN_URL: emptyToUndefined(z.url().optional()).default("http://localhost:5173"),
     RESERVATION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),

@@ -1,29 +1,8 @@
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare"
 import type { NextConfig } from "next"
 
-const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787").origin
-const cdnOrigin = process.env.NEXT_PUBLIC_CDN_BASE_URL
-  ? new URL(process.env.NEXT_PUBLIC_CDN_BASE_URL).origin
-  : null
-const isDev = process.env.NODE_ENV !== "production"
-
-// Next needs inline scripts for hydration payloads ('unsafe-inline'), and dev
-// mode needs eval for React Refresh. challenges.cloudflare.com is Turnstile.
-const csp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
-  "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob:${cdnOrigin ? ` ${cdnOrigin}` : ""}`,
-  // Slip uploads presign against the R2 S3 endpoint and PUT to it straight
-  // from the browser (PayView), so the bucket host has to be reachable.
-  `connect-src 'self' ${apiOrigin} https://*.r2.cloudflarestorage.com https://challenges.cloudflare.com${isDev ? " ws:" : ""}`,
-  "font-src 'self'",
-  "frame-src https://challenges.cloudflare.com",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join("; ")
-
+// The Content-Security-Policy is per request (a nonce for Next's inline
+// scripts) and is set by src/middleware.ts — see src/lib/csp.ts.
 const nextConfig: NextConfig = {
   async headers() {
     return [
@@ -38,7 +17,6 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: csp },
         ],
       },
     ]
@@ -68,5 +46,12 @@ const nextConfig: NextConfig = {
 
 export default nextConfig
 
-// Enables bindings/ctx emulation while running `next dev`.
-initOpenNextCloudflareForDev()
+/**
+ * Enables bindings/ctx emulation while running `next dev`.
+ *
+ * Persisted into the API's local state rather than our own: in production both
+ * Workers bind the same KV namespace, and the holding flag is written by the
+ * API and read here. Two separate local stores would mean the storefront never
+ * sees the shop being closed — a bug that only shows up in development.
+ */
+initOpenNextCloudflareForDev({ persist: { path: "../api/.wrangler/state/v3" } })

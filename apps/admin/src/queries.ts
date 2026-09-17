@@ -19,6 +19,7 @@ export interface AdminProductRow {
     slug: string
     name: string
     status: "draft" | "active" | "archived"
+    publishAt: string | null
     sellingMode: "preorder" | "stocked"
     priceMinor: number
     currency: string

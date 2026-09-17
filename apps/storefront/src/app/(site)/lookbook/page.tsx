@@ -2,8 +2,9 @@ import type { Metadata } from "next"
 import { type LookbookFrame, LookbookSplit } from "@/components/lookbook/LookbookSplit"
 import { copy } from "@/copy"
 import { fetchCollections, fetchProducts } from "@/lib/api"
+import { brandCase } from "@/lib/seo"
 
-export const metadata: Metadata = { title: "Lookbook" }
+export const metadata: Metadata = { title: brandCase("Lookbook") }
 
 interface Props {
   searchParams: Promise<{ collection?: string }>

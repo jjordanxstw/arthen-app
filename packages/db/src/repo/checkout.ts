@@ -21,6 +21,9 @@ import {
   variants,
 } from "../schema"
 import { claimQuota, nextOrderNumber, releaseExpiredReservations, reserveStock } from "../sql"
+import { getSiteSettings } from "./content"
+import { type DiscountQuote, quoteDiscount, redeemDiscount } from "./discounts"
+import { stamped } from "./orders"
 
 export interface CheckoutItemInput {
   variantId: string
@@ -36,6 +39,8 @@ export interface CreateOrderInput {
   heightCm?: number
   weightKg?: number
   note?: string
+  /** Promo code as typed; validated again inside the transaction. */
+  discountCode?: string
   ttlHours: number
   now?: Date
 }
@@ -69,6 +74,7 @@ interface LoadedVariant {
   productPriceMinor: number
   currency: string
   shippingMinor: number
+  weightGrams: number
   sellingMode: SellingMode
   preorderOpensAt: Date | null
   preorderClosesAt: Date | null
@@ -89,6 +95,7 @@ async function loadVariants(db: DbLike, ids: string[]): Promise<LoadedVariant[]>
       productPriceMinor: products.priceMinor,
       currency: products.currency,
       shippingMinor: products.shippingMinor,
+      weightGrams: variants.weightGrams,
       sellingMode: products.sellingMode,
       preorderOpensAt: products.preorderOpensAt,
       preorderClosesAt: products.preorderClosesAt,
@@ -126,11 +133,16 @@ export async function priceCart(
   db: DbLike,
   items: CheckoutItemInput[],
   now: Date,
+  /** A promo code the shopper typed. Invalid codes throw — see quoteDiscount. */
+  discountCode?: string,
+  /** Only known at checkout; lets the per-customer cap apply. */
+  email?: string,
 ): Promise<{
   lines: PricedLine[]
   sellingMode: SellingMode
   currency: string
   totals: ReturnType<typeof calculateOrderTotal>
+  discount: DiscountQuote | null
 }> {
   const ids = items.map((i) => i.variantId)
   if (new Set(ids).size !== ids.length) {
@@ -168,13 +180,76 @@ export async function priceCart(
 
   const currency = first.unitPrice.currency
   const sellingMode = first.variant.sellingMode
-  // Flat per-order shipping: the highest of the products in the cart.
-  const shippingMinor = Math.max(...lines.map((l) => l.variant.shippingMinor))
-  const totals = calculateOrderTotal({
+  const priced = {
     items: lines.map((l) => ({ unitPrice: l.unitPrice, qty: l.qty })),
-    shipping: money(shippingMinor, currency),
+    shipping: money(0, currency),
+  }
+  const subtotalMinor = calculateOrderTotal(priced).subtotal.amountMinor
+  const shippingMinor = await shippingFor(db, lines, subtotalMinor)
+  priced.shipping = money(shippingMinor, currency)
+
+  // The code is priced against the subtotal this cart actually came to, so a
+  // percentage never drifts from what the shopper was shown.
+  let discount: DiscountQuote | null = null
+  if (discountCode) {
+    const subtotal = calculateOrderTotal(priced).subtotal
+    discount = await quoteDiscount(
+      db,
+      {
+        code: discountCode,
+        subtotalMinor: subtotal.amountMinor,
+        shippingMinor,
+        email: email?.toLowerCase(),
+      },
+      now,
+    )
+  }
+
+  const totals = calculateOrderTotal({
+    ...priced,
+    // Free shipping zeroes the shipping line rather than the subtotal, so the
+    // order still records what postage would have cost.
+    ...(discount?.freeShipping ? { shipping: money(0, currency) } : {}),
+    ...(discount && !discount.freeShipping
+      ? { discount: money(discount.amountMinor, currency) }
+      : {}),
   })
-  return { lines, sellingMode, currency, totals }
+  return { lines, sellingMode, currency, totals, discount }
+}
+
+/**
+ * What postage costs for this cart.
+ *
+ * Three rules, first match wins: free once the subtotal clears the owner's
+ * threshold; a weight tier, if any are set, using the `weight_grams` every
+ * variant has carried since day one; otherwise the per-product flat rate the
+ * shop launched with — the highest across the cart, since it is one parcel.
+ */
+async function shippingFor(
+  db: DbLike,
+  lines: PricedLine[],
+  subtotalMinor: number,
+): Promise<number> {
+  const settings = await getSiteSettings(db)
+  const profile = settings?.shipping ?? {
+    freeOverMinor: null,
+    weightTiers: [],
+    overweightMinor: null,
+  }
+
+  if (profile.freeOverMinor !== null && subtotalMinor >= profile.freeOverMinor) return 0
+
+  if (profile.weightTiers.length > 0) {
+    const grams = lines.reduce((sum, l) => sum + l.variant.weightGrams * l.qty, 0)
+    const tier = [...profile.weightTiers]
+      .sort((a, b) => a.uptoGrams - b.uptoGrams)
+      .find((t) => grams <= t.uptoGrams)
+    if (tier) return tier.priceMinor
+    if (profile.overweightMinor !== null) return profile.overweightMinor
+    // Heavier than every tier and no overweight price: fall through to flat.
+  }
+
+  return Math.max(...lines.map((l) => l.variant.shippingMinor))
 }
 
 /** Picks the snapshot image for a line: colourway-specific first, else primary. */
@@ -215,7 +290,13 @@ export async function createOrder(db: Db, input: CreateOrderInput): Promise<Crea
   const expiresAt = new Date(now.getTime() + input.ttlHours * 3_600_000)
 
   return db.transaction(async (tx) => {
-    const { lines, sellingMode, currency, totals } = await priceCart(tx, input.items, now)
+    const { lines, sellingMode, currency, totals, discount } = await priceCart(
+      tx,
+      input.items,
+      now,
+      input.discountCode,
+      input.email,
+    )
 
     // Inventory-hold protection: a customer identity may only keep a few
     // unpaid orders alive at once.
@@ -263,6 +344,8 @@ export async function createOrder(db: Db, input: CreateOrderInput): Promise<Crea
         phone: input.phone,
         lineId: input.lineId ?? null,
         status: "pending_payment",
+        // The first line of the order's history is the order itself.
+        statusHistory: [{ status: "pending_payment", at: new Date().toISOString() }],
         sellingMode,
         currency,
         subtotalMinor: totals.subtotal.amountMinor,
@@ -279,6 +362,19 @@ export async function createOrder(db: Db, input: CreateOrderInput): Promise<Crea
       .returning({ id: orders.id })
     const orderRow = inserted[0]
     if (!orderRow) throw new AppError("INTERNAL", "Order insert returned no row")
+
+    // Same transaction as the order: a redemption that outlived its order
+    // would slowly exhaust a code nobody actually used.
+    if (discount) {
+      await redeemDiscount(tx, {
+        discountId: discount.discountId,
+        orderId: orderRow.id,
+        email: input.email.toLowerCase(),
+        // What the shopper saved. For a free-shipping code that is the postage
+        // the quote captured — `totals.shipping` is already zero by now.
+        amountMinor: discount.amountMinor,
+      })
+    }
 
     const imageKeys = await snapshotImageKeys(tx, lines)
     await tx.insert(orderItems).values(
@@ -356,7 +452,7 @@ export async function expireDueOrders(db: Db, now: Date = new Date()): Promise<E
     const orderIds = [...new Set(released.map((r) => r.orderId))]
     const expired = await tx
       .update(orders)
-      .set({ status: "expired" })
+      .set(stamped("expired", now))
       .where(and(inArray(orders.id, orderIds), eq(orders.status, "pending_payment")))
       .returning({ id: orders.id })
 
@@ -377,6 +473,22 @@ export async function expireDueOrders(db: Db, now: Date = new Date()): Promise<E
 
     return { releasedReservations: released.length, expiredOrders: expired.length }
   })
+}
+
+/**
+ * The earliest moment any live hold falls due, or null when nothing is held.
+ *
+ * This is the watermark the API caches in KV so the five-minute cron can skip
+ * Postgres entirely on a quiet shop — see `apps/api/src/expiry.ts`. Reading it
+ * costs one index-only scan of `reservations_expiry_idx`.
+ */
+export async function nextReservationExpiry(db: DbLike): Promise<Date | null> {
+  const rows = await db
+    .select({ next: sql<string | null>`min(${reservations.expiresAt})` })
+    .from(reservations)
+    .where(eq(reservations.released, false))
+  const next = rows[0]?.next
+  return next ? new Date(next) : null
 }
 
 /** Orders that will expire within the given window (daily summary). */

@@ -842,6 +842,12 @@
   padding-top: var(--space-6);
   outline: none;
 }
+/* Radix keeps inactive panels in the DOM with `hidden`; a caller's
+   `display: grid` would otherwise win over the attribute and each idle
+   panel would still take its padding as blank space above the active one. */
+.tabs__content[hidden] {
+  display: none;
+}
 /* Segmented variant: a view switch rather than page sections. */
 .tabs__list--segmented {
   display: inline-flex;
@@ -1016,7 +1022,7 @@
 }
 .table th,
 .table td {
-  padding: var(--space-2) var(--space-3);
+  padding: var(--cell-y) var(--cell-x);
   vertical-align: middle;
   text-align: left;
 }
@@ -1184,6 +1190,23 @@
 .toast__desc {
   font-size: var(--text-xs);
   color: var(--color-ink-muted);
+}
+.toast__action {
+  flex: none;
+  align-self: center;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  background: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.toast__action:hover {
+  background: var(--color-bg-hover);
 }
 .toast__close {
   display: inline-flex;
@@ -1695,4 +1718,292 @@
 .cmd__shortcut {
   display: inline-flex;
   gap: var(--space-1);
+}
+
+/* ── charts ────────────────────────────────────────────────────────── */
+
+/* Every mark below takes its colour from a token, so the palette stays in one
+   file and `check-tokens` can see it. Geometry lives in the SVG viewBox. */
+
+.chart {
+  /* A positioned box, so anything absolute inside — the hidden table, the
+     tooltip — is contained here and can never extend the document. */
+  position: relative;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.chart__plot {
+  position: relative;
+  inline-size: 100%;
+  /* A wide, short plot: time reads left-to-right, and a tall one exaggerates
+     ordinary variation into drama. The ratio alone is not enough — on a wide
+     card it resolves to something half the viewport high — so the cap is what
+     actually holds the shape. */
+  aspect-ratio: 16 / 5;
+  max-block-size: var(--space-48);
+}
+.chart__plot svg {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+/* Strokes are in viewBox units and the box is scaled non-uniformly, so
+   vector-effect keeps the stroke width even on screen. */
+.chart__line,
+.chart__axis,
+.chart__crosshair,
+.chart-spark__line {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chart__line {
+  stroke: var(--color-ink);
+  stroke-width: 2;
+}
+/* The comparison series. Lighter and dashed — two encodings, so it survives
+   any colour vision and a black-and-white print. */
+.chart__line--muted {
+  stroke: var(--color-ink-faint);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.chart__area {
+  fill: var(--color-ink);
+  opacity: 0.08;
+}
+.chart__axis {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.chart__crosshair {
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+}
+.chart__dot {
+  fill: var(--color-ink);
+  /* A ring in the surface colour keeps the dot legible on top of the line. */
+  stroke: var(--color-bg);
+  stroke-width: 0.6;
+}
+.chart__dot--muted {
+  fill: var(--color-ink-faint);
+}
+
+.chart__tooltip {
+  position: absolute;
+  bottom: 100%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-soft);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+.chart__tooltip-day {
+  color: var(--color-ink-muted);
+}
+.chart__tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.chart__tooltip-row .num {
+  margin-inline-start: auto;
+}
+/* Identity in the tooltip and the legend is a mark beside the text, never the
+   text itself — labels stay in ink so they keep their contrast. */
+.chart__swatch {
+  inline-size: var(--space-3);
+  block-size: 0;
+  flex: none;
+  border-top: 2px solid var(--color-ink);
+}
+.chart__swatch--muted {
+  border-top-style: dashed;
+  border-top-color: var(--color-ink-faint);
+}
+
+.chart__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.chart__legend {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chart__legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.chart__range {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+.chart__range span + span::before {
+  content: "→";
+  margin-inline-end: var(--space-2);
+}
+
+/* Sparkline: the shape of a trend, at tile size. */
+.chart-spark {
+  inline-size: 100%;
+  block-size: var(--space-8);
+  overflow: visible;
+}
+.chart-spark__line {
+  stroke: var(--color-ink);
+  stroke-width: 2;
+}
+.chart-spark__area {
+  fill: var(--color-ink);
+  opacity: 0.08;
+}
+
+/* ── bar list ─────────────────────────────────────────────────────── */
+
+.bar-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bar-list__row {
+  display: grid;
+  gap: var(--space-1);
+}
+.bar-list__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+}
+.bar-list__label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar-list__meta {
+  color: var(--color-ink-faint);
+  font-size: var(--text-xs);
+}
+.bar-list__value {
+  margin-inline-start: auto;
+  flex: none;
+}
+.bar-list__track,
+.funnel__track {
+  block-size: var(--space-2);
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.bar-list__fill,
+.funnel__fill {
+  block-size: 100%;
+  background: var(--color-ink);
+  /* Rounded at the data end only, anchored to the baseline. */
+  border-radius: var(--radius-full);
+  transition: inline-size 180ms ease-out;
+}
+.bar-list__fill--success {
+  background: var(--color-success);
+}
+.bar-list__fill--warn {
+  background: var(--color-warn);
+}
+.bar-list__fill--danger {
+  background: var(--color-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-list__fill,
+  .funnel__fill {
+    transition: none;
+  }
+}
+
+/* ── funnel ───────────────────────────────────────────────────────── */
+
+.funnel {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.funnel__row {
+  display: grid;
+  gap: var(--space-1);
+}
+.funnel__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+}
+.funnel__drop {
+  font-size: var(--text-xs);
+}
+
+/* ── delta ────────────────────────────────────────────────────────── */
+
+/* Direction is an arrow as well as a colour, so the sign of a change never
+   depends on telling green from red. */
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+}
+.delta--up {
+  color: var(--color-success);
+}
+.delta--down {
+  color: var(--color-danger);
+}
+.delta--flat {
+  color: var(--color-ink-faint);
+}
+
+/* The change indicator rides on the number's baseline, not under it — reading
+   "฿12,400 ↑14%" as one line is the point. */
+.stat__meta {
+  margin-inline-start: var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  vertical-align: baseline;
+}
+/* The sparkline belongs to the tile, so it spans it edge to edge. */
+.stat__plot {
+  margin-block-start: var(--space-2);
+}
+/* A denser KPI row for tiles nested inside a card. */
+.stats--tight {
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
 }

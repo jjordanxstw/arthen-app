@@ -2,7 +2,8 @@ import { z } from "zod"
 import { thaiAddressSchema } from "./address"
 import { productStatusSchema, sellingModeSchema, sizeChartSchema } from "./catalog"
 import { emptyToUndefined, moneySchema, slugSchema, uuidSchema } from "./common"
-import { listingViewSchema, socialLinksSchema } from "./content"
+import { coverSchema, listingViewSchema, socialLinksSchema } from "./content"
+import { notificationViewSchema, refundViewSchema, shippingProfileSchema } from "./ops"
 import { orderItemViewSchema, orderStatusSchema } from "./orders"
 
 // ── Auth ────────────────────────────────────────────────────────────
@@ -32,6 +33,8 @@ export const productUpsertSchema = z.object({
   sizeChart: sizeChartSchema.nullable().default(null),
   preorderOpensAt: z.iso.datetime({ offset: true }).nullable().default(null),
   preorderClosesAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** Go-live moment for an active product; null publishes at once. */
+  publishAt: z.iso.datetime({ offset: true }).nullable().default(null),
   estimatedShipDate: z.iso.date().nullable().default(null),
   minQuantity: z.number().int().positive().nullable().default(null),
   sortOrder: z.number().int().default(0),
@@ -74,7 +77,6 @@ export const productImageUpsertSchema = z.object({
   alt: z.string().min(1).max(300),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
-  blurhash: z.string().nullable().default(null),
   variantColor: emptyToUndefined(z.string().max(40).optional()).nullable().default(null),
 })
 
@@ -111,6 +113,7 @@ export const pageUpsertSchema = z.object({
   title: z.string().min(1).max(160),
   body: z.string().min(1).max(60000), // markdown
   isPublished: z.boolean().default(true),
+  publishAt: z.iso.datetime({ offset: true }).nullable().default(null),
   seoTitle: nullableText(160),
   seoDescription: nullableText(300),
 })
@@ -149,6 +152,8 @@ export const siteSettingsUpdateSchema = z.object({
   dbdBadgeKey: emptyToUndefined(z.string().optional()).nullable().optional(),
   dbdBadgeUrl: emptyToUndefined(z.url().optional()).nullable().optional(),
   listingViews: z.array(listingViewSchema).min(1).max(6).optional(),
+  cover: coverSchema.optional(),
+  shipping: shippingProfileSchema.optional(),
 })
 export type SiteSettingsUpdate = z.infer<typeof siteSettingsUpdateSchema>
 
@@ -235,6 +240,10 @@ export const adminOrderDetailSchema = z.object({
     })
     .nullable(),
   history: z.array(orderEventSchema),
+  refunds: z.array(refundViewSchema),
+  /** Everything refunded so far, so a partial refund form knows its ceiling. */
+  refundedTotal: moneySchema,
+  notifications: z.array(notificationViewSchema),
 })
 export type AdminOrderDetail = z.infer<typeof adminOrderDetailSchema>
 
@@ -250,7 +259,6 @@ export const shipOrderSchema = z.object({
   carrier: z.string().min(1).max(80),
   trackingNumber: z.string().min(1).max(120),
   trackingUrl: emptyToUndefined(z.url().optional()),
-  packedPhotoKey: emptyToUndefined(z.string().optional()),
 })
 
 export const adminNoteSchema = z.object({

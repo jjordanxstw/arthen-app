@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/shared/states"
 import { copy } from "@/copy"
 import { fetchCollection, fetchCollections, fetchProducts } from "@/lib/api"
 import { currentListingView, listingViews } from "@/lib/listing"
+import { brandCase } from "@/lib/seo"
 import { getSite } from "@/lib/site"
 
 interface Props {
@@ -27,12 +28,12 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  if (slug === "all") return { title: copy.collections.all }
+  if (slug === "all") return { title: brandCase(copy.collections.all) }
   const collection = await fetchCollection(slug)
   // Thrown here (before streaming starts) so the response is a real 404.
   if (!collection) notFound()
   return {
-    title: collection.seo.title ?? collection.name,
+    title: brandCase(collection.seo.title ?? collection.name),
     description: collection.seo.description ?? collection.description ?? undefined,
   }
 }

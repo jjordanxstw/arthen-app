@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { apiEnvSchema, parseEnv } from "../src/env"
 import {
   checkoutRequestSchema,
-  homeSectionUpsertSchema,
+  coverSchema,
   productListQuerySchema,
   sizeChartSchema,
 } from "../src/index"
@@ -41,28 +41,30 @@ describe("product list facets", () => {
   })
 })
 
-describe("home section schemas", () => {
-  it("accepts a valid hero section", () => {
-    const parsed = homeSectionUpsertSchema.parse({
-      type: "hero",
-      content: {
-        imageKey: "content/hero.jpg",
-        heading: "Drop 01",
-        ctaLabel: "Shop",
-        ctaHref: "/products/x",
-      },
-      isActive: true,
+describe("cover", () => {
+  it("fills in every default, so an unconfigured shop still opens on a menu", () => {
+    expect(coverSchema.parse({})).toEqual({
+      effect: "bloom",
+      showSubscribe: true,
+      navItems: ["shop", "lookbook", "shipping", "contact"],
+      density: "auto",
     })
-    expect(parsed.type).toBe("hero")
   })
 
-  it("rejects content that does not match the section type", () => {
-    const result = homeSectionUpsertSchema.safeParse({
-      type: "hero",
-      content: { items: ["not a hero"] },
-      isActive: true,
-    })
-    expect(result.success).toBe(false)
+  it("keeps what the owner set", () => {
+    const parsed = coverSchema.parse({ effect: "none", showSubscribe: false, navItems: ["shop"] })
+    expect(parsed.effect).toBe("none")
+    expect(parsed.showSubscribe).toBe(false)
+    expect(parsed.navItems).toEqual(["shop"])
+  })
+
+  it("rejects an unknown effect rather than silently drawing a room", () => {
+    expect(coverSchema.safeParse({ effect: "cloth" }).success).toBe(false)
+  })
+
+  it("caps the menu — the cover is one screen with no scroll", () => {
+    const tooMany = Array.from({ length: 9 }, (_, i) => `item-${i}`)
+    expect(coverSchema.safeParse({ navItems: tooMany }).success).toBe(false)
   })
 })
 

@@ -47,7 +47,9 @@ export const product = {
   priceMinor: 269000,
   shippingMinor: 5000,
   minQuantity: 40,
-  seoTitle: "Varuna Pants — wide-leg heavyweight twill trouser | ARTHEN",
+  // Blank is the ordinary case: the title template already sets the tab to
+  // "Varuna Pants — ARTHEN". A value here replaces the NAME, never the suffix.
+  seoTitle: null,
   seoDescription:
     "Wide-leg trouser in 340gsm brushed cotton twill, cut and sewn in Bangkok. Pre-order — made to order in one batch.",
   sizeChart: {
@@ -97,53 +99,29 @@ export const collection = {
     "The first ARTHEN release: one trouser, made properly. Pre-order runs while the batch is open; production starts the day it closes.",
   heroKey: "content/collection-drop-01.svg",
   releasedAt: "2026-08-01",
-  seoTitle: "Drop 01 — ARTHEN",
+  seoTitle: null,
   seoDescription: "ARTHEN Drop 01 pre-order: the Varuna wide-leg twill trouser, made in Bangkok.",
 }
 
+/**
+ * The homepage, which is one screen and nothing else.
+ *
+ * This used to be `homeContent`, a fixture per home-section type — hero,
+ * marquee, editorial, image banner, feature row, newsletter and the rest. Only
+ * the gate was ever inserted, and only the gate was ever rendered, so the other
+ * nine went with the builder.
+ *
+ * `effect: "bloom"` arms the halftone garden; the storefront drops to bare
+ * black on its own under saveData, and draws one still frame under reduced
+ * motion.
+ */
 export const homeContent = {
-  // Full-viewport intro panel, first thing on the page. `effect: "bloom"`
-  // arms the halftone garden; the storefront drops to bare black on its own
-  // under saveData, and draws the garden in one frame under reduced motion.
-  gate: {
-    effect: "bloom",
+  cover: {
+    effect: "bloom" as const,
     showSubscribe: true,
     navItems: ["shop", "lookbook", "shipping", "contact", "retail stores", "the story"],
-    density: "auto",
+    density: "auto" as const,
   },
-  hero: {
-    imageKey: "content/hero-01.svg",
-    heading: "Drop 01 — the Varuna Pants",
-    subheading:
-      "One silhouette, milled, cut and sewn in Bangkok. Pre-order while the batch is open.",
-    ctaLabel: "Shop the drop",
-    ctaHref: "/products/varuna-pants",
-  },
-  featureRow: {
-    items: [
-      { icon: "quality", label: "Made in Bangkok", description: "Small-batch, sewn by hand" },
-      { icon: "shipping", label: "Tracked shipping", description: "Nationwide in 1–2 days" },
-      { icon: "secure", label: "PromptPay checkout", description: "Scan, transfer, done" },
-      { icon: "chat", label: "Real support", description: "LINE us about fit any time" },
-    ],
-  },
-  editorial: {
-    heading: "Made to order, on purpose",
-    body: "We only mill fabric for the pieces you order. It means a short wait — and zero landfill batches. Every pre-order is confirmed by hand, cut in one production run, and shipped with its own tracking. If the drop does not reach its minimum, every order is refunded in full. That is the deal, in plain words.",
-    ctaLabel: "Read how pre-orders work",
-    ctaHref: "/pages/pre-order-policy",
-  },
-  imageBanner: {
-    imageKey: "content/banner-01.svg",
-    caption: "The workshop, Charoen Krung — where every Varuna is sewn",
-  },
-  newsletter: {
-    heading: "Get the next drop first",
-    subheading: "One email per drop. Sizing reminders, nothing else.",
-  },
-  faqTitle: "Questions, answered",
-  reviewsTitle: "Worn and reviewed",
-  gridTitle: "The drop",
 }
 
 export const faqs = [
@@ -461,16 +439,10 @@ ARTHEN, Bangkok, Thailand — hello@arthen.example · LINE @arthen`,
 ]
 
 /** 30 varied waitlist rows; XXL-heavy because the size sold out. */
-export const waitlistSeed = Array.from({ length: 30 }, (_, i) => {
-  const sizes = ["S", "M", "L", "XL", "XXL", "XXL", "M", "L", "XXL", "XL"]
-  const sources = ["instagram", "tiktok", "friend", "line", null]
-  const size = sizes[i % sizes.length] ?? "M"
+export const subscriberSeed = Array.from({ length: 30 }, (_, i) => {
+  const sources = ["cover", "instagram", "tiktok", "friend", null]
   return {
-    email: `waitlist-${String(i + 1).padStart(2, "0")}@example.com`,
-    interestedSize: size,
-    lineId: i % 3 === 0 ? `line_user_${i + 1}` : null,
-    heightCm: 158 + ((i * 7) % 35),
-    weightKg: 48 + ((i * 5) % 45),
+    email: `subscriber-${String(i + 1).padStart(2, "0")}@example.com`,
     source: sources[i % sources.length],
   }
 })

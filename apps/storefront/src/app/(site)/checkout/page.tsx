@@ -1,6 +1,6 @@
 "use client"
 
-import type { QuoteResponse } from "@arthen/contracts"
+import type { DiscountQuoteResponse, QuoteResponse } from "@arthen/contracts"
 import { checkoutRequestSchema } from "@arthen/contracts"
 import { money } from "@arthen/core"
 import { Button, Field, Input, Textarea } from "@arthen/ui"
@@ -11,7 +11,7 @@ import { useCart } from "@/components/cart/CartProvider"
 import { TURNSTILE_ENABLED, TurnstileWidget } from "@/components/checkout/TurnstileWidget"
 import { EmptyState } from "@/components/shared/states"
 import { copy } from "@/copy"
-import { ApiError, requestQuote, submitCheckout } from "@/lib/client-api"
+import { ApiError, requestDiscount, requestQuote, submitCheckout } from "@/lib/client-api"
 import { price } from "@/lib/format"
 
 type FieldKey =
@@ -59,6 +59,25 @@ export default function CheckoutPage() {
   const [submitState, setSubmitState] = useState<"idle" | "busy">("idle")
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  // A promo code is priced by the API against this exact cart and checked
+  // again at checkout; the shopper only ever sees the server's number.
+  const [code, setCode] = useState("")
+  const [discount, setDiscount] = useState<DiscountQuoteResponse | null>(null)
+  const [codeState, setCodeState] = useState<"idle" | "busy" | "error">("idle")
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const applyCode = async () => {
+    if (!code.trim()) return
+    setCodeState("busy")
+    setCodeError(null)
+    try {
+      setDiscount(await requestDiscount(items, code.trim()))
+      setCodeState("idle")
+    } catch (error) {
+      setDiscount(null)
+      setCodeState("error")
+      setCodeError(error instanceof ApiError ? error.message : copy.checkout.discountInvalid)
+    }
+  }
 
   const items = useMemo(
     () => cart.items.map((item) => ({ variantId: item.variantId, qty: item.qty })),
@@ -123,6 +142,7 @@ export default function CheckoutPage() {
       heightCm: form.heightCm ? Number(form.heightCm) : undefined,
       weightKg: form.weightKg ? Number(form.weightKg) : undefined,
       note: form.note,
+      discountCode: discount?.code,
       turnstileToken: turnstileToken ?? undefined,
     })
     if (!payload.success) {
@@ -347,13 +367,61 @@ export default function CheckoutPage() {
             </div>
             <div className="sf-summary-row">
               <dt>{copy.cart.shipping}</dt>
-              <dd>{quote ? price(quote.shipping) : "—"}</dd>
+              <dd>{discount ? price(discount.shipping) : quote ? price(quote.shipping) : "—"}</dd>
             </div>
+            {discount && !discount.freeShipping ? (
+              <div className="sf-summary-row">
+                <dt>
+                  {copy.checkout.discountRow} <span className="sf-mono">{discount.code}</span>
+                </dt>
+                <dd>−{price(discount.discount)}</dd>
+              </div>
+            ) : null}
             <div className="sf-summary-row sf-summary-row--total">
               <dt>{copy.cart.total}</dt>
-              <dd>{quote ? price(quote.total) : "—"}</dd>
+              <dd>{discount ? price(discount.total) : quote ? price(quote.total) : "—"}</dd>
             </div>
           </dl>
+
+          <div className="sf-discount" data-hook="discount">
+            <label className="ui-visually-hidden" htmlFor="discount-code">
+              {copy.checkout.discountCode}
+            </label>
+            <div className="sf-newsletter-row">
+              <input
+                id="discount-code"
+                className="sf-newsletter-input"
+                placeholder={copy.checkout.discountCode}
+                value={code}
+                autoCapitalize="characters"
+                autoComplete="off"
+                onChange={(event) => {
+                  setCode(event.target.value.toUpperCase())
+                  if (discount) setDiscount(null)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault()
+                    void applyCode()
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="sf-newsletter-go"
+                aria-label={copy.checkout.applyCode}
+                disabled={codeState === "busy" || !code.trim()}
+                onClick={() => void applyCode()}
+              >
+                {discount ? copy.checkout.codeApplied : copy.checkout.applyCode}
+              </button>
+            </div>
+            {codeError ? (
+              <p className="sf-form-error" role="alert">
+                {codeError}
+              </p>
+            ) : null}
+          </div>
         </section>
 
         <p className="sf-checkout-terms" data-hook="preorder-terms">

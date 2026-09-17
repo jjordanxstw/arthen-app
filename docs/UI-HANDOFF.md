@@ -134,9 +134,11 @@ any redesign:
   rather than sticky — a sticky header reserves its row even while
   invisible, and that band would crop the backdrop. It materialises over the
   flowers once `data-scrolled` lands and vanishes again at the top.
-- **The wall label** (`chrome/WallLabel.tsx`) is how a page arrives: title,
-  a sentence, then the facts on one mono rule. Galleries and the text
-  pages use it, and any new destination should.
+- **The page head** is how a page arrives: a title (`.sf-page-title`),
+  then a sentence (`.sf-page-intro`), set directly in each page. There is
+  no component for it any more — the one there was went unused once every
+  page wrote its own — and any new destination should use the same two
+  classes rather than bring one back.
 
 The room row, the open-room marker and the cover rule all come from
 `lib/rooms.ts` — three pure functions with tests in `test/rooms.test.ts`.

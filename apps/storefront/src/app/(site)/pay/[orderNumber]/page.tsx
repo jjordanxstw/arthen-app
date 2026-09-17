@@ -4,6 +4,7 @@ import Form from "next/form"
 import { PayView } from "@/components/pay/PayView"
 import { copy } from "@/copy"
 import { fetchPaymentView } from "@/lib/api"
+import { brandCase } from "@/lib/seo"
 
 interface Props {
   params: Promise<{ orderNumber: string }>
@@ -12,7 +13,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { orderNumber } = await params
-  return { title: `Pay ${orderNumber}`, robots: { index: false } }
+  return { title: `${brandCase("Pay")} ${orderNumber}`, robots: { index: false } }
 }
 
 /**
