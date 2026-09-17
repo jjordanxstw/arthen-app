@@ -80,9 +80,11 @@ export function ReviewsScreen() {
         ...input.changes,
       }),
     // The row the write returned, put straight into the list — not a
-    // refetch. In production the database sits behind Hyperdrive, whose query
-    // cache can answer a reread with the pre-update row for up to a minute, so
-    // invalidating here made the switch flick back to where it had been.
+    // refetch. A switch should settle where it was put without a round trip,
+    // and this is the screen that found the stale-read bug: production reads
+    // went through Hyperdrive's SQL cache, which answered the reread with the
+    // pre-update row and flicked the switch back. That cache is off now, but
+    // taking the row the write already handed us is still the better answer.
     onSuccess: (row) => {
       toast(copy.common.saved)
       queryClient.setQueryData<{ items: ReviewRow[] }>(["admin-reviews"], (current) =>

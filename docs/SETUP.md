@@ -102,6 +102,19 @@ bucket**, so anything private must live in a bucket that has no domain:
 2. Name `arthen-db`, paste the **pooled** Neon string from §5.2. Create.
 3. Copy the **Configuration ID** → `apps/api/wrangler.toml` →
    `[[env.production.hyperdrive]]` → `REPLACE_HYPERDRIVE_ID`.
+4. **Turn the SQL cache off** — required, not a preference:
+
+   ```bash
+   cd apps/api && pnpm exec wrangler hyperdrive update <config-id> --caching-disabled
+   ```
+
+   Hyperdrive caches read results for 60s by default. The admin writes and then
+   rereads, so that cache hands back the row as it was and the save looks lost —
+   a switch flicks back, a settings field reverts. It buys little here: the
+   storefront's own revalidate windows (`apps/storefront/src/lib/api.ts`) already
+   absorb the public reads that would repeat. Re-run this whenever the
+   configuration is recreated; `wrangler hyperdrive get <config-id>` should
+   report `"caching": { "disabled": true }`.
 
 ## §7 LINE Official Account + Messaging API
 
