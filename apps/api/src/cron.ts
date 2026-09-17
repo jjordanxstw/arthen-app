@@ -1,7 +1,15 @@
 import { backupFailedAdmin, dailySummaryAdmin } from "@arthen/core"
-import { countExpiringSoon, dailySummaryData, expireDueOrders, exportAllTables } from "@arthen/db"
+import {
+  countExpiringSoon,
+  dailySummaryData,
+  expireDueOrders,
+  exportAllTables,
+  nextReservationExpiry,
+  rebuildDailyMetrics,
+} from "@arthen/db"
 import type { Deps } from "./app"
 import type { Bindings } from "./env"
+import { isDue, readWatermark, writeWatermark } from "./expiry"
 import { gzip } from "./r2"
 
 const bangkokDateLabel = (d: Date): string =>
@@ -12,9 +20,28 @@ const bangkokDateLabel = (d: Date): string =>
     year: "numeric",
   }).format(d)
 
-/** Every 5 minutes: release expired holds. Idempotent by construction. */
-export async function runExpiry(deps: Deps): Promise<void> {
+/**
+ * Every 5 minutes: release expired holds. Idempotent by construction.
+ *
+ * Consults the KV watermark first (see `expiry.ts`). On a shop with nothing
+ * held that check answers from KV alone, so Postgres is never woken and the
+ * Neon compute is free to suspend.
+ */
+export async function runExpiry(deps: Deps, kv: KVNamespace): Promise<void> {
+  const now = new Date()
+  if (!isDue(await readWatermark(kv), now)) return
+  await sweepExpiry(deps, kv)
+}
+
+/**
+ * The unconditional pass: expire what is due, then record the next due moment.
+ * Called by `runExpiry` once the watermark says something is due, and once a
+ * day from the summary cron — which already has the database awake — so a lost
+ * KV write can never strand a hold for longer than a day.
+ */
+export async function sweepExpiry(deps: Deps, kv: KVNamespace): Promise<void> {
   const result = await expireDueOrders(deps.db)
+  await writeWatermark(kv, await nextReservationExpiry(deps.db))
   if (result.expiredOrders > 0) {
     console.log(
       `cron expiry: released ${result.releasedReservations} reservations, expired ${result.expiredOrders} orders`,
@@ -23,8 +50,14 @@ export async function runExpiry(deps: Deps): Promise<void> {
 }
 
 /** 02:00 ICT: the owner's daily digest on LINE. */
-export async function runDailySummary(deps: Deps): Promise<void> {
+export async function runDailySummary(deps: Deps, kv: KVNamespace): Promise<void> {
   const now = new Date()
+  // The database is awake for the digest anyway, so this is the cheapest place
+  // to re-derive the watermark and heal any KV write the cron may have lost.
+  await sweepExpiry(deps, kv)
+  // The rollup that keeps a twelve-month chart off the orders table. Free
+  // here: this cron already woke the database for the digest below.
+  await rebuildDailyMetrics(deps.db, now)
   const { perSize, proofsPending } = await dailySummaryData(deps.db, now)
   const expiringSoon = await countExpiringSoon(deps.db, now, 6)
   const totalClaimed = perSize.reduce((acc, row) => acc + row.claimed, 0)
@@ -77,16 +110,16 @@ export async function runBackup(deps: Deps, bindings: Bindings): Promise<void> {
 export async function runScheduled(cron: string, deps: Deps, bindings: Bindings): Promise<void> {
   switch (cron) {
     case "*/5 * * * *":
-      await runExpiry(deps)
+      await runExpiry(deps, bindings.KV)
       break
     case "0 19 * * *":
-      await runDailySummary(deps)
+      await runDailySummary(deps, bindings.KV)
       break
     case "0 20 * * *":
       await runBackup(deps, bindings)
       break
     default:
       // Manual trigger (wrangler dev --test-scheduled): run the expiry pass.
-      await runExpiry(deps)
+      await runExpiry(deps, bindings.KV)
   }
 }

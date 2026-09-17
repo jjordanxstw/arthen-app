@@ -135,3 +135,15 @@ export const requireAdmin: MiddlewareHandler<AuthedEnv> = async (c, next) => {
   c.set("adminUser", { id: session.user.id, email: session.user.email, role })
   await next()
 }
+
+/**
+ * Owner-only. Staff management is the one place the two roles differ: an admin
+ * can run the shop, only an owner can decide who else can. Mount after
+ * `requireAdmin`, which has already put `adminUser` on the context.
+ */
+export const requireOwner: MiddlewareHandler<AuthedEnv> = async (c, next) => {
+  if (c.get("adminUser").role !== "owner") {
+    throw new AppError("FORBIDDEN", "Only an owner can manage staff")
+  }
+  await next()
+}

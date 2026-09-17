@@ -212,25 +212,45 @@ const Pixels = ({ size = 16, children, ...rest }: IconProps & { children: ReactN
   </svg>
 )
 
-/** One bar, low in the cell: the window folded down to its title. */
-export const IconWindowMinimise = (p: IconProps) => (
+/** The one hue these three carry — the gate's blood, taken up to a signal red
+    so it holds on a white caption bar. One or two cells each, never more: the
+    colour is a mark on the drawing, not the drawing. */
+const SIGNAL = "var(--color-signal)"
+
+/** A moon going down behind the sill: the window rolled up to its own name.
+    The speck in the hollow is the one lit thing left when the room is dark. */
+export const IconWindowFold = (p: IconProps) => (
   <Pixels {...p}>
-    <path d="M1 6h6v1H1z" />
+    <path d="M2 1h3v1H2zM1 2h2v4H1zM2 6h3v1H2z" />
+    <path fill={SIGNAL} d="M5 2h1v1H5z" />
   </Pixels>
 )
 
-/** A window seen from outside — a caption bar twice the weight of its sides,
-    which is what tells this glyph apart from a plain square at 16px. */
-export const IconWindowMaximise = (p: IconProps) => (
+/** The same moon full again — the window unrolled. */
+export const IconWindowUnfold = (p: IconProps) => (
   <Pixels {...p}>
-    <path fillRule="evenodd" d="M1 1h6v6H1zm1 2v3h4V3z" />
+    <path d="M2 1h4v1H2zM1 2h6v4H1zM2 6h4v1H2z" />
+    <path fill={SIGNAL} d="M6 1h1v1H6z" />
   </Pixels>
 )
 
-/** A cross stepped cell by cell, two cells wide where the arms meet. */
+/** A doorway with blood on its threshold — the temple's own way through, and
+    the control that opens the whole floor plan. */
+export const IconWindowDoor = (p: IconProps) => (
+  <Pixels {...p}>
+    <path d="M3 0h2v1H3zM2 1h4v1H2zM1 2h2v1H1zM5 2h2v1H5zM1 3h1v4H1zM6 3h1v4H6z" />
+    <path fill={SIGNAL} d="M1 7h6v1H1z" />
+  </Pixels>
+)
+
+/** A cross stepped cell by cell, two cells wide where the arms meet — and the
+    only glyph drawn wholly in the signal: it is the one that leaves. */
 export const IconWindowClose = (p: IconProps) => (
   <Pixels {...p}>
-    <path d="M1 1h1v1H1zM6 1h1v1H6zM2 2h1v1H2zM5 2h1v1H5zM3 3h2v2H3zM2 5h1v1H2zM5 5h1v1H5zM1 6h1v1H1zM6 6h1v1H6z" />
+    <path
+      fill={SIGNAL}
+      d="M1 1h1v1H1zM6 1h1v1H6zM2 2h1v1H2zM5 2h1v1H5zM3 3h2v2H3zM2 5h1v1H2zM5 5h1v1H5zM1 6h1v1H1zM6 6h1v1H6z"
+    />
   </Pixels>
 )
 

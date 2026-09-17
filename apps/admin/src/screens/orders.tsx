@@ -2,7 +2,7 @@ import type { AdminOrderDetail, AdminOrderRow } from "@arthen/contracts"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
-import { Download, ExternalLink, Search, Truck, X } from "lucide-react"
+import { Download, ExternalLink, Plus, Search, Truck, X } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 import {
   Badge,
@@ -31,6 +31,13 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { api, downloadCsv, fetchBlobUrl } from "@/lib/api"
 import { formatDateTime, price } from "@/lib/format"
 import type { OrdersSearch } from "@/router"
+import {
+  BulkBar,
+  NewOrderDialog,
+  NotificationsSection,
+  RefundSection,
+  SavedViews,
+} from "./orders-ops"
 
 const STATUSES = [
   "pending_payment",
@@ -150,6 +157,9 @@ export function OrdersScreen() {
     queryFn: () => api.get<OrderList>(`/v1/admin/orders?${params}`),
   })
   const hasFilters = Boolean(search.status || search.q || search.from || search.to)
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [creating, setCreating] = useState(false)
+  const queryClient = useQueryClient()
 
   return (
     <div className="screen" data-hook="orders">
@@ -157,14 +167,28 @@ export function OrdersScreen() {
         title={copy.orders.title}
         description={copy.orders.subtitle}
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => downloadCsv("/v1/admin/export/orders.csv", "orders.csv")}
-          >
-            <Download />
-            {copy.common.exportCsv}
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => downloadCsv("/v1/admin/export/orders.csv", "orders.csv")}
+            >
+              <Download />
+              {copy.common.exportCsv}
+            </Button>
+            <Button onClick={() => setCreating(true)}>
+              <Plus />
+              {copy.orders.newOrder}
+            </Button>
+          </>
         }
+      />
+
+      <SavedViews
+        current={{ status: search.status, q: search.q, from: search.from, to: search.to }}
+        onApply={(view) => {
+          setQ(view.q ?? "")
+          navigate({ search: { page: 1, ...view } })
+        }}
       />
 
       <div className="filters">
@@ -213,10 +237,22 @@ export function OrdersScreen() {
       <QueryView query={orders} skeleton={<TableSkeleton rows={8} columns={7} />}>
         {(data) => (
           <>
+            <BulkBar
+              selected={selected}
+              rows={data.items}
+              onClear={() => setSelected(new Set())}
+              onChanged={() => {
+                queryClient.invalidateQueries({ queryKey: ["orders"] })
+                queryClient.invalidateQueries({ queryKey: ["stats"] })
+              }}
+            />
             <DataTable
               columns={COLUMNS}
               data={data.items}
               getRowId={(order) => order.id}
+              selected={selected}
+              onSelectedChange={setSelected}
+              selectLabel={copy.orders.number}
               onRowClick={(order) => navigate({ search: (c) => ({ ...c, selected: order.id }) })}
               emptyMessage={hasFilters ? copy.orders.noMatches : copy.common.emptyTable}
             />
@@ -229,6 +265,16 @@ export function OrdersScreen() {
           </>
         )}
       </QueryView>
+
+      {creating ? (
+        <NewOrderDialog
+          onClose={() => setCreating(false)}
+          onCreated={() => {
+            queryClient.invalidateQueries({ queryKey: ["orders"] })
+            queryClient.invalidateQueries({ queryKey: ["stats"] })
+          }}
+        />
+      ) : null}
 
       <OrderSheet
         orderId={search.selected ?? null}
@@ -425,7 +471,9 @@ function OrderDetail({ order, onChanged }: { order: AdminOrderDetail; onChanged:
         </address>
       </Section>
 
+      <RefundSection order={order} onChanged={onChanged} />
       <NoteSection order={order} onChanged={onChanged} />
+      <NotificationsSection order={order} onChanged={onChanged} />
 
       <Section title={copy.orders.history}>
         <ol className="timeline">

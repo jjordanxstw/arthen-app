@@ -527,11 +527,16 @@ a {
    the line the frame is drawn in — a caption bar set into a window, rather
    than a white band laid across one. It is taken as a margin inside the row,
    not added to it, so the chrome's height is unchanged. */
+/* A grid of two tracks rather than a flex row with space-between: the name's
+   track is minmax(0, 1fr), which is the one construction every engine agrees
+   cannot grow past the room left over. Flex got this wrong on iOS — the name
+   kept its whole max-content width there and pushed the last control out
+   through the side of the slab. */
 .sf-titlebar {
   min-inline-size: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
-  justify-content: space-between;
   margin-block-start: var(--slab-border);
   margin-inline: var(--slab-border);
 }
@@ -550,18 +555,47 @@ a {
 .sf-titlebar-name {
   display: flex;
   align-items: center;
+  gap: var(--space-3);
   min-inline-size: 0;
   padding-inline: calc(var(--slab-pad) - var(--slab-border));
-  font-size: var(--text-2xs);
-  line-height: var(--leading-none);
-  text-transform: none;
-  letter-spacing: 1px;
-  text-shadow: 1px 0 0 currentColor;
   color: var(--color-ink-inverse);
   /* The name is what gives when the glass is narrow; the controls never do. */
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+/* The rest of the caption bar, planted — see FlowerRule. It takes the slack
+   the name leaves and stands exactly as tall as the wordmark, so the two read
+   as one line of type rather than a picture beside a word. Held back from full
+   ink: a caption bar's rule is quieter than the name it follows. */
+.sf-titlebar-rule {
+  flex: 1;
+  min-inline-size: 0;
+  /* Seventeen rows at a pixel each — a little taller than the wordmark, which
+     is what lets the rose be a rose rather than a box. */
+  block-size: calc(var(--titlebar-mark-height) + var(--space-1));
+  /* Half ink, all of it: the ornament is a line drawing, so it is the shapes
+     that have to carry it and not the weight. Full black would put a second
+     black band across the one white surface in the chrome. */
+  color: color-mix(in oklch, currentColor 50%, transparent);
+}
+/* On a phone the bar is the mark and the three controls, and there is no
+   slack left to plant. */
+@media (max-width: 639px) {
+  .sf-titlebar-rule {
+    display: none;
+  }
+}
+/* The wordmark is black on transparency, which is what the plate under it
+   wants — this bar is the one white surface in the chrome. It is set at a
+   height rather than a width, the way a piece of type is, and it may shrink
+   with the bar but never grow past it: on a 320-wide phone the caption bar is
+   barely wider than the three controls at its end. */
+.sf-titlebar-mark {
+  display: block;
+  block-size: var(--titlebar-mark-height);
+  inline-size: auto;
+  max-inline-size: 100%;
+  object-fit: contain;
+  object-position: left center;
 }
 /* Three square cells at the end of the bar — minimise, maximise, close. They
    read as a window's controls because they are square, because they are last,
@@ -578,18 +612,26 @@ a {
   display: flex;
   flex: none;
 }
+/* A square cell, spelled out as a length. The obvious construction — full
+   height plus aspect-ratio: 1 — asks for a percentage block-size against a
+   parent of indefinite height, which WebKit resolves as auto: the controls
+   came out content-sized on iOS, the name took the slack, and the cross ended
+   up outside the frame. --titlebar-control is the same figure the bar is
+   tall, so nothing about the drawing changes. */
 .sf-titlebar-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  block-size: 100%;
-  aspect-ratio: 1;
+  inline-size: var(--titlebar-control);
+  block-size: var(--titlebar-control);
   padding: 0;
   border: 0;
   border-inline-start: var(--slab-border) solid var(--color-ink-inverse);
   background: none;
   color: var(--color-ink-inverse);
+  /* The last of the three is an anchor, not a button: it leaves. */
+  text-decoration: none;
   cursor: pointer;
 }
 /* The plate is simply on, the way the menu rows answer — and the pair is taken
@@ -598,6 +640,17 @@ a {
 .sf-titlebar-button:focus-visible {
   background: var(--color-ink-inverse);
   color: var(--color-bg-inverse);
+}
+/* The one that leaves lights up in the gate's own red instead — and the glyph
+   inside it, which is drawn in that same red, is re-pointed at the plate's ink
+   so it does not disappear into its own background. The plate is painted from
+   --color-signal-plate rather than from --color-signal for exactly that
+   reason: a custom property redefined in the rule that also reads it resolves
+   against its new value, and the plate would come out white. */
+.sf-titlebar-button--close:hover,
+.sf-titlebar-button--close:focus-visible {
+  background: var(--color-signal-plate);
+  --color-signal: var(--color-signal-ink);
 }
 
 /* ── the two slabs ────────────────────────────────────────────────
@@ -631,6 +684,9 @@ a {
 }
 
 .sf-masthead {
+  /* The plate is the one that carries the ground the mark was photographed
+     on, so the grain needs somewhere to land. */
+  position: relative;
   /* It hugs the mark and gives nothing up until the row genuinely runs out —
      and then it is the first thing that gives, because on a 320-wide phone
      something has to and everything in the window beside it is either a
@@ -656,6 +712,27 @@ a {
    the mark would fall out of its centre. */
 .sf-logo {
   text-decoration: none;
+}
+/* The mark's plate is not flat white: it carries the same ground the wordmark
+   was shot on — a dense, still noise, far heavier than the page's own film
+   grain, which is what makes the slab read as a photograph of a printed mark
+   rather than as a vector dropped on a white box.
+
+   It is its own texture, not the page's: the site-wide grain is white specks
+   drawn to lighten a black page and has nothing to say on a white plate. This
+   one carries both inks — dark specks and bright ones — which is what a
+   photographed ground actually holds. `node scripts/generate-grain.mjs`
+   regenerates it from its seed. The layer is painted over the mark as well as
+   under it — the mark is part of the photograph, not a sticker on it — so it
+   must never take a click: the whole plate is the way back to the cover. */
+.sf-logo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("/textures/grain-plate-128.png");
+  background-repeat: repeat;
+  opacity: var(--logo-grain-opacity);
 }
 /* The focus ring below is written for a control INSIDE the white plate, and
    the plate is now the control: a white ring on white and a black ring on
@@ -782,6 +859,26 @@ a {
   flex: none;
 }
 
+/* ── the window rolled up ─────────────────────────────────────────
+   The caption bar's first control folds the chrome down to that bar alone:
+   the mark's plate and the row of controls go, and what is left is a window
+   with its name and its three controls, the way a rolled-up window looks on
+   an old desktop.
+
+   The flag is on the ROOT rather than on the header, and what it moves is
+   --header-height. Every sticky offset on the site is measured off that one
+   figure through --chrome-height, so the shop bar, the sheet and the policy
+   strip all come up with the chrome without being told. The figure is the bar
+   plus three lines of the chrome's own pen: two are the frame's own edges and
+   the third is the gap under the bar, which is the gap above it mirrored. */
+:root[data-chrome-folded] {
+  --header-height: calc(var(--titlebar-height) + var(--slab-border) * 3);
+}
+.sf-header[data-folded] .sf-masthead,
+.sf-header[data-folded] .sf-slab-foot {
+  display: none;
+}
+
 /* ── the floor plan ───────────────────────────────────────────────
    The rooms have no slab of their own: they read from the front of the
    cart slab's lower row, which is what lets the whole chrome be two boxes
@@ -889,6 +986,11 @@ a {
   color: var(--color-highlight-ink);
   font-weight: 700;
   font-synthesis-weight: auto;
+  /* Past the one bold face W95FA ships, weight is a second impression a pixel
+     to the side — which is how a pixel type is emboldened, and why this reads
+     as a heavier cut rather than the smear a synthesised weight would leave on
+     a face drawn to a grid. */
+  text-shadow: var(--border-width) 0 0 currentColor;
 }
 /* The chrome is one row of slabs at every width, so anything sticky clears
    the same hairline and the same slab whatever the room row is doing. The
@@ -913,7 +1015,10 @@ a {
    width — there is glass enough for it by then. */
 @media (min-width: 640px) {
   :root {
-    --slab-rows: calc(var(--titlebar-height) + var(--control-height-sm) + var(--space-2));
+    /* The extra step this used to carry was room for a second row of controls
+       that never arrived, and it left the room row sitting in more white above
+       and below than it keeps at its sides. One row, inset equally. */
+    --slab-rows: calc(var(--titlebar-height) + var(--control-height-sm));
   }
   .sf-slab-count {
     display: none;
@@ -1892,11 +1997,36 @@ body:has(.sf-cover) {
   .sf-product-layout {
     grid-template-columns: 6fr 4fr;
     gap: var(--space-16);
-    width: 100%;
-    max-width: var(--container-max);
+    /* Two rows: the pictures and then what is written about them, both in the
+       first column, with the buy column standing beside the pair. */
+    grid-template-rows: auto auto;
+    /* The same three lines the lookbook and the header take: one measure and
+       one inset for the whole shell, so the picture's left edge lands on the
+       mark's left edge and the buybox's right on the caption bar's right.
+       --container-max would have held at 1180 while the chrome above kept
+       growing with the glass, and the two would part company on a wide
+       screen. */
+    inline-size: var(--sheet-measure);
     margin-inline: auto;
-    padding-inline: var(--space-8);
-    padding-block: var(--space-8);
+    padding-inline: var(--frame-inset);
+    /* No standoff at the head: the first picture meets the chrome on the line
+       the lookbook's does, and the sheet reads as the window's own floor
+       rather than as a card laid on it. The buy column keeps its own air (see
+       below) so the name is not jammed under the frame. */
+    padding-block: 0 var(--space-8);
+  }
+  .sf-gallery {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .sf-product-details {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .sf-buybox {
+    grid-column: 2;
+    /* Beside both rows, so the column has the whole sheet to be sticky in. */
+    grid-row: 1 / span 2;
   }
 }
 
@@ -1966,20 +2096,29 @@ body:has(.sf-cover) {
   align-content: start;
   padding-inline: var(--space-4);
 }
-@media (min-width: 1024px) {
+/* Sticky only where there is room to stand: under this height the column is
+   taller than the space left beside the pictures, and a pinned column that
+   does not fit is one whose foot can never be reached. There it simply travels
+   with the page, which is what a short window wants anyway. */
+@media (min-width: 1024px) and (min-height: 720px) {
   .sf-buybox {
     position: sticky;
     /* align-self keeps the grid from stretching this column to the full row
        height — without it sticky has no slack and never pins. */
     align-self: start;
-    top: calc(var(--chrome-height) + var(--space-6));
-    max-height: calc(100svh - var(--chrome-height) - var(--space-12));
-    overflow-y: auto;
-    scrollbar-width: none;
-    padding-inline: 0;
+    /* The sheet starts flush against the chrome now, so the column pins at
+       the chrome's own edge and its air is its own padding below — which
+       means the pinned position and the resting position are the same figure
+       and the column never moves under the wheel. */
+    top: var(--chrome-height);
   }
-  .sf-buybox::-webkit-scrollbar {
-    display: none;
+}
+@media (min-width: 1024px) {
+  .sf-buybox {
+    /* Its own head of air, rather than the sheet's: the pictures beside it
+       want none, and this is what keeps the name off the frame. */
+    padding-block: var(--space-8) 0;
+    padding-inline: 0;
   }
 }
 .sf-buybox-name {
@@ -2740,6 +2879,20 @@ html[data-panel-locked] {
 @media (min-width: 1024px) {
   .sf-panel--menu {
     display: none;
+  }
+  /* — unless the caption bar's doorway is what opened it. Above 1024 the
+       burger is gone and the room rule is back, so the panel has no business
+       being drawn by a resize; but the doorway is a control that exists at
+       every width, and what it opens is the WHOLE floor plan — every room,
+       the policies, the handles — which the rule up in the chrome only shows
+       six of. The flag rides on the header because the panel is its child. */
+  .sf-header[data-floorplan] .sf-panel--menu {
+    display: grid;
+    /* Held to the sheet's measure, like the chrome it hangs from: at desk
+       width the panel is the full glass, and a floor plan starting at the
+       very edge would be the one thing in the shell not standing on the
+       sheet's own line. */
+    padding-inline: calc((100% - var(--sheet-measure)) / 2 + var(--frame-inset));
   }
 }
 /* The room row, unrolled: same set type, same rule pulled under the word,
@@ -3537,20 +3690,50 @@ html[data-panel-locked] {
   font-variant-numeric: tabular-nums;
   margin-top: var(--space-1);
 }
+/* ── the timeline, and the line of flowers between its markers ─────
+   The row stands well clear of what is above and below it: it is the one
+   picture on a page of figures, and it was reading as another row of them.
+
+   The gap between the steps is the timeline's working space, not decoration —
+   on a phone the line runs DOWN it, so the gap is as tall as a run of flowers
+   needs; at desk width the steps close up to nothing, because each stretch of
+   the line is positioned as a share of the cell it arrives at and a gap would
+   leave it measuring off the wrong edge. */
+/* A page's shared svg definitions: present in the document, absent from
+   the layout. Not `display: none` — see StatusTimeline. */
+.sf-defs {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+}
 .sf-timeline {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-12);
+  margin-block: var(--space-8);
+  /* Down the page, the whole column — emblems, line and labels — stands in
+     the middle of the glass as one block, as wide as its longest label and no
+     wider. The emblems stay in one column because the block moves as one. */
+  inline-size: max-content;
+  max-inline-size: 100%;
+  margin-inline: auto;
 }
 @media (min-width: 768px) {
   .sf-timeline {
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
+    gap: 0;
+    margin-block: var(--space-12);
+    inline-size: auto;
+    margin-inline: 0;
   }
 }
 .sf-timeline-step {
+  /* Every stretch of the line is placed against the step it arrives at. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -3563,21 +3746,33 @@ html[data-panel-locked] {
 }
 /* Growth markers: the same plant at six ages, drawn in ink. Unreached
    stages are faint outlines of what is still to come; the current stage
-   stands on a brighter baseline. No hue anywhere — state is contrast. */
+   stands on a brighter baseline and is the one thing on the page in the
+   gate's red — where the order actually IS should be findable in a glance,
+   without reading a single label. */
+/* Framed: a box around each emblem, drawn in the same ink as the emblem, so
+   the line running up to it stops at an edge rather than running into the
+   plant — which is what let the scrollwork crowd the markers before. The
+   frame's floor is the ground every stage stands on (the glyphs draw none of
+   their own). */
 .sf-timeline-marker {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--space-8);
-  height: var(--space-8);
+  width: var(--timeline-marker-box);
+  height: var(--timeline-marker-box);
+  border: var(--border-width) solid currentColor;
   color: var(--color-ink-faint);
   flex: none;
+  /* Above the line, so the stretch arriving here ends under the frame. */
+  position: relative;
+  z-index: 1;
+  background: var(--color-bg);
 }
 .sf-timeline-step[data-reached] .sf-timeline-marker {
   color: var(--color-ink);
 }
 .sf-timeline-step[data-current] .sf-timeline-marker {
-  border-bottom: var(--border-width) solid var(--color-ink);
+  color: var(--color-signal);
 }
 .sf-timeline-label {
   font-family: var(--font-mono);
@@ -3588,6 +3783,215 @@ html[data-panel-locked] {
 }
 .sf-timeline-step[data-reached] .sf-timeline-label {
   color: var(--color-ink);
+}
+.sf-timeline-step[data-current] .sf-timeline-label {
+  color: var(--color-signal);
+}
+/* The day and hour a stage was reached, under its name — in the muted ink
+   whatever the stage's own colour, so the name stays the thing you read
+   first and the date is there when you look for it. Stages not yet reached
+   have no date, and show none. */
+.sf-timeline-label {
+  display: inline-flex;
+  flex-direction: column;
+  gap: calc(var(--space-1) / 2);
+}
+.sf-timeline-when {
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-normal);
+  text-transform: none;
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One stretch of the line. On a phone it runs down the gap above its own
+   step, in the marker's own column, so the flowers land under the marker
+   before them and over the one they lead to. */
+.sf-timeline-trail {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Flush: the windows are pieces of one drawing, and a gap between them is
+     a gap in the drawing. */
+  justify-content: center;
+  gap: 0;
+  inset-block-end: 100%;
+  block-size: var(--space-12);
+  inset-inline-start: 0;
+  inline-size: var(--timeline-marker-box);
+  padding-block: var(--space-1);
+  pointer-events: none;
+  /* Buds by default; the stretches the order has already passed are in full
+     ink. Nothing else about the two states differs, so the line reads the
+     same way a filled bar does. */
+  color: var(--color-ink-faint);
+}
+.sf-timeline-trail[data-open] {
+  color: var(--color-ink);
+}
+/* Five windows — the scrolled curl and the start of the stem — is what the
+   side of a phone holds; the rose is for the width the line is drawn across,
+   and the second chart for a desk's width. */
+.sf-timeline-petal:nth-child(n + 6) {
+  display: none;
+}
+.sf-timeline-petal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* The box is the window's size once turned — eighteen wide by seven high —
+     so the stack of them is flush. A turn is visual only; layout still sees
+     the box as written here. */
+  inline-size: calc(var(--timeline-vine-cell) * 18);
+  block-size: calc(var(--timeline-vine-cell) * 7);
+  /* Down the side of a phone the line runs vertically, and the motif is drawn
+     with its stem running across — so each window is given a quarter turn to
+     stand the stem up, and because they are set flush in order, the pieces
+     still meet. This is the one turn pixel art can take: a rectangle turned
+     90° about its centre lands on its own grid, every pixel still a pixel.
+     Any other angle is the smudge the wipe note below warns about, and stays
+     forbidden. */
+  rotate: 90deg;
+}
+/* One window: a seventh of the motif's width by all of its height, at the
+   size of a stitch. 7 and 18 are the chart's own figures (63 stitches in nine
+   windows; eighteen rows), not layout. */
+.sf-petal-art {
+  display: block;
+  inline-size: calc(var(--timeline-vine-cell) * 7);
+  block-size: calc(var(--timeline-vine-cell) * 18);
+}
+@media (min-width: 768px) {
+  .sf-timeline-petal {
+    rotate: none;
+    inline-size: auto;
+    block-size: auto;
+  }
+  /* One chart a stretch here; the second joins at desk width below. */
+  .sf-timeline-petal:nth-child(n + 6) {
+    display: inline-flex;
+  }
+  .sf-timeline-petal:nth-child(n + 10) {
+    display: none;
+  }
+}
+@media (min-width: 1280px) {
+  .sf-timeline-petal:nth-child(n + 10) {
+    display: inline-flex;
+  }
+}
+@media (min-width: 768px) {
+  /* Across, now: from the centre of the marker before it to the centre of its
+     own — which is what -50%/100% comes to once the steps touch — held off
+     both markers by the padding, and sitting on the markers' own centre line
+     because the strip is exactly as tall as a marker and starts where one
+     does. */
+  .sf-timeline-trail {
+    flex-direction: row;
+    justify-content: center;
+    /* Exactly the drawing's height, centred on the marker's own centre line
+       (the marker box is --space-8 tall and starts where the step does). The
+       wipe clips to this box, so it has to hold every row of stitches. */
+    block-size: calc(var(--timeline-vine-cell) * 18);
+    inset-block-start: calc((var(--timeline-marker-box) - var(--timeline-vine-cell) * 18) / 2);
+    inset-block-end: auto;
+    inset-inline-start: -50%;
+    inline-size: 100%;
+    padding-block: 0;
+    padding-inline: var(--space-6);
+  }
+}
+/* The line draws itself the way the order grew: stretch by stretch, from the
+   day it was placed to where it stands now, each one wiping open from the
+   marker it leaves towards the marker it reaches. --s is the stretch's place
+   in the line, so the wipes run in order rather than all at once, and what the
+   eye follows is the progress itself.
+
+   Two rules this is written under, both learnt the hard way:
+
+   It is a TRANSITION armed on reveal, not a keyframe animation — the same
+   mechanism, and the same [data-reveal] switch, as every other reveal on the
+   site. A clip-path animation that is already on the element at its first
+   paint leaves Chromium compositing a stretch that never appears again, at any
+   device pixel ratio above 1: correct computed style, nothing drawn. Armed
+   after mount, from a state the page has already painted, it is a wipe.
+
+   And it is on the STRETCH, never on the flowers. Animating each flower is the
+   obvious way to write this and does not survive a real screen either:
+   sixty-odd animated elements are sixty-odd composited layers, and the
+   compositor quietly stops rastering most of them — the line comes out with
+   three flowers and then a long gap. Six layers it can do, and it is cheaper,
+   which is the argument .sf-grain already makes about the film grain.
+
+   Nothing rotates and nothing scales: this is pixel art, and a pixel turned or
+   half-scaled is a smudge. A wipe moves an edge, never a pixel. */
+[data-reveal-armed] .sf-timeline-trail[data-open] {
+  /* Both ends of the wipe are lengths. Never leave the open state to the
+     element's own `clip-path: none`: a length cannot be interpolated towards a
+     keyword, and the wipe degrades to a flip halfway through. */
+  clip-path: inset(0 0 0 0);
+  transition: clip-path var(--duration-slow) var(--ease-out);
+  transition-delay: calc(var(--s) * var(--timeline-open-step));
+}
+/* Down the side of a phone's column ... */
+[data-reveal-armed] .sf-timeline-trail[data-open]:not([data-revealed]) {
+  clip-path: inset(0 0 100% 0);
+}
+@media (min-width: 768px) {
+  /* ... and across the page at desk width. */
+  [data-reveal-armed] .sf-timeline-trail[data-open]:not([data-revealed]) {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+/* The road still to walk. Every stretch the order has NOT reached carries a
+   second, brighter copy of its own buds, and a narrow window is cut out of
+   that copy and slid along: one point of light travelling the line, over and
+   over, stretch after stretch towards delivered. The stagger is --s again, so
+   the light leaves one stretch about as the next one takes it up.
+
+   What travels is the INK: each bud goes bright for a moment and hands the
+   light on to the next, ordered by --i, which counts flowers along the whole
+   line. So the light crosses one stretch, steps over the marker, and carries
+   on to the end before starting again at the front.
+
+   Colour rather than a moving mask or a moving clip window, and the choice is
+   not free: `mask-position` is not animated by Chromium at all, and a clip-path
+   animation already running at the element's first paint leaves the whole
+   layer unpainted for good (the note at the wipe above). Colour is a paint
+   property — no compositing, nothing to lose — and on flowers this small it
+   costs nothing. It is also the most literal way to write what this is: a
+   light going down the line, one flower at a time.
+
+   The pulse is a tenth of the cycle, so at any moment two or three buds are
+   lit and the rest of the line is dark: a point travelling, not a glow laid
+   over everything. */
+@media (prefers-reduced-motion: no-preference) {
+  .sf-timeline-trail:not([data-open]) .sf-petal-art {
+    animation: sf-bud-spark var(--timeline-spark) linear infinite;
+    /* Negative, always. --i counts from the FIRST marker, so far down the line
+       a positive delay would leave a bud waiting the better part of ten
+       seconds for its first light — and an order that is nearly delivered is
+       exactly the one whose remaining buds all sit down there. Shifted back by
+       the longest the line can be (six stretches of eighteen windows), every
+       window is already mid-cycle at load, and the pulses still run front to
+       back. */
+    animation-delay: calc((var(--i) - 108) * var(--timeline-spark-step));
+  }
+}
+/* `fill`, on the artwork itself, not `color` on the span around it. The line
+   is drawn with `fill="currentColor"`, and animating the colour it inherits
+   updates the computed value without ever repainting the drawing: every frame
+   comes out identical, which is a very quiet way for an animation to fail. */
+@keyframes sf-bud-spark {
+  0%,
+  10%,
+  100% {
+    fill: var(--color-ink-faint);
+  }
+  4% {
+    fill: var(--color-ink-bright);
+  }
 }
 .sf-order-production {
   padding: var(--space-4);
@@ -4065,10 +4469,22 @@ html[data-panel-locked] {
   }
   /* Sticky columns measure off the leaf now — the chrome is outside it, and
      the colophon takes a band off the bottom that the viewport-based height
-     below does not know about. */
+     below does not know about.
+
+     The offset is the sheet's own top padding and not a figure of its own:
+     inside the leaf that padding is the entire distance from the scrollport
+     to this column, so making the two the same is what lets the column stay
+     exactly where it is drawn. A smaller one and the first turn of the wheel
+     slid it up by the difference before it caught — eight pixels that read as
+     the page settling badly under the hand. The foot is that same standoff
+     again, so the column is inset equally at both ends. */
   .sf-main[data-bound] .sf-buybox {
-    top: var(--space-6);
-    max-height: calc(100svh - var(--chrome-height) - var(--space-16));
+    /* Flush with the top of the leaf, which is where it already rests: the
+       chrome is outside this scrollport, and the column's own padding is what
+       holds the name off it. No height cap and no scroller of its own — the
+       column is short enough to stand in one screen now that the prose is
+       under the pictures. */
+    top: 0;
   }
 }
 /* ── W95FA tuning ─ last in the file on purpose: these override earlier
@@ -4097,4 +4513,328 @@ h3 {
 .sf-hero-subheading {
   letter-spacing: var(--tracking-normal);
   text-transform: none;
+}
+
+/* ── the holding page — the shop, shut ────────────────────────────── */
+
+/* Same ground and same voice as the cover, so a closed shop still reads as
+   the same brand rather than an error page. One column, centred, no scroll
+   unless the log grows past the screen. */
+.sf-holding {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-16) var(--space-4);
+  background: var(--bloom-bg);
+}
+.sf-holding-panel {
+  width: 100%;
+  /* Composed from spacing tokens, the way the gate panel is — no bare rem. */
+  max-width: min(100%, calc(var(--space-64) * 2));
+  display: grid;
+  gap: var(--space-6);
+  justify-items: start;
+}
+/* Centred over a left-ranged column on purpose: the mark is the masthead,
+   everything under it is read left to right. */
+.sf-holding-logo {
+  justify-self: center;
+  height: var(--logo-mark-height-gate);
+  width: auto;
+}
+.sf-holding-message {
+  font-family: var(--font-sans);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-ink);
+  text-transform: lowercase;
+}
+
+/* The log is the only thing here that changes, so it carries the detail: a
+   mono date column against the prose, the way a changelog reads. */
+.sf-holding-log {
+  width: 100%;
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  border-top: var(--border-width) solid var(--color-border);
+  list-style: none;
+}
+.sf-holding-log-row {
+  display: grid;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+/* Wide enough for the date beside the prose; on a phone the date sits above
+   it, because a paragraph in what is left of a phone screen would be a column
+   of syllables. */
+@media (min-width: 640px) {
+  .sf-holding-log-row {
+    grid-template-columns: auto 1fr;
+  }
+}
+.sf-holding-log-date {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-faint);
+}
+/* No case transform: this is the owner's own writing, bold and all, and the
+   product names in it are supposed to read the way they are typed. */
+.sf-holding-log-body {
+  color: var(--color-ink-muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.sf-holding-log-body strong {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+.sf-holding-wait {
+  font-size: var(--text-base);
+  color: var(--color-ink-faint);
+  text-transform: lowercase;
+}
+
+/* The way in. Borrows the subscribe field's shape on purpose — it is the same
+   gesture in the same place, and the shop should feel continuous. */
+.sf-holding-form {
+  width: 100%;
+  display: grid;
+  gap: var(--space-2);
+}
+.sf-holding-row {
+  display: flex;
+  align-items: center;
+  height: var(--control-height);
+  border: 2px solid var(--color-border-strong);
+}
+.sf-holding-row:focus-within {
+  border-color: var(--color-ink);
+}
+.sf-holding-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding-inline: var(--space-3);
+  border: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+}
+/* The one string on this page that keeps its capital: it names a thing the
+   visitor types, not something the brand is saying. */
+.sf-holding-input::placeholder {
+  color: var(--color-ink-faint);
+  font-weight: 700;
+}
+.sf-holding-input:focus {
+  outline: none;
+}
+.sf-holding-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: 100%;
+  flex: none;
+  border: none;
+  background: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+.sf-holding-go:hover,
+.sf-holding-go:focus-visible {
+  color: var(--color-ink);
+}
+.sf-holding-subscribed {
+  font-size: var(--text-base);
+  color: var(--color-ink);
+  text-transform: lowercase;
+}
+
+/* The answers a shut shop invites. <details> so it costs no script, and the
+   questions alone are the resting state — the page is still a held breath. */
+.sf-holding-faq {
+  width: 100%;
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+.sf-holding-faq-title {
+  font-size: var(--text-base);
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+  text-transform: lowercase;
+  color: var(--color-ink-faint);
+}
+.sf-holding-faq-q {
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  color: var(--color-ink);
+  cursor: pointer;
+  list-style: none;
+}
+.sf-holding-faq-q::-webkit-details-marker {
+  display: none;
+}
+/* A plus that becomes a minus — drawn in text so it inherits the colour and
+   needs no icon on the one page that must stay small. */
+.sf-holding-faq-q::before {
+  content: "+";
+  display: inline-block;
+  width: var(--space-4);
+  color: var(--color-ink-faint);
+  font-family: var(--font-mono);
+}
+.sf-holding-faq-item[open] .sf-holding-faq-q::before {
+  content: "−";
+}
+.sf-holding-faq-q:hover {
+  color: var(--color-ink);
+}
+.sf-holding-faq-a {
+  padding: var(--space-2) 0 var(--space-3) var(--space-4);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  color: var(--color-ink-muted);
+  white-space: pre-line;
+}
+
+/* The owner's way in. Folded, quiet, and last — a visitor has no use for it. */
+.sf-holding-enter {
+  width: 100%;
+  display: grid;
+  gap: var(--space-2);
+}
+.sf-holding-enter-toggle {
+  font-size: var(--text-sm);
+  color: var(--color-ink-faint);
+  text-transform: lowercase;
+  cursor: pointer;
+  list-style: none;
+}
+.sf-holding-enter-toggle::-webkit-details-marker {
+  display: none;
+}
+.sf-holding-enter-toggle:hover {
+  color: var(--color-ink);
+}
+
+.sf-holding-social {
+  display: flex;
+  gap: var(--space-4);
+  font-size: var(--text-base);
+  text-transform: lowercase;
+}
+.sf-holding-social a {
+  color: var(--color-ink-faint);
+  text-decoration: none;
+}
+.sf-holding-social a:hover,
+.sf-holding-social a:focus-visible {
+  color: var(--color-ink);
+}
+
+/* ── checkout — promo code ────────────────────────────────────────── */
+
+/* Borrows the subscribe box: one bordered row, the code on the left and the
+   verb on the right. The applied state reads as the button's own label. */
+.sf-discount {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.sf-discount .sf-newsletter-go {
+  width: auto;
+  padding-inline: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+  text-transform: lowercase;
+}
+.sf-mono {
+  font-family: var(--font-mono);
+}
+
+/* ── reviews: the PDP list and the form from the delivery email ───── */
+.sf-reviews-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.sf-reviews-summary {
+  color: var(--color-ink-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.sf-reviews-list {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sf-review {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-end: var(--space-6);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+.sf-review:last-child {
+  border-block-end: none;
+}
+.sf-stars {
+  letter-spacing: var(--space-1);
+}
+.sf-stars [data-empty] {
+  color: var(--color-ink-muted);
+}
+.sf-review-title {
+  font-size: var(--text-lg);
+}
+.sf-review-body {
+  max-inline-size: calc(var(--container-max) / 2);
+}
+.sf-review-meta {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+.sf-review-form,
+.sf-review-done {
+  display: grid;
+  gap: var(--space-4);
+}
+.sf-rating-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.sf-rating-btn {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  border: var(--border-width) solid var(--color-border);
+  color: var(--color-ink);
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+.sf-rating-btn:has(:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.sf-rating-btn[data-lit] {
+  border-color: var(--color-ink);
+}
+.sf-rating-btn[data-checked] {
+  background: var(--color-ink);
+  color: var(--color-bg);
 }

@@ -3,7 +3,7 @@
 import { IconArrowRight } from "@arthen/ui"
 import { useState } from "react"
 import { copy } from "@/copy"
-import { joinWaitlist } from "@/lib/client-api"
+import { subscribe } from "@/lib/client-api"
 
 /**
  * One bordered row: a borderless field and the arrow that submits it.
@@ -29,7 +29,7 @@ export function NewsletterForm({ source }: { source: string }) {
         event.preventDefault()
         setState("busy")
         try {
-          await joinWaitlist({ email, source })
+          await subscribe({ email, source })
           setState("done")
         } catch {
           setState("error")
@@ -38,7 +38,7 @@ export function NewsletterForm({ source }: { source: string }) {
     >
       <div className="sf-newsletter-row">
         <label className="ui-visually-hidden" htmlFor={`newsletter-${source}`}>
-          {copy.waitlist.email}
+          {copy.subscribe.email}
         </label>
         <input
           id={`newsletter-${source}`}

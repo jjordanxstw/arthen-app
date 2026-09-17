@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Pencil, Plus, Star, Trash } from "lucide-react"
 import { useState } from "react"
 import {
+  Badge,
   Button,
   ConfirmDialog,
   DatePicker,
@@ -36,6 +37,8 @@ interface ReviewRow {
   productId: string | null
   isFeatured: boolean
   isPublished: boolean
+  source: "owner" | "customer"
+  orderId: string | null
   reviewedAt: string
 }
 
@@ -87,6 +90,23 @@ export function ReviewsScreen() {
     onSuccess: invalidate,
     onError: (error) => toast(error.message, "error"),
   })
+  // Undo for owner-typed rows only: a customer review is tied to its order
+  // and re-creating it here would turn it into a testimonial.
+  const restore = useMutation({
+    mutationFn: (row: ReviewRow) =>
+      api.post("/v1/admin/reviews", {
+        authorName: row.authorName,
+        rating: row.rating,
+        title: row.title,
+        body: row.body,
+        productId: row.productId,
+        isFeatured: row.isFeatured,
+        isPublished: row.isPublished,
+        reviewedAt: row.reviewedAt,
+      }),
+    onSuccess: invalidate,
+    onError: (error) => toast(error.message, "error"),
+  })
 
   const newReviewButton = (
     <Button onClick={() => setEditing("new")}>
@@ -123,6 +143,12 @@ export function ReviewsScreen() {
                       <p className="muted text-xs clamp-2">{review.body}</p>
                       <p className="row__meta">
                         {review.authorName} · {formatDate(review.reviewedAt)}
+                        {review.source === "customer" ? (
+                          <>
+                            {" "}
+                            <Badge tone="info">{copy.reviews.fromCustomer}</Badge>
+                          </>
+                        ) : null}
                       </p>
                     </div>
                     <div className="row__side">
@@ -183,7 +209,16 @@ export function ReviewsScreen() {
         title={copy.common.confirmDeleteTitle}
         description={deleting ? copy.common.confirmDeleteBody(deleting.authorName) : ""}
         confirmLabel={copy.common.delete}
-        onConfirm={() => (deleting ? remove.mutateAsync(deleting.id) : null)}
+        onConfirm={async () => {
+          if (!deleting) return
+          const row = deleting
+          await remove.mutateAsync(row.id)
+          if (row.source === "customer") return
+          toast(copy.common.deleted(row.title || row.authorName), "info", undefined, {
+            label: copy.common.undo,
+            onClick: () => restore.mutate(row),
+          })
+        }}
       />
     </div>
   )

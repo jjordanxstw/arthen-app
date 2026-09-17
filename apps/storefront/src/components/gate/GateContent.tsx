@@ -1,4 +1,4 @@
-import type { ResolvedHomeSection } from "@arthen/contracts"
+import type { Cover } from "@arthen/contracts"
 import { VisuallyHidden } from "@arthen/ui"
 import Image from "next/image"
 import Link from "next/link"
@@ -9,8 +9,6 @@ import { getSite } from "@/lib/site"
 import { NewsletterForm } from "../shared/NewsletterForm"
 import { BloomGate } from "./BloomGate"
 import { DEFAULT_GATE_EFFECT } from "./effects"
-
-type GateContent = Extract<ResolvedHomeSection, { type: "gate" }>["content"]
 
 /**
  * Known nav items map to real routes; anything else falls back to
@@ -54,15 +52,15 @@ const GATE_SOCIAL: readonly { key: "instagram" | "tiktok"; label: string; icon: 
  * doorway it draws, and wants no second frame around it. With the effect off
  * there is no room, and the panel keeps its own box.
  */
-export async function GateSection({ content }: { content: GateContent }) {
+export async function GateSection({ cover }: { cover: Cover }) {
   const site = await getSite()
   return (
     <section
       className="sf-gate"
       data-section="gate"
-      data-gate-room={content.effect === "bloom" ? DEFAULT_GATE_EFFECT : undefined}
+      data-gate-room={cover.effect === "bloom" ? DEFAULT_GATE_EFFECT : undefined}
     >
-      <BloomGate effect={content.effect} density={content.density} />
+      <BloomGate effect={cover.effect} density={cover.density} />
 
       <div className="sf-gate-panel">
         {/* unoptimized on purpose: the project loader treats every src as an
@@ -80,7 +78,7 @@ export async function GateSection({ content }: { content: GateContent }) {
 
         <div className="sf-gate-box">
           <nav className="sf-gate-nav" aria-label={copy.a11y.gateNav}>
-            {content.navItems.map((item) => (
+            {cover.navItems.map((item) => (
               <Link
                 key={item}
                 href={NAV_ROUTES[item] ?? `/pages/${encodeURIComponent(item)}`}
@@ -91,9 +89,9 @@ export async function GateSection({ content }: { content: GateContent }) {
             ))}
           </nav>
 
-          {content.showSubscribe ? (
+          {cover.showSubscribe ? (
             <div className="sf-gate-sub">
-              <NewsletterForm source="gate" />
+              <NewsletterForm source="cover" />
             </div>
           ) : null}
 

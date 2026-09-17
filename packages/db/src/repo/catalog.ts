@@ -10,9 +10,10 @@ import type {
 } from "@arthen/contracts"
 import { availabilityFilterSchema } from "@arthen/contracts"
 import { AppError, availableUnits, money } from "@arthen/core"
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm"
 import type { DbLike } from "../client"
 import { collectionProducts, collections, productImages, products, variants } from "../schema"
+import { getProductRating } from "./content"
 
 type ProductRow = typeof products.$inferSelect
 type VariantRow = typeof variants.$inferSelect
@@ -23,7 +24,6 @@ const toImageView = (i: ImageRow): ProductImageView => ({
   alt: i.alt,
   width: i.width,
   height: i.height,
-  blurhash: i.blurhash,
   variantColor: i.variantColor,
 })
 
@@ -169,7 +169,7 @@ export async function listProductCards(
   facets: ProductFacets
 }> {
   const pageSize = query.pageSize ?? 24
-  const conditions = [eq(products.status, "active" as const)]
+  const conditions = [eq(products.status, "active" as const), liveNow(new Date())]
   if (query.q) {
     conditions.push(
       sql`to_tsvector('english', ${products.name} || ' ' || coalesce(${products.subtitle}, '') || ' ' || ${products.description}) @@ plainto_tsquery('english', ${query.q})`,
@@ -254,15 +254,21 @@ export async function listProductCards(
   return { items: cards.slice(start, start + pageSize), total, page: query.page, pageSize, facets }
 }
 
+/** Scheduled products stay hidden until their time; null means now. */
+const liveNow = (now: Date) => or(isNull(products.publishAt), lte(products.publishAt, now))
+
 export async function getProductDetail(db: DbLike, slug: string): Promise<ProductDetail | null> {
   const rows = await db
     .select()
     .from(products)
-    .where(and(eq(products.slug, slug), eq(products.status, "active")))
+    .where(and(eq(products.slug, slug), eq(products.status, "active"), liveNow(new Date())))
     .limit(1)
   const p = rows[0]
   if (!p) return null
-  const { variantRows, imageRows } = await loadCatalog(db, [p.id])
+  const [{ variantRows, imageRows }, rating] = await Promise.all([
+    loadCatalog(db, [p.id]),
+    getProductRating(db, p.id),
+  ])
   const now = new Date()
   const preorderIsOpen =
     p.sellingMode === "preorder" &&
@@ -296,6 +302,7 @@ export async function getProductDetail(db: DbLike, slug: string): Promise<Produc
     images: imageRows.map(toImageView),
     variants: variantRows.filter((v) => v.isActive).map((v) => toVariantView(p, v)),
     seo: { title: p.seoTitle, description: p.seoDescription },
+    rating,
   }
 }
 

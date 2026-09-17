@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { thaiAddressSchema } from "./address"
 import { emptyToUndefined, moneySchema, thaiPhoneSchema, uuidSchema } from "./common"
+import { discountCodeSchema } from "./discounts"
 import { orderStatusSchema } from "./orders"
 
 export const checkoutItemSchema = z.object({
@@ -37,24 +38,31 @@ export type QuoteResponse = z.infer<typeof quoteResponseSchema>
  *  orders can tie up at most this much quota per attempt). */
 export const MAX_UNITS_PER_ORDER = 10
 
-export const checkoutRequestSchema = z
-  .object({
-    items: z.array(checkoutItemSchema).min(1).max(20),
-    email: z.email().max(254),
-    phone: thaiPhoneSchema,
-    lineId: emptyToUndefined(z.string().max(100).optional()),
-    shippingAddress: thaiAddressSchema,
-    /** Optional fit info — helps size recommendations, never required. */
-    heightCm: z.number().int().min(80).max(250).optional(),
-    weightKg: z.number().int().min(25).max(250).optional(),
-    note: emptyToUndefined(z.string().max(500).optional()),
-    /** Cloudflare Turnstile response — required when the shop enables it. */
-    turnstileToken: emptyToUndefined(z.string().max(4000).optional()),
-  })
-  .refine((value) => value.items.reduce((acc, item) => acc + item.qty, 0) <= MAX_UNITS_PER_ORDER, {
-    message: `At most ${MAX_UNITS_PER_ORDER} units per order`,
-    path: ["items"],
-  })
+/**
+ * The fields, before the units cap. Exported so the admin's manual-order
+ * shape can `.omit()` the bot token — Zod 4 refuses to omit from a refined
+ * object, so the refinement is applied one step later, to both.
+ */
+export const checkoutFieldsSchema = z.object({
+  items: z.array(checkoutItemSchema).min(1).max(20),
+  email: z.email().max(254),
+  phone: thaiPhoneSchema,
+  lineId: emptyToUndefined(z.string().max(100).optional()),
+  shippingAddress: thaiAddressSchema,
+  /** Optional fit info — helps size recommendations, never required. */
+  heightCm: z.number().int().min(80).max(250).optional(),
+  weightKg: z.number().int().min(25).max(250).optional(),
+  note: emptyToUndefined(z.string().max(500).optional()),
+  /** Cloudflare Turnstile response — required when the shop enables it. */
+  /** Promo code as typed. Re-validated server-side inside the transaction. */
+  discountCode: emptyToUndefined(discountCodeSchema.optional()),
+  turnstileToken: emptyToUndefined(z.string().max(4000).optional()),
+})
+
+export const checkoutRequestSchema = checkoutFieldsSchema.refine(
+  (value) => value.items.reduce((acc, item) => acc + item.qty, 0) <= MAX_UNITS_PER_ORDER,
+  { message: `At most ${MAX_UNITS_PER_ORDER} units per order`, path: ["items"] },
+)
 export type CheckoutRequest = z.infer<typeof checkoutRequestSchema>
 
 /** Everything /pay/[orderNumber] needs. No PII beyond the order number. */

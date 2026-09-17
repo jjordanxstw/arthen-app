@@ -49,6 +49,19 @@
   --color-highlight-ink: var(--color-ink-inverse);
   --color-danger: oklch(0.62 0.2 25);
   --color-success: oklch(0.68 0.15 150);
+  /* The one hue the shell is allowed outside a status: the gate's blood
+     (#82161f on the temple's marble) taken up to a signal red so it still
+     reads as a mark on a white caption bar. It is never a surface and never
+     a text colour — only a cell or two inside a pixel glyph, and the plate
+     the window's last control lights up as. Deliberately NOT --color-danger:
+     nothing here has gone wrong.
+
+     Two names for one red, so a control can light up in it AND turn the mark
+     inside it over: the plate keeps the hue while --color-signal is re-pointed
+     on the element at the ink. */
+  --color-signal-plate: oklch(0.58 0.23 27);
+  --color-signal: var(--color-signal-plate);
+  --color-signal-ink: oklch(1 0 0); /* on a signal plate */
 
   /* ── type ───────────────────────────────────────────── */
   --font-sans: "Inter Variable", -apple-system, system-ui, sans-serif;
@@ -121,6 +134,10 @@
   --image-contrast: 1.04;
   --image-brightness: 0.96;
   --grain-opacity: 0.05; /* site-wide static grain overlay (storefront) */
+  /* The mark's own plate takes the grain far heavier than the page does: the
+     wordmark was photographed on a noisy ground, and the slab carries that
+     ground rather than the flat white a vector would sit on. */
+  --logo-grain-opacity: 0.22;
 
   /* ── gate ground — the canvas behind the menu screen ──
      The halftone garden is gone; what remains is the ground the gate paints
@@ -182,7 +199,10 @@
      --header-height below, the slack above and below them. That is what
      stops a room's box sitting eight pixels from the frame at its left and
      five at its foot. */
-  --slab-pad: var(--space-3);
+  /* The row's inset from the frame, the same at all four edges. Ten, which
+     the step scale does not have: eight left the controls touching the pen
+     and twelve was a band of white around them. */
+  --slab-pad: calc(var(--space-2) + var(--border-width) * 2);
 
   --duration-fast: 120ms;
   --duration-base: 300ms;
@@ -204,6 +224,29 @@
      declared above --slab-rows and counted in it. Short on purpose: the name
      and the two controls are the only things that ever sit on it. */
   --titlebar-height: 1.75rem;
+  /* A window control is a square cell at the end of that bar. Spelled out as
+     a length rather than left to `height: 100%` + `aspect-ratio`: a
+     percentage block-size against a flex parent of indefinite height is
+     exactly the construction WebKit resolves differently, and the third
+     control paid for it by hanging off the end of the slab on iOS. */
+  --titlebar-control: calc(var(--titlebar-height) - var(--slab-border));
+  /* The wordmark standing in the caption bar, set at a height the way type is.
+     Short enough that the bar keeps air above and below it. */
+  --titlebar-mark-height: 0.875rem;
+  /* The order timeline's line of flowers: how long one stretch of the line
+     waits for the stretch before it to finish drawing, and how long the point
+     of light takes to travel a stretch the order has not reached yet. */
+  --timeline-open-step: 240ms;
+  --timeline-spark: 3s;
+  /* and how far behind the bud before it each bud takes up that light */
+  --timeline-spark-step: 160ms;
+  /* One stitch of the charts drawn between the timeline's markers is one
+     pixel: the line is decoration, and at two it crowded the markers, which
+     are the point. The markers themselves are drawn larger — a 16-cell
+     emblem at two pixels a cell, in a frame with a stitch of air around it. */
+  --timeline-vine-cell: 1px;
+  --timeline-glyph: 2rem;
+  --timeline-marker-box: 2.5rem;
   --subchrome-height: 3rem; /* the shop bar's band under the chrome */
   --smallprint-height: 2.5rem; /* the band the fixed plates own at the foot */
   /* What actually sits above the page — anything sticky measures off this.
@@ -306,6 +349,23 @@
   --sheet-md: 32rem;
   --sheet-lg: 44rem;
 
+  /* Table cell padding; the compact density below tightens it. */
+  --cell-y: var(--space-2);
+  --cell-x: var(--space-3);
+
   /* Inputs take a soft halo on focus; buttons and links keep --focus-ring. */
   --focus-ring-soft: 0 0 0 3px color-mix(in oklch, var(--color-ink) 12%, transparent);
+}
+
+/* Compact density: the operator's choice in the account menu. Same type
+   scale one notch down, shorter controls, tighter rows — for the days that
+   are all tables. */
+[data-app="admin"][data-density="compact"] {
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --control-height: 2rem;
+  --control-height-sm: 1.5rem;
+  --topbar-height: 2.75rem;
+  --cell-y: var(--space-1);
 }

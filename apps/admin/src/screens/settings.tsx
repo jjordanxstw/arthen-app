@@ -1,5 +1,6 @@
 import type { ListingView } from "@arthen/contracts"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useSearch } from "@tanstack/react-router"
 import { Plus, Save, ShieldCheck, Trash } from "lucide-react"
 import { useState } from "react"
 import { TwoFactorEnroll } from "@/components/TwoFactorEnroll"
@@ -31,6 +32,9 @@ import { useHotkey } from "@/hooks/use-hotkey"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import { api } from "@/lib/api"
 import { useSession } from "@/lib/auth"
+import { CoverTab } from "@/screens/cover"
+import { MaintenanceTab } from "@/screens/maintenance"
+import { ShippingTab } from "@/screens/shipping"
 
 type SocialNetwork = "instagram" | "tiktok" | "line" | "facebook"
 
@@ -89,7 +93,15 @@ const SORT_OPTIONS: SelectOption[] = SORTS.map((sort) => ({
 const MAX_VIEWS = 6
 
 type TabKey = keyof typeof copy.settings.tabs
-const TAB_KEYS: TabKey[] = ["general", "socialSeo", "shop", "security"]
+const TAB_KEYS: TabKey[] = [
+  "general",
+  "socialSeo",
+  "cover",
+  "shop",
+  "shipping",
+  "maintenance",
+  "security",
+]
 
 const toForm = (row: SiteSettingsRow): FormState => ({
   announcementText: row.announcementItems.join("\n"),
@@ -157,6 +169,8 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
   const [form, setForm] = useState<FormState>(baseline)
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline)
   useUnsavedChanges(dirty)
+  const search = useSearch({ from: "/settings" })
+  const initialTab = TAB_KEYS.includes(search.tab as TabKey) ? (search.tab as TabKey) : "general"
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }))
@@ -227,7 +241,9 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
         }
       />
 
-      <Tabs defaultValue="general">
+      {/* Keyed on the address so a palette jump to another tab re-mounts the
+          tab strip; the form state lives above it and survives. */}
+      <Tabs key={initialTab} defaultValue={initialTab}>
         <TabsList aria-label={copy.settings.title}>
           {TAB_KEYS.map((key) => (
             <TabsTrigger key={key} value={key}>
@@ -443,6 +459,18 @@ function SettingsForm({ initial, onSaved }: { initial: SiteSettingsRow; onSaved:
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="cover" className="settings-tab">
+          <CoverTab />
+        </TabsContent>
+
+        <TabsContent value="shipping" className="settings-tab">
+          <ShippingTab />
+        </TabsContent>
+
+        <TabsContent value="maintenance" className="settings-tab">
+          <MaintenanceTab />
         </TabsContent>
 
         <TabsContent value="security" className="settings-tab">

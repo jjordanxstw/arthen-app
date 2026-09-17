@@ -10,6 +10,7 @@ import {
   CardFooter,
   CardHeader,
   ConfirmButton,
+  DateTimePicker,
   EmptyState,
   Field,
   FormRow,
@@ -28,6 +29,7 @@ import { copy } from "@/copy"
 import { useHotkey } from "@/hooks/use-hotkey"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import { api } from "@/lib/api"
+import { fromLocalInput, toLocalInput } from "@/lib/format"
 import { STOREFRONT_URL } from "@/lib/image"
 
 interface PageRow {
@@ -36,6 +38,7 @@ interface PageRow {
   title: string
   body: string
   isPublished: boolean
+  publishAt: string | null
   seoTitle: string | null
   seoDescription: string | null
 }
@@ -45,6 +48,7 @@ interface PageForm {
   title: string
   body: string
   isPublished: boolean
+  publishAt: string
   seoTitle: string
   seoDescription: string
 }
@@ -56,6 +60,7 @@ const toForm = (page: PageRow | null): PageForm => ({
   title: page?.title ?? "",
   body: page?.body ?? "",
   isPublished: page?.isPublished ?? false,
+  publishAt: toLocalInput(page?.publishAt ?? null),
   seoTitle: page?.seoTitle ?? "",
   seoDescription: page?.seoDescription ?? "",
 })
@@ -114,9 +119,15 @@ export function PagesScreen() {
                           onClick={() => setSelectedId(page.id)}
                         >
                           <span className="list-nav__title">{page.title}</span>
-                          <Badge tone={page.isPublished ? "success" : "neutral"}>
-                            {page.isPublished ? copy.common.published : copy.common.draft}
-                          </Badge>
+                          {page.isPublished &&
+                          page.publishAt &&
+                          new Date(page.publishAt) > new Date() ? (
+                            <Badge tone="info">{copy.pages.scheduled}</Badge>
+                          ) : (
+                            <Badge tone={page.isPublished ? "success" : "neutral"}>
+                              {page.isPublished ? copy.common.published : copy.common.draft}
+                            </Badge>
+                          )}
                         </button>
                       </li>
                     ))}
@@ -178,6 +189,7 @@ function PageEditor({
         title: form.title,
         body: form.body,
         isPublished: form.isPublished,
+        publishAt: fromLocalInput(form.publishAt),
         seoTitle: form.seoTitle || null,
         seoDescription: form.seoDescription || null,
       }
@@ -226,6 +238,11 @@ function PageEditor({
         }
       />
       <CardContent>
+        {form.isPublished ? (
+          <Field label={copy.pages.publishAt} hint={copy.pages.publishAtHint}>
+            <DateTimePicker value={form.publishAt} onChange={(value) => set("publishAt", value)} />
+          </Field>
+        ) : null}
         <FormRow>
           <Field label={copy.pages.pageTitle} required>
             <Input value={form.title} onChange={(e) => set("title", e.target.value)} />

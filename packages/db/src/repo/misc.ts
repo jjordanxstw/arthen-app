@@ -1,66 +1,132 @@
 import { AppError } from "@arthen/core"
-import { desc, eq, ilike, or, sql } from "drizzle-orm"
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm"
 import type { Db, DbLike } from "../client"
-import { adminActions, media, waitlist } from "../schema"
+import { adminActions, media, subscribers } from "../schema"
 
-// ── Waitlist ────────────────────────────────────────────────────────
+// ── Subscribers ─────────────────────────────────────────────────────
 
-export interface WaitlistInsert {
+export interface SubscribeInput {
   email: string
-  lineId?: string
-  productId?: string
-  interestedSize?: string
-  heightCm?: number
-  weightKg?: number
   source?: string
 }
 
-/** Idempotent on email: re-signup refreshes interest rather than failing. */
-export async function upsertWaitlist(db: DbLike, input: WaitlistInsert) {
+/**
+ * Idempotent on email.
+ *
+ * Someone who signs up again after unsubscribing is opting back in, so the
+ * status resets — but an already-subscribed address keeps its original
+ * `createdAt`, because that is when they actually joined.
+ */
+export async function subscribe(db: DbLike, input: SubscribeInput) {
   await db
-    .insert(waitlist)
+    .insert(subscribers)
     .values({
-      email: input.email,
-      lineId: input.lineId ?? null,
-      productId: input.productId ?? null,
-      interestedSize: input.interestedSize ?? null,
-      heightCm: input.heightCm ?? null,
-      weightKg: input.weightKg ?? null,
+      email: input.email.trim().toLowerCase(),
       source: input.source ?? null,
+      unsubscribeToken: newUnsubscribeToken(),
     })
     .onConflictDoUpdate({
-      target: waitlist.email,
-      set: {
-        interestedSize: input.interestedSize ?? null,
-        heightCm: input.heightCm ?? null,
-        weightKg: input.weightKg ?? null,
-      },
+      target: subscribers.email,
+      set: { status: "subscribed", updatedAt: new Date() },
     })
 }
 
-export async function listWaitlist(db: DbLike, page: number, pageSize: number) {
+/** 128 bits of URL-safe token. Enough that guessing one is not a strategy. */
+const newUnsubscribeToken = (): string => crypto.randomUUID().replaceAll("-", "")
+
+export interface SubscriberListQuery {
+  page: number
+  pageSize: number
+  status?: "subscribed" | "unsubscribed"
+  source?: string
+  q?: string
+}
+
+export async function listSubscribers(db: DbLike, query: SubscriberListQuery) {
+  const filters = [
+    query.status ? eq(subscribers.status, query.status) : undefined,
+    query.source ? eq(subscribers.source, query.source) : undefined,
+    query.q ? ilike(subscribers.email, `%${query.q}%`) : undefined,
+  ].filter((f) => f !== undefined)
+  const where = filters.length > 0 ? and(...filters) : undefined
+
   const [rows, total] = await Promise.all([
     db
       .select()
-      .from(waitlist)
-      .orderBy(desc(waitlist.createdAt))
-      .limit(pageSize)
-      .offset((page - 1) * pageSize),
-    db.select({ count: sql<number>`count(*)::int` }).from(waitlist),
+      .from(subscribers)
+      .where(where)
+      .orderBy(desc(subscribers.createdAt))
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize),
+    db.select({ count: sql<number>`count(*)::int` }).from(subscribers).where(where),
   ])
   return { rows, total: total[0]?.count ?? 0 }
 }
 
-export async function waitlistSizeDistribution(db: DbLike) {
-  return db
-    .select({ size: waitlist.interestedSize, count: sql<number>`count(*)::int` })
-    .from(waitlist)
-    .groupBy(waitlist.interestedSize)
-    .orderBy(waitlist.interestedSize)
+/** Signups per day and the running totals the admin header shows. */
+export async function subscriberStats(db: DbLike, days: number) {
+  const [totals, bySource, daily] = await Promise.all([
+    db
+      .select({
+        total: sql<number>`count(*)::int`,
+        subscribed: sql<number>`count(*) FILTER (WHERE status = 'subscribed')::int`,
+      })
+      .from(subscribers),
+    db
+      .select({ source: subscribers.source, count: sql<number>`count(*)::int` })
+      .from(subscribers)
+      .groupBy(subscribers.source)
+      .orderBy(desc(sql`count(*)`)),
+    db
+      .select({
+        day: sql<string>`(created_at AT TIME ZONE 'Asia/Bangkok')::date::text`,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(subscribers)
+      .where(sql`created_at >= now() - make_interval(days => ${days})`)
+      .groupBy(sql`(created_at AT TIME ZONE 'Asia/Bangkok')::date`)
+      .orderBy(sql`(created_at AT TIME ZONE 'Asia/Bangkok')::date`),
+  ])
+  return {
+    total: totals[0]?.total ?? 0,
+    subscribed: totals[0]?.subscribed ?? 0,
+    bySource: bySource.map((row) => ({ source: row.source ?? "direct", count: row.count })),
+    daily,
+  }
 }
 
-export async function allWaitlistRows(db: DbLike) {
-  return db.select().from(waitlist).orderBy(desc(waitlist.createdAt))
+export async function allSubscriberRows(db: DbLike) {
+  return db.select().from(subscribers).orderBy(desc(subscribers.createdAt))
+}
+
+export async function setSubscriberStatus(
+  db: DbLike,
+  id: string,
+  status: "subscribed" | "unsubscribed",
+) {
+  const rows = await db
+    .update(subscribers)
+    .set({ status, updatedAt: new Date() })
+    .where(eq(subscribers.id, id))
+    .returning()
+  return rows[0]
+}
+
+export async function deleteSubscriber(db: DbLike, id: string) {
+  const rows = await db.delete(subscribers).where(eq(subscribers.id, id)).returning()
+  return rows[0]
+}
+
+/**
+ * The one-click opt-out behind an emailed link. Answers the same whether the
+ * token matched or not — a token is a capability, and confirming which ones
+ * exist would leak the list.
+ */
+export async function unsubscribeByToken(db: DbLike, token: string): Promise<void> {
+  await db
+    .update(subscribers)
+    .set({ status: "unsubscribed", updatedAt: new Date() })
+    .where(eq(subscribers.unsubscribeToken, token))
 }
 
 // ── Audit ───────────────────────────────────────────────────────────

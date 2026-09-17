@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react"
+import type { InputHTMLAttributes, ReactNode, Ref, TextareaHTMLAttributes } from "react"
 import { cn } from "./cn"
 import { useFieldControl } from "./field"
 
@@ -42,6 +42,8 @@ export function Input({ size = "md", mono, leadingIcon, invalid, className, ...r
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   mono?: boolean
   invalid?: boolean
+  /** For editors that move the caret themselves — the bold button, say. */
+  ref?: Ref<HTMLTextAreaElement>
 }
 
 export function Textarea({ mono, invalid, className, ...rest }: TextareaProps) {

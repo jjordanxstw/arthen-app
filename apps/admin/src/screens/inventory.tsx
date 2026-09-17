@@ -36,6 +36,7 @@ import { copy } from "@/copy"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { api } from "@/lib/api"
 import { formatDateTime } from "@/lib/format"
+import { InventoryImport } from "./inventory-import"
 
 interface InventoryVariant {
   id: string
@@ -173,7 +174,11 @@ export function InventoryScreen() {
 
   return (
     <div className="screen" data-hook="inventory">
-      <PageHeader title={copy.inventory.title} description={copy.inventory.subtitle} />
+      <PageHeader
+        title={copy.inventory.title}
+        description={copy.inventory.subtitle}
+        actions={<InventoryImport onDone={invalidate} />}
+      />
 
       <div className="filters">
         <Field label={copy.common.search} className="filters__grow">

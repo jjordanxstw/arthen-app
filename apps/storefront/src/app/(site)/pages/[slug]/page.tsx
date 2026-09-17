@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 
 import { Markdown } from "@/components/shared/Markdown"
 import { fetchPage } from "@/lib/api"
+import { brandCase } from "@/lib/seo"
 
 interface Props {
   params: Promise<{ slug: string }>
@@ -14,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // Thrown here (before streaming starts) so the response is a real 404.
   if (!page) notFound()
   return {
-    title: page.seo.title ?? page.title,
+    title: brandCase(page.seo.title ?? page.title),
     description: page.seo.description ?? undefined,
   }
 }

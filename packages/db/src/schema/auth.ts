@@ -9,7 +9,6 @@ export const user = pgTable("user", {
   name: text().notNull(),
   email: text().notNull().unique(),
   emailVerified: boolean().notNull().default(false),
-  image: text(),
   role: userRoleEnum().notNull().default("admin"),
   /** Better Auth twoFactor plugin — TOTP is mandatory for admins in production. */
   twoFactorEnabled: boolean().notNull().default(false),

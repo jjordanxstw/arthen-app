@@ -44,7 +44,7 @@ export function buildDeps(bindings: Bindings): ResolvedDeps {
       db,
       config,
       auth: createAuth(db, config),
-      notifier: createNotifier(config),
+      notifier: createNotifier(config, db),
       storage: createStorage(config),
       registry: new PaymentRegistry().register(
         new PromptPayProvider({ promptpayId: config.promptpayId }),

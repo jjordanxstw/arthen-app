@@ -11,13 +11,16 @@ import {
   PanelLeft,
   PanelLeftClose,
   PanelLeftOpen,
+  Rows3,
+  Rows4,
   Search,
   Sun,
 } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { copy } from "@/copy"
 import { useHotkey } from "@/hooks/use-hotkey"
 import { useStoredState } from "@/hooks/use-stored-state"
+import { UnsavedChangesDialog } from "@/hooks/use-unsaved-changes"
 import { signOut } from "@/lib/auth"
 import { STOREFRONT_URL } from "@/lib/image"
 import { NAV_GROUPS, navItemFor } from "@/nav"
@@ -54,6 +57,14 @@ export function AppFrame({ email, children }: { email: string; children: ReactNo
   )
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [density, setDensity] = useStoredState<Density>(
+    "arthen-admin-density",
+    "comfortable",
+    isDensity,
+  )
+  useEffect(() => {
+    document.documentElement.setAttribute("data-density", density)
+  }, [density])
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const stats = useQuery(statsQuery)
   const pendingSlips = stats.data?.proofsPending ?? 0
@@ -139,13 +150,14 @@ export function AppFrame({ email, children }: { email: string; children: ReactNo
                 </a>
               </Button>
             </Tooltip>
-            <UserMenu email={email} />
+            <UserMenu email={email} density={density} setDensity={setDensity} />
           </div>
         </header>
         <main className="page">{children}</main>
       </div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <UnsavedChangesDialog />
     </div>
   )
 }
@@ -161,11 +173,15 @@ function SidebarNav({
 }) {
   return (
     <>
-      <Link to="/" className="sidebar__brand" onClick={onNavigate}>
-        <span className="sidebar__mark" aria-hidden="true">
-          {copy.brandShort}
-        </span>
-        <span className="sidebar__name">{copy.appName}</span>
+      <Link to="/" className="sidebar__brand" onClick={onNavigate} aria-label={copy.appName}>
+        <img
+          className="brand-logo sidebar__name sidebar__wordmark"
+          src="/logos/arthen-wordmark.png"
+          alt=""
+          width={509}
+          height={91}
+          decoding="async"
+        />
       </Link>
       <nav className="sidebar__nav" aria-label={copy.nav.primary}>
         {NAV_GROUPS.map((group) => (
@@ -210,7 +226,24 @@ const THEME_OPTIONS: { value: Theme; label: string; icon: LucideIcon }[] = [
   { value: "system", label: copy.theme.system, icon: Monitor },
 ]
 
-function UserMenu({ email }: { email: string }) {
+type Density = "comfortable" | "compact"
+const DENSITIES: readonly Density[] = ["comfortable", "compact"]
+const isDensity = (value: string): value is Density =>
+  (DENSITIES as readonly string[]).includes(value)
+const DENSITY_OPTIONS: { value: Density; label: string; icon: LucideIcon }[] = [
+  { value: "comfortable", label: copy.density.comfortable, icon: Rows3 },
+  { value: "compact", label: copy.density.compact, icon: Rows4 },
+]
+
+function UserMenu({
+  email,
+  density,
+  setDensity,
+}: {
+  email: string
+  density: Density
+  setDensity: (next: Density) => void
+}) {
   const { theme, setTheme } = useTheme()
   return (
     <DropdownMenu>
@@ -236,6 +269,20 @@ function UserMenu({ email }: { email: string }) {
           >
             {option.label}
             {theme === option.value ? <Check className="menu__check" aria-hidden="true" /> : null}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>{copy.nav.density}</DropdownMenuLabel>
+        {DENSITY_OPTIONS.map((option) => (
+          <DropdownMenuItem
+            key={option.value}
+            icon={<option.icon />}
+            onSelect={() => setDensity(option.value)}
+            aria-checked={density === option.value}
+            role="menuitemradio"
+          >
+            {option.label}
+            {density === option.value ? <Check className="menu__check" aria-hidden="true" /> : null}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />

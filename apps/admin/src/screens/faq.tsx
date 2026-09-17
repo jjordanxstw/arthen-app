@@ -79,6 +79,19 @@ export function FaqScreen() {
     onSuccess: invalidate,
     onError: (error) => toast(error.message, "error"),
   })
+  // Undo re-creates the row: the API has no soft delete, and nothing else
+  // references an FAQ entry, so a fresh id is as good as the old one.
+  const restore = useMutation({
+    mutationFn: (row: FaqRow) =>
+      api.post("/v1/admin/faq", {
+        question: row.question,
+        answer: row.answer,
+        position: row.position,
+        isActive: row.isActive,
+      }),
+    onSuccess: invalidate,
+    onError: (error) => toast(error.message, "error"),
+  })
 
   const newItemButton = (
     <Button onClick={() => setEditing("new")}>
@@ -160,7 +173,15 @@ export function FaqScreen() {
         title={copy.common.confirmDeleteTitle}
         description={deleting ? copy.common.confirmDeleteBody(deleting.question) : ""}
         confirmLabel={copy.common.delete}
-        onConfirm={() => (deleting ? remove.mutateAsync(deleting.id) : null)}
+        onConfirm={async () => {
+          if (!deleting) return
+          const row = deleting
+          await remove.mutateAsync(row.id)
+          toast(copy.common.deleted(row.question), "info", undefined, {
+            label: copy.common.undo,
+            onClick: () => restore.mutate(row),
+          })
+        }}
       />
     </div>
   )

@@ -96,7 +96,7 @@ hammer if a drop gets ugly:
 
 ## 7 · Day-before sanity
 
-- [ ] `curl https://api.yourdomain.com/v1/health` → `{"ok":true,"db":"connected"}`
+- [ ] `curl 'https://api.yourdomain.com/v1/health?db=1'` → `{"ok":true,"db":"connected"}`
 - [ ] Quotas per size are what you intend (Admin → Inventory), MOQ and
       pre-order close date are correct (Admin → Products).
 - [ ] Policies read correctly (refund/minimum-quantity wording is a promise
