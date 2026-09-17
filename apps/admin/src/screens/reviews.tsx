@@ -68,7 +68,7 @@ export function ReviewsScreen() {
 
   const patch = useMutation({
     mutationFn: (input: { row: ReviewRow; changes: Partial<ReviewRow> }) =>
-      api.patch(`/v1/admin/reviews/${input.row.id}`, {
+      api.patch<ReviewRow>(`/v1/admin/reviews/${input.row.id}`, {
         authorName: input.row.authorName,
         rating: input.row.rating,
         title: input.row.title,
@@ -79,9 +79,17 @@ export function ReviewsScreen() {
         reviewedAt: input.row.reviewedAt,
         ...input.changes,
       }),
-    onSuccess: () => {
+    // The row the write returned, put straight into the list — not a
+    // refetch. A switch should settle where it was put without a round trip,
+    // and this is the screen that found the stale-read bug: production reads
+    // went through Hyperdrive's SQL cache, which answered the reread with the
+    // pre-update row and flicked the switch back. That cache is off now, but
+    // taking the row the write already handed us is still the better answer.
+    onSuccess: (row) => {
       toast(copy.common.saved)
-      invalidate()
+      queryClient.setQueryData<{ items: ReviewRow[] }>(["admin-reviews"], (current) =>
+        current ? { items: current.items.map((one) => (one.id === row.id ? row : one)) } : current,
+      )
     },
     onError: (error) => toast(error.message, "error"),
   })

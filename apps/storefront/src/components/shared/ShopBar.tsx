@@ -329,7 +329,18 @@ export function ShopBar({
               commitSearch(term.trim())
             }}
           >
-            <IconSearch size={16} />
+            {/* The magnifier is the submit control, not an ornament. iOS
+                shows a one-field form the accessory bar's "Done", which blurs
+                without submitting, and the return key on that keyboard reads
+                "return" — so a visitor who does not already know to press it
+                is left looking at a term that never ran. */}
+            <button
+              type="submit"
+              className="sf-shopbar-run"
+              aria-label={copy.collections.filter.submit}
+            >
+              <IconSearch size={16} />
+            </button>
             <label className="ui-visually-hidden" htmlFor="shop-q">
               {copy.collections.filter.search}
             </label>
@@ -347,8 +358,16 @@ export function ShopBar({
                 // visitor can no longer see.
                 if (value === "" && queryParam !== "") commitSearch("")
               }}
+              // Leaving the field says the same thing pressing return says,
+              // and on iOS "Done" is a blur — so commit rather than drop it.
+              onBlur={() => {
+                const value = term.trim()
+                if (value !== queryParam) commitSearch(value)
+              }}
               placeholder={copy.collections.filter.searchPlaceholder}
               autoComplete="off"
+              // Labels the return key "search" instead of "return".
+              enterKeyHint="search"
               className="sf-shopbar-input"
             />
           </form>

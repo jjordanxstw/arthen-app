@@ -2505,8 +2505,29 @@ body:has(.sf-cover) {
 }
 /* The glass is the first thing on the sheet's own edge, so it may not be the
    thing that gives when the band runs out of room — the field is. */
-.sf-shopbar-search > svg {
+.sf-shopbar-search svg {
   flex: none;
+}
+/* The magnifier submits the form (see ShopBar), so it is a real button: no box
+   of its own, but padded out to the band's height so a thumb has something to
+   hit, and pulled back by the same amount so the glyph stays where the eye
+   already had it. */
+.sf-shopbar-run {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  block-size: var(--control-height-sm);
+  padding-block: 0;
+  padding-inline: var(--space-2);
+  margin-inline-start: calc(var(--space-2) * -1);
+}
+.sf-shopbar-run:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 .sf-shopbar-input {
   flex: 1;
@@ -2590,7 +2611,7 @@ body:has(.sf-cover) {
    rather than the muted grey the listbox ships with. The stroke is written on
    the path as well as the svg: a presentation attribute on the path would
    otherwise beat the value inherited from its parent. */
-.sf-shopbar-search > svg,
+.sf-shopbar-search svg,
 .sf-shopbar-filter > svg,
 .sf-shopbar-view .ui-listbox-chevron,
 .sf-shopbar-view .ui-listbox-chevron path,

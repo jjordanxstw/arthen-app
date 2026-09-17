@@ -67,6 +67,18 @@ export default async function CollectionPage({ params, searchParams }: Props) {
     page: filters.page ? Number(filters.page) : 1,
   })
 
+  /** Is the visitor looking at a narrowed shelf, or simply at an empty one?
+      The view is deliberately absent: it is the owner's default ordering, not
+      something the visitor set, and clearing it is not a way back. */
+  const listed = (value: string | string[] | undefined) =>
+    Array.isArray(value) ? value.length > 0 : Boolean(value)
+  const narrowed =
+    Boolean(filters.q) ||
+    slug !== "all" ||
+    Boolean(filters.sort) ||
+    listed(filters.availability) ||
+    listed(filters.size)
+
   return (
     <div className="sf-collection-page" data-hook="collection">
       {collection?.heroKey ? (
@@ -111,9 +123,16 @@ export default async function CollectionPage({ params, searchParams }: Props) {
 
       <div className="sf-frame">
         {products.items.length === 0 ? (
-          /* No way out offered: the search field and the filter are directly
-             above, and either is a better answer than a link home. */
-          <EmptyState title={copy.collections.empty} />
+          /* The way back is offered only when there is something to go back
+             from. On a phone the field that narrowed the shelf has scrolled
+             off the top by the time this reads, so pointing at it is no
+             answer; an empty shelf with nothing set is not the visitor's
+             doing and gets no button. */
+          <EmptyState
+            title={copy.collections.empty}
+            cta={narrowed ? copy.collections.emptyCta : undefined}
+            href={narrowed ? "/collections/all" : undefined}
+          />
         ) : (
           <RevealObserver>
             <ProductGrid products={products.items} priorityCount={2} />
