@@ -152,6 +152,23 @@ adminRoutes.on(["GET", "POST"], "/auth/*", (c) => c.get("auth").handler(c.req.ra
 // Everything below requires a signed-in owner/admin.
 adminRoutes.use("*", requireAdmin)
 
+/**
+ * Nothing may hold an admin answer back.
+ *
+ * The admin writes and then rereads, so a stale answer does not look stale —
+ * it looks like the write was lost. Hyperdrive's SQL cache did exactly that in
+ * production (a switch saved, then snapped back to where it had been) and is
+ * now off for this database; this header shuts the same door on every cache
+ * between the Worker and the browser, which no deploy or rebuilt Hyperdrive
+ * config can reopen by accident.
+ */
+adminRoutes.use("*", async (c, next) => {
+  await next()
+  // A route that has already said how it may be held keeps its own answer —
+  // the proof stream says `private, no-store`, which is stricter than this.
+  if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store")
+})
+
 function audit(
   c: Context<AppEnv>,
   action: string,

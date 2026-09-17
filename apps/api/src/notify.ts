@@ -98,7 +98,7 @@ export function createNotifier(config: Config, db?: DbLike): Notifier {
               Authorization: `Bearer ${config.RESEND_API_KEY}`,
             },
             body: JSON.stringify({
-              from: `ARTHEN <${config.RESEND_FROM}>`,
+              from: `arthen <${config.RESEND_FROM}>`,
               to: [message.to],
               subject: message.subject,
               text: message.text,

@@ -291,9 +291,12 @@ export const copy = {
     /** One line for both a filtered-to-nothing sheet and an empty shelf: the
         visitor cannot tell the two apart and does not need to. */
     empty: "Sorry, we couldn't find that",
+    /** Only shown when something is actually narrowing the shelf. */
+    emptyCta: "Show everything",
     filter: {
       search: "Search the shop",
       searchPlaceholder: "search",
+      submit: "Search the shop",
       view: "View",
       open: "filter",
       apply: "apply",
