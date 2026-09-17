@@ -117,20 +117,16 @@ every variant from day one, both SQL paths are implemented and tested, and the
 state machine already routes stocked orders `confirmed → packing` (skipping
 `in_production`). It is a data change, not a migration.
 
-## How to add a new home section type
+## The homepage
 
-1. `packages/contracts/src/content.ts`: add the type to `HOME_SECTION_TYPES`,
-   write its content schema, add it to `homeSectionContentSchemas` and the
-   `homeSectionUpsertSchema` union; extend `resolvedHomeSectionSchema` in
-   `home.ts` if it needs resolved data.
-2. `packages/db`: add the enum value to `home_section_type`
-   (`ALTER TYPE … ADD VALUE` migration) and, if it needs data, a resolve case
-   in `repo/content.ts`.
-3. Storefront: one render case in `components/home/sections.tsx`.
-4. Admin: one form case in `screens/homepage.tsx`.
+There is one screen and it is the gate — a menu, the way a game opens. It used
+to be a row in a ten-type `home_sections` builder; nine of those types had
+renderers and admin editors that no route ever reached, so the builder went in
+favour of four columns on `site_settings.cover` (migration 0010, which carries
+the live gate row across before dropping the table).
 
-The `home.test.ts` API test enumerates every type, so a missing resolve case
-fails CI, and unknown/invalid stored content is *skipped*, never a crash.
+To change what it shows: Admin → Site settings. To change the room behind the
+panel, see the gate section of `docs/UI-HANDOFF.md` — that one is code.
 
 ## Deliberately not built (spec §19)
 
@@ -147,8 +143,7 @@ fails CI, and unknown/invalid stored content is *skipped*, never a crash.
 | 2FA | Better Auth supports it as a plugin; enable when the team is bigger than two known people. |
 | Card payments | The `PaymentProvider` interface, `payments.provider_ref`, webhook route, and `processed_events` are all in place (see above). |
 | Automated slip OCR | Manual review is minutes/day at launch volume and catches what OCR would not; `payment_proofs.declared_*` already stores what OCR would extract. |
-| Customer accounts | Better Auth runs the whole auth stack already; customer accounts are a role value + storefront session UI later. Orders are keyed by email now. |
-| Discount codes | `orders.discount_minor` and `calculateOrderTotal({ discount })` are wired end to end; only the code-entry UI and a codes table are missing. |
+| Customer accounts | Better Auth runs the whole auth stack already; customer accounts are a role value + storefront session UI later. Orders are keyed by email now, and Admin → Customers already assembles a profile, order history and size history from that key. |
 | Subscriptions / multi-warehouse / multi-currency | No plausible 3-year need. Money already carries a currency everywhere, so multi-currency starts from typed ground, not a refactor. |
 
 ## Security model
@@ -174,9 +169,34 @@ fails CI, and unknown/invalid stored content is *skipped*, never a crash.
 - **Admin surface**: Better Auth sessions (no self-signup, login rate-limited,
   secure cross-subdomain cookies in prod), role guard on every route, JSON
   bodies force CORS preflights, and every mutation lands in `admin_actions`.
+  `owner` and `admin` differ in exactly one place: the `/staff` routes
+  (`requireOwner`). Staff changes act directly on the Better Auth tables —
+  a password reset deletes the target's sessions, and the last owner can be
+  neither demoted nor removed.
+- **Rate limits live where the identity is.** The API limits by
+  `cf-connecting-ip`, which for calls the storefront Worker proxies (the
+  holding-page password) is one shared egress address — so that limit is a
+  loose backstop and the real per-visitor count is in the storefront's KV
+  (`allowUnlockAttempt`). The `/v1/health?db=1` probe is capped per IP so an
+  outsider cannot use it to hold the Neon compute awake.
 - **Headers everywhere**: API sets CSP/HSTS/nosniff/frame denial in
-  middleware; the storefront via `next.config.ts` `headers()`; the admin via
-  Workers Assets `public/_headers`.
+  middleware; the admin via Workers Assets `public/_headers`; the storefront
+  sets HSTS and friends in `next.config.ts` and its **CSP per request** in
+  `middleware.ts` (`lib/csp.ts`): a fresh nonce on every response, handed to
+  Next through the request headers so its hydration scripts carry it, and to
+  our JSON-LD tags through `x-nonce`. No `'unsafe-inline'` for scripts and no
+  `'strict-dynamic'` — the host list has to survive for Turnstile and the
+  Cloudflare beacon, which is injected at the edge without our nonce.
+- **The holding-page cookie carries a token**, not just presence: the value
+  is `site_settings.maintenance_preview_token`, mirrored into KV with the
+  rest of the holding blob and rotated whenever the password changes. The
+  middleware compares cookie to KV, so a forged `arthen_preview=1` opens
+  nothing and a new password ends every preview at once.
+- **Customer reviews are capability-gated** the same way payment pages are:
+  the review link carries the order's `pay_token`, the order must be shipped
+  or delivered, and one review per order is enforced by a partial unique
+  index. They land unpublished; only published, customer-sourced rows feed
+  `AggregateRating`.
 - **Injection**: Zod at every boundary; Drizzle parameterized queries only;
   CSV exports defuse spreadsheet formula injection (leading `=+-@` gets an
   apostrophe); admin markdown is HTML-stripped before rendering and link
@@ -184,6 +204,52 @@ fails CI, and unknown/invalid stored content is *skipped*, never a crash.
 - **Accepted risks (documented, small)**: presigned PUTs don't bind file
   size/type at the R2 layer (uploads are rate-limited and only admins view
   proof keys); order lookup requires number+email rather than a token.
+
+## Keeping the database asleep
+
+Neon suspends a compute after five idle minutes, and the free plan allows about
+400 hours of wake time a month. Three things used to prevent it ever sleeping;
+all three are now closed:
+
+- **The five-minute expiry cron** opened a transaction whether or not anything
+  was held — 288 wakeups a day on its own. It now reads a watermark from KV
+  (`apps/api/src/expiry.ts`) and touches Postgres only when a hold has actually
+  fallen due. Checkout and proof-rejection arm the watermark downwards, so the
+  cron can be early but never late, and the daily summary sweeps unconditionally
+  so a lost KV write cannot strand a hold for longer than a day.
+- **Every storefront read was `cache: "no-store"`**, so one crawler sweep cost
+  hundreds of statements. Reads now carry revalidate windows
+  (`apps/storefront/src/lib/api.ts`) backed by a KV incremental cache. Rendering
+  stays per-request — `connection()` in `getSite` keeps it that way, so nothing
+  prerenders against an API that is not running at build time — and the saving
+  comes from the fetch data cache. Live stock, orders and payment windows are
+  still uncached.
+- **`/v1/health` ran `SELECT 1`**, so any uptime monitor held the compute up.
+  The database probe now needs `?db=1`.
+
+Closing the shop (RUNBOOK → "Close the shop") takes it further: the holding
+flag is mirrored into KV, and `proxy.ts` plus the short-circuit in `getSite`
+mean a closed shop answers every request — crawlers included — without a single
+query.
+
+## Operations that are records, not statuses
+
+- **Refunds** are rows (`refunds`: amount, reason, transfer reference, who),
+  because a partial refund is common and a status cannot carry an amount. The
+  ceiling is enforced in the repo across all refunds on the order; only a
+  refund that "closes" the order changes its status (via `transitionOrder`,
+  so stock returns exactly as a cancellation would).
+- **Notifications** are logged (`notifications`) with the rendered body by
+  `createNotifier` itself, so a send that failed can be replayed from the
+  order sheet without recomputing the template against data that has since
+  changed. Logging is best-effort and never fails the send.
+- **Manual orders** reuse the checkout repo end to end (`createOrder`, the
+  payment intent, the watermark) so an order sold over LINE differs from a
+  storefront one only by `admin_actions`; `markOrderPaidManually` walks the
+  same two transitions a slip approval would, then consumes the reservation.
+- **Shipping** is a profile on `site_settings.shipping` read inside
+  `priceCart`, so the storefront quote, the checkout total and the admin's
+  manual order cannot disagree. Empty profile ≡ the original per-product rate.
 
 ## Data-shape notes
 

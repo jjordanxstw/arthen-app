@@ -1,12 +1,18 @@
 import {
+  adminCreateOrderSchema,
   adminNoteSchema,
   adminOrderListQuerySchema,
+  bulkTransitionSchema,
   bulkVariantUpdateSchema,
   collectionProductsSchema,
   collectionUpsertSchema,
+  customerListQuerySchema,
+  discountUpsertSchema,
   faqUpsertSchema,
-  homeSectionUpsertSchema,
+  holdingNoteUpsertSchema,
   inventoryAdjustSchema,
+  inventoryImportSchema,
+  maintenanceUpdateSchema,
   mediaConfirmSchema,
   mediaPresignRequestSchema,
   mediaUpdateSchema,
@@ -17,11 +23,16 @@ import {
   pageUpsertSchema,
   productImagesReplaceSchema,
   productUpsertSchema,
+  refundCreateSchema,
   rejectProofSchema,
   reorderSchema,
   reviewUpsertSchema,
   shipOrderSchema,
   siteSettingsUpdateSchema,
+  staffCreateSchema,
+  staffPasswordSchema,
+  staffRoleUpdateSchema,
+  subscriberListQuerySchema,
   variantUpsertSchema,
 } from "@arthen/contracts"
 import {
@@ -30,27 +41,35 @@ import {
   orderConfirmedEmail,
   orderShippedEmail,
   proofRejectedEmail,
+  reviewRequestEmail,
 } from "@arthen/core"
 import {
   adjustInventory,
-  allWaitlistRows,
+  allSubscriberRows,
   approveProof,
   bulkUpdateVariants,
   createCollection,
-  createHomeSection,
+  createOrder,
   createProduct,
+  createStaff,
   createVariant,
   dashboardStats,
   deleteCollection,
+  deleteDiscount,
   deleteFaq,
-  deleteHomeSection,
+  deleteHoldingNote,
   deleteMedia,
   deletePage,
   deleteReview,
+  deleteSubscriber,
   deleteVariant,
+  discountUsage,
   duplicateProduct,
+  getCustomer,
   getLatestPayment,
   getLatestProof,
+  getMaintenanceAdmin,
+  getNotification,
   getOrderById,
   getOrderItems,
   getProductAdmin,
@@ -61,45 +80,63 @@ import {
   listAllVariants,
   listAudit,
   listCollectionsAdmin,
+  listCustomers,
+  listDiscounts,
   listFaqAdmin,
-  listHomeSectionsAdmin,
+  listHoldingNotesAdmin,
   listMedia,
   listMovements,
+  listNotificationsForOrder,
   listOrders,
   listPagesAdmin,
   listProductsAdmin,
+  listRefunds,
   listReviewsAdmin,
-  listWaitlist,
+  listStaff,
+  listSubscribers,
+  markOrderPaidManually,
+  recordRefund,
+  refundedSoFar,
   rejectProof,
+  removeStaff,
   reorderFaq,
-  reorderHomeSections,
   reorderProducts,
   replaceProductImages,
+  resetStaffTwoFactor,
+  revokeStaffSessions,
   schema,
   setAdminNote,
   setCollectionProducts,
   setProductStatus,
+  setStaffPassword,
+  setStaffRole,
+  setSubscriberStatus,
   shipOrder,
+  subscriberStats,
   transitionOrder,
   updateCollection,
-  updateHomeSection,
+  updateMaintenance,
   updateMediaAlt,
   updateProduct,
   updateSiteSettings,
   updateVariant,
+  upsertDiscount,
   upsertFaq,
+  upsertHoldingNote,
   upsertPage,
   upsertReview,
-  waitlistSizeDistribution,
   writeAudit,
 } from "@arthen/db"
 import { zValidator } from "@hono/zod-validator"
-import { eq, sql } from "drizzle-orm"
+import { hashPassword } from "better-auth/crypto"
+import { eq } from "drizzle-orm"
 import { type Context, Hono } from "hono"
 import { z } from "zod"
 import type { AppEnv } from "../app"
-import { requireAdmin } from "../auth"
+import { requireAdmin, requireOwner } from "../auth"
 import { csvResponse, toCsv } from "../csv"
+import { armWatermark } from "../expiry"
+import { syncHolding } from "../holding"
 import { clientIp, rateLimit } from "../middleware/rate-limit"
 import { mediaKey } from "../r2"
 
@@ -259,36 +296,6 @@ adminRoutes.put(
   },
 )
 
-// ── Home sections ───────────────────────────────────────────────────
-
-adminRoutes.get("/home-sections", async (c) =>
-  c.json({ items: await listHomeSectionsAdmin(c.get("db")) }),
-)
-
-adminRoutes.post("/home-sections", zValidator("json", homeSectionUpsertSchema), async (c) => {
-  const row = await createHomeSection(c.get("db"), c.req.valid("json"))
-  audit(c, "home_section.create", "home_section", row?.id, undefined, row)
-  return c.json(row, 201)
-})
-
-adminRoutes.patch("/home-sections/:id", zValidator("json", homeSectionUpsertSchema), async (c) => {
-  const row = await updateHomeSection(c.get("db"), c.req.param("id"), c.req.valid("json"))
-  audit(c, "home_section.update", "home_section", c.req.param("id"), undefined, row)
-  return c.json(row)
-})
-
-adminRoutes.delete("/home-sections/:id", async (c) => {
-  await deleteHomeSection(c.get("db"), c.req.param("id"))
-  audit(c, "home_section.delete", "home_section", c.req.param("id"))
-  return c.json({ ok: true })
-})
-
-adminRoutes.post("/home-sections/reorder", zValidator("json", reorderSchema), async (c) => {
-  await reorderHomeSections(c.get("db"), c.req.valid("json").ids)
-  audit(c, "home_section.reorder", "home_section", undefined, undefined, c.req.valid("json"))
-  return c.json({ ok: true })
-})
-
 // ── Pages / FAQ / Reviews / Site ────────────────────────────────────
 
 adminRoutes.get("/pages", async (c) => c.json({ items: await listPagesAdmin(c.get("db")) }))
@@ -316,23 +323,28 @@ adminRoutes.get("/faq", async (c) => c.json({ items: await listFaqAdmin(c.get("d
 adminRoutes.post("/faq", zValidator("json", faqUpsertSchema), async (c) => {
   const row = await upsertFaq(c.get("db"), c.req.valid("json"))
   audit(c, "faq.create", "faq", row?.id, undefined, row)
+  // The holding page carries the FAQ, so its mirror is stale until we say so.
+  c.executionCtx.waitUntil(syncHolding(c.env.KV, c.get("db")))
   return c.json(row, 201)
 })
 
 adminRoutes.patch("/faq/:id", zValidator("json", faqUpsertSchema), async (c) => {
   const row = await upsertFaq(c.get("db"), c.req.valid("json"), c.req.param("id"))
   audit(c, "faq.update", "faq", c.req.param("id"), undefined, row)
+  c.executionCtx.waitUntil(syncHolding(c.env.KV, c.get("db")))
   return c.json(row)
 })
 
 adminRoutes.delete("/faq/:id", async (c) => {
   await deleteFaq(c.get("db"), c.req.param("id"))
   audit(c, "faq.delete", "faq", c.req.param("id"))
+  c.executionCtx.waitUntil(syncHolding(c.env.KV, c.get("db")))
   return c.json({ ok: true })
 })
 
 adminRoutes.post("/faq/reorder", zValidator("json", reorderSchema), async (c) => {
   await reorderFaq(c.get("db"), c.req.valid("json").ids)
+  c.executionCtx.waitUntil(syncHolding(c.env.KV, c.get("db")))
   return c.json({ ok: true })
 })
 
@@ -362,7 +374,63 @@ adminRoutes.patch("/site", zValidator("json", siteSettingsUpdateSchema), async (
   const before = await getSiteSettings(c.get("db"))
   const row = await updateSiteSettings(c.get("db"), c.req.valid("json"))
   audit(c, "site.update", "site_settings", "1", before, row)
+  // Brand name and socials show on the holding page too.
+  c.executionCtx.waitUntil(syncHolding(c.env.KV, c.get("db")))
   return c.json(row)
+})
+
+// ── Maintenance / holding page ──────────────────────────────────────
+
+adminRoutes.get("/maintenance", async (c) =>
+  c.json({
+    ...(await getMaintenanceAdmin(c.get("db"))),
+    notes: await listHoldingNotesAdmin(c.get("db")),
+  }),
+)
+
+adminRoutes.patch("/maintenance", zValidator("json", maintenanceUpdateSchema), async (c) => {
+  const { password, ...rest } = c.req.valid("json")
+  const before = await getMaintenanceAdmin(c.get("db"))
+  // An empty string clears the password; omitting the field leaves it alone.
+  const passwordHash =
+    password === undefined ? undefined : password === "" ? null : await hashPassword(password)
+  await updateMaintenance(c.get("db"), { ...rest, passwordHash })
+  const after = await getMaintenanceAdmin(c.get("db"))
+  // Audit that the password changed, never the password itself.
+  audit(c, "maintenance.update", "site_settings", "1", before, {
+    ...after,
+    passwordChanged: password !== undefined,
+  })
+  await syncHolding(c.env.KV, c.get("db"))
+  return c.json(after)
+})
+
+adminRoutes.post("/maintenance/notes", zValidator("json", holdingNoteUpsertSchema), async (c) => {
+  const row = await upsertHoldingNote(c.get("db"), c.req.valid("json"))
+  audit(c, "holding_note.create", "holding_note", row?.id, undefined, row)
+  c.executionCtx.waitUntil(syncHolding(c.env.KV, c.get("db")))
+  return c.json(row, 201)
+})
+
+adminRoutes.patch(
+  "/maintenance/notes/:id",
+  zValidator("json", holdingNoteUpsertSchema),
+  async (c) => {
+    const id = c.req.param("id")
+    const row = await upsertHoldingNote(c.get("db"), c.req.valid("json"), id)
+    if (!row) throw new AppError("NOT_FOUND", "Note not found")
+    audit(c, "holding_note.update", "holding_note", id, undefined, row)
+    c.executionCtx.waitUntil(syncHolding(c.env.KV, c.get("db")))
+    return c.json(row)
+  },
+)
+
+adminRoutes.delete("/maintenance/notes/:id", async (c) => {
+  const row = await deleteHoldingNote(c.get("db"), c.req.param("id"))
+  if (!row) throw new AppError("NOT_FOUND", "Note not found")
+  audit(c, "holding_note.delete", "holding_note", c.req.param("id"), row)
+  c.executionCtx.waitUntil(syncHolding(c.env.KV, c.get("db")))
+  return c.json({ ok: true })
 })
 
 // ── Orders ──────────────────────────────────────────────────────────
@@ -395,14 +463,44 @@ adminRoutes.get("/orders", zValidator("query", adminOrderListQuerySchema), async
   })
 })
 
+// ── Bulk ────────────────────────────────────────────────────────────
+// Registered ahead of the `/orders/:id/*` routes: Hono matches in order,
+// and `:id` would otherwise swallow the literal `bulk` segment.
+
+/**
+ * Best-effort per row: one order that cannot make the transition does not
+ * stop the others, and the response names each failure so nothing is silent.
+ */
+adminRoutes.post("/orders/bulk/transition", zValidator("json", bulkTransitionSchema), async (c) => {
+  const { ids, to } = c.req.valid("json")
+  const db = c.get("db")
+  const failed: { id: string; error: string }[] = []
+  for (const id of ids) {
+    try {
+      await transitionOrder(db, { orderId: id, to, actorId: c.get("adminUser").id })
+    } catch (error) {
+      failed.push({ id, error: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  audit(c, "order.bulk_transition", "order", undefined, undefined, {
+    to,
+    done: ids.length - failed.length,
+    failed,
+  })
+  return c.json({ done: ids.length - failed.length, failed })
+})
+
 adminRoutes.get("/orders/:id", async (c) => {
   const db = c.get("db")
   const order = await getOrderById(db, c.req.param("id"))
   if (!order) throw new AppError("NOT_FOUND", "Order not found")
-  const [items, payment, shipment] = await Promise.all([
+  const [items, payment, shipment, refunds, refundedTotal, sent] = await Promise.all([
     getOrderItems(db, order.id),
     getLatestPayment(db, order.id),
     getShipment(db, order.id),
+    listRefunds(db, order.id),
+    refundedSoFar(db, order.id),
+    listNotificationsForOrder(db, order.id),
   ])
   const proof = payment ? await getLatestProof(db, payment.id) : null
 
@@ -431,6 +529,13 @@ adminRoutes.get("/orders/:id", async (c) => {
     history.push({ at: order.shippedAt.toISOString(), label: "Shipped", actor: null })
   if (order.cancelledAt)
     history.push({ at: order.cancelledAt.toISOString(), label: "Cancelled", actor: null })
+  for (const r of refunds) {
+    history.push({
+      at: r.createdAt.toISOString(),
+      label: `Refunded ${(r.amountMinor / 100).toLocaleString("en-US")} — ${r.reason}`,
+      actor: r.createdBy,
+    })
+  }
   history.sort((a, b) => a.at.localeCompare(b.at))
 
   return c.json({
@@ -496,6 +601,27 @@ adminRoutes.get("/orders/:id", async (c) => {
         }
       : null,
     history,
+    refunds: refunds.map((r) => ({
+      id: r.id,
+      amount: money(r.amountMinor, order.currency),
+      reason: r.reason,
+      transferRef: r.transferRef,
+      restocked: r.restocked,
+      closesOrder: r.closesOrder,
+      createdAt: r.createdAt.toISOString(),
+    })),
+    refundedTotal: money(refundedTotal, order.currency),
+    notifications: sent.map((n) => ({
+      id: n.id,
+      channel: n.channel,
+      template: n.template,
+      recipient: n.recipient,
+      subject: n.subject,
+      status: n.status,
+      error: n.error,
+      resendOf: n.resendOf,
+      createdAt: n.createdAt.toISOString(),
+    })),
   })
 })
 
@@ -548,6 +674,31 @@ adminRoutes.post("/orders/:id/transition", zValidator("json", orderTransitionSch
     actorId: c.get("adminUser").id,
   })
   audit(c, "order.transition", "order", c.req.param("id"), { from: result.from }, { to: result.to })
+
+  // Delivered is the moment to ask for a review: the parcel is in their hands
+  // and the link carries the order's own token, so no account is needed.
+  if (to === "delivered") {
+    const db = c.get("db")
+    const config = c.get("config")
+    const order = await getOrderById(db, c.req.param("id"))
+    if (order?.payToken) {
+      const items = await getOrderItems(db, order.id)
+      const productName = items[0]?.productNameSnapshot ?? "order"
+      c.executionCtx.waitUntil(
+        c.get("notifier").email(
+          {
+            to: order.email,
+            ...reviewRequestEmail({
+              orderNumber: order.orderNumber,
+              productName,
+              reviewUrl: `${config.STOREFRONT_URL}/review/${order.orderNumber}?t=${order.payToken}`,
+            }),
+          },
+          { template: "review.request", orderId: order.id },
+        ),
+      )
+    }
+  }
   return c.json(result)
 })
 
@@ -562,14 +713,17 @@ adminRoutes.post("/orders/:id/approve-proof", async (c) => {
 
   const shipDate = await estimatedShipDateFor(c, order.id)
   c.executionCtx.waitUntil(
-    c.get("notifier").email({
-      to: order.email,
-      ...orderConfirmedEmail({
-        orderNumber: order.orderNumber,
-        estimatedShipDate: shipDate,
-        orderUrl: `${config.STOREFRONT_URL}/order/${order.orderNumber}`,
-      }),
-    }),
+    c.get("notifier").email(
+      {
+        to: order.email,
+        ...orderConfirmedEmail({
+          orderNumber: order.orderNumber,
+          estimatedShipDate: shipDate,
+          orderUrl: `${config.STOREFRONT_URL}/order/${order.orderNumber}`,
+        }),
+      },
+      { template: "order.confirmed", orderId: order.id },
+    ),
   )
   return c.json({ ok: true, status: "confirmed" })
 })
@@ -577,22 +731,27 @@ adminRoutes.post("/orders/:id/approve-proof", async (c) => {
 adminRoutes.post("/orders/:id/reject-proof", zValidator("json", rejectProofSchema), async (c) => {
   const { reason } = c.req.valid("json")
   const config = c.get("config")
-  const { order } = await rejectProof(c.get("db"), {
+  const { order, newExpiry } = await rejectProof(c.get("db"), {
     orderId: c.req.param("id"),
     reviewerId: c.get("adminUser").id,
     reason,
   })
+  // Rejection restarts the payment window, so the hold falls due at a new time.
+  c.executionCtx.waitUntil(armWatermark(c.env.KV, newExpiry))
   audit(c, "order.reject_proof", "order", order.id, undefined, { reason })
   c.executionCtx.waitUntil(
-    c.get("notifier").email({
-      to: order.email,
-      ...proofRejectedEmail({
-        orderNumber: order.orderNumber,
-        reason,
-        // The emailed link carries the pay token so it opens without a gate.
-        payUrl: `${config.STOREFRONT_URL}/pay/${order.orderNumber}${order.payToken ? `?t=${order.payToken}` : ""}`,
-      }),
-    }),
+    c.get("notifier").email(
+      {
+        to: order.email,
+        ...proofRejectedEmail({
+          orderNumber: order.orderNumber,
+          reason,
+          // The emailed link carries the pay token so it opens without a gate.
+          payUrl: `${config.STOREFRONT_URL}/pay/${order.orderNumber}${order.payToken ? `?t=${order.payToken}` : ""}`,
+        }),
+      },
+      { template: "proof.rejected", orderId: order.id },
+    ),
   )
   return c.json({ ok: true, status: "pending_payment" })
 })
@@ -608,21 +767,23 @@ adminRoutes.post("/orders/:id/ship", zValidator("json", shipOrderSchema), async 
     carrier: body.carrier,
     trackingNumber: body.trackingNumber,
     trackingUrl: body.trackingUrl,
-    packedPhotoKey: body.packedPhotoKey,
     actorId: c.get("adminUser").id,
   })
   audit(c, "order.ship", "order", order.id, undefined, body)
   c.executionCtx.waitUntil(
-    c.get("notifier").email({
-      to: order.email,
-      ...orderShippedEmail({
-        orderNumber: order.orderNumber,
-        carrier: body.carrier,
-        trackingNumber: body.trackingNumber,
-        trackingUrl: body.trackingUrl ?? null,
-        orderUrl: `${config.STOREFRONT_URL}/order/${order.orderNumber}`,
-      }),
-    }),
+    c.get("notifier").email(
+      {
+        to: order.email,
+        ...orderShippedEmail({
+          orderNumber: order.orderNumber,
+          carrier: body.carrier,
+          trackingNumber: body.trackingNumber,
+          trackingUrl: body.trackingUrl ?? null,
+          orderUrl: `${config.STOREFRONT_URL}/order/${order.orderNumber}`,
+        }),
+      },
+      { template: "order.shipped", orderId: order.id },
+    ),
   )
   return c.json({ ok: true, shipment })
 })
@@ -733,7 +894,7 @@ adminRoutes.get("/media/:id/usage", async (c) => {
   const key = rows[0]?.r2Key
   if (!key) throw new AppError("NOT_FOUND", "Media not found")
 
-  const [inProducts, inCollections, settings, sections] = await Promise.all([
+  const [inProducts, inCollections, settings] = await Promise.all([
     db
       .select({ productId: schema.productImages.productId })
       .from(schema.productImages)
@@ -743,17 +904,12 @@ adminRoutes.get("/media/:id/usage", async (c) => {
       .from(schema.collections)
       .where(eq(schema.collections.heroR2Key, key)),
     getSiteSettings(db),
-    db
-      .select({ id: schema.homeSections.id, type: schema.homeSections.type })
-      .from(schema.homeSections)
-      .where(sql`${schema.homeSections.content}::text LIKE ${`%${key}%`}`),
   ])
   const usage: string[] = []
   if (inProducts.length > 0) usage.push(`product images (${inProducts.length})`)
   for (const col of inCollections) usage.push(`collection "${col.slug}" hero`)
   if (settings?.ogImageR2Key === key) usage.push("default OG image")
   if (settings?.dbdBadgeR2Key === key) usage.push("DBD badge")
-  for (const s of sections) usage.push(`home section (${s.type})`)
   return c.json({ key, usage })
 })
 
@@ -763,32 +919,350 @@ adminRoutes.delete("/media/:id", async (c) => {
   return c.json({ ok: true })
 })
 
-// ── Waitlist / audit / exports ──────────────────────────────────────
+// ── Refunds ─────────────────────────────────────────────────────────
 
-adminRoutes.get("/waitlist", zValidator("query", pageQuerySchema), async (c) => {
-  const q = c.req.valid("query")
-  const [{ rows, total }, distribution] = await Promise.all([
-    listWaitlist(c.get("db"), q.page, q.pageSize),
-    waitlistSizeDistribution(c.get("db")),
-  ])
-  return c.json({ items: rows, total, distribution, page: q.page, pageSize: q.pageSize })
+adminRoutes.post("/orders/:id/refunds", zValidator("json", refundCreateSchema), async (c) => {
+  const body = c.req.valid("json")
+  const row = await recordRefund(c.get("db"), {
+    orderId: c.req.param("id"),
+    amountMinor: body.amountMinor,
+    reason: body.reason,
+    transferRef: body.transferRef,
+    closeOrder: body.closeOrder,
+    actorId: c.get("adminUser").id,
+  })
+  audit(c, "order.refund", "order", c.req.param("id"), undefined, row)
+  return c.json(row, 201)
 })
 
-adminRoutes.get("/waitlist/export.csv", async (c) => {
-  const rows = await allWaitlistRows(c.get("db"))
+// ── Notifications ───────────────────────────────────────────────────
+
+/**
+ * Sends a logged message again, exactly as it was rendered the first time.
+ * The new attempt gets its own row pointing back at this one.
+ */
+adminRoutes.post("/notifications/:id/resend", async (c) => {
+  const row = await getNotification(c.get("db"), c.req.param("id"))
+  if (!row) throw new AppError("NOT_FOUND", "Notification not found")
+  const meta = { template: row.template, orderId: row.orderId, resendOf: row.id }
+  if (row.channel === "email") {
+    await c
+      .get("notifier")
+      .email({ to: row.recipient, subject: row.subject ?? "", text: row.body }, meta)
+  } else {
+    await c.get("notifier").lineAdmin(row.body, meta)
+  }
+  audit(c, "notification.resend", "notification", row.id)
+  return c.json({ ok: true })
+})
+
+// ── Draft orders ────────────────────────────────────────────────────
+
+/**
+ * An order keyed in by staff for someone who bought over LINE or in person.
+ * Reuses the checkout path — same quota claim, same payment intent, same pay
+ * link — so nothing about a manual order is a special case downstream.
+ */
+adminRoutes.post("/orders", zValidator("json", adminCreateOrderSchema), async (c) => {
+  const body = c.req.valid("json")
+  const db = c.get("db")
+  const config = c.get("config")
+
+  const created = await createOrder(db, {
+    items: body.items,
+    email: body.email,
+    phone: body.phone,
+    lineId: body.lineId,
+    shippingAddress: body.shippingAddress,
+    heightCm: body.heightCm,
+    weightKg: body.weightKg,
+    note: body.note,
+    discountCode: body.discountCode,
+    ttlHours: config.RESERVATION_TTL_HOURS,
+  })
+  c.executionCtx.waitUntil(armWatermark(c.env.KV, created.expiresAt))
+
+  const intent = await c.get("registry").get("promptpay").createPayment({
+    orderNumber: created.orderNumber,
+    amount: created.total,
+  })
+  await db.insert(schema.payments).values({
+    orderId: created.orderId,
+    provider: intent.provider,
+    providerRef: intent.ref,
+    method: intent.method,
+    amountMinor: intent.amount.amountMinor,
+    currency: intent.amount.currency,
+    status: "pending",
+  })
+  if (body.adminNote) await setAdminNote(db, created.orderId, body.adminNote)
+
+  if (body.markPaid) {
+    await markOrderPaidManually(db, { orderId: created.orderId, actorId: c.get("adminUser").id })
+  }
+
+  audit(c, "order.create_manual", "order", created.orderId, undefined, {
+    orderNumber: created.orderNumber,
+    markPaid: body.markPaid,
+  })
+  return c.json(
+    {
+      id: created.orderId,
+      orderNumber: created.orderNumber,
+      payUrl: `${config.STOREFRONT_URL}/pay/${created.orderNumber}?t=${created.payToken}`,
+      total: created.total,
+    },
+    201,
+  )
+})
+
+// ── Inventory import ────────────────────────────────────────────────
+
+/**
+ * Rows by SKU. Quota is a cap, so it is set directly; stock is a count of
+ * physical units, so it goes through the ledger as an adjustment — the
+ * invariant that every stock change writes a movement holds for imports too.
+ */
+adminRoutes.post("/inventory/import", zValidator("json", inventoryImportSchema), async (c) => {
+  const db = c.get("db")
+  const { rows } = c.req.valid("json")
+  const variants = await listAllVariants(db)
+  const bySku = new Map(variants.map((v) => [v.variant.sku.toUpperCase(), v.variant]))
+  const failed: { sku: string; error: string }[] = []
+  let done = 0
+
+  for (const row of rows) {
+    const variant = bySku.get(row.sku.trim().toUpperCase())
+    if (!variant) {
+      failed.push({ sku: row.sku, error: "Unknown SKU" })
+      continue
+    }
+    try {
+      const patch: { id: string; quota?: number | null; priceMinor?: number | null } = {
+        id: variant.id,
+      }
+      if (row.quota !== undefined) patch.quota = row.quota
+      if (row.priceMinor !== undefined) patch.priceMinor = row.priceMinor
+      if (patch.quota !== undefined || patch.priceMinor !== undefined) {
+        await bulkUpdateVariants(db, [patch])
+      }
+      if (row.stock !== undefined && row.stock !== variant.stock) {
+        await adjustInventory(db, {
+          variantId: variant.id,
+          mode: "stock",
+          delta: row.stock - variant.stock,
+          reason: row.stock > variant.stock ? "restock" : "adjust",
+          note: "CSV import",
+          actorId: c.get("adminUser").id,
+        })
+      }
+      done++
+    } catch (error) {
+      failed.push({ sku: row.sku, error: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  audit(c, "inventory.import", "variant", undefined, undefined, { done, failed })
+  return c.json({ done, failed })
+})
+
+// ── Staff (owner only) ──────────────────────────────────────────────
+
+adminRoutes.get("/staff", requireOwner, async (c) =>
+  c.json({
+    items: (await listStaff(c.get("db"))).map((row) => ({
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+    })),
+  }),
+)
+
+adminRoutes.post("/staff", requireOwner, zValidator("json", staffCreateSchema), async (c) => {
+  const row = await createStaff(c.get("db"), c.req.valid("json"))
+  audit(c, "staff.create", "user", row.id, undefined, { email: row.email, role: row.role })
+  return c.json(row, 201)
+})
+
+adminRoutes.patch(
+  "/staff/:id/role",
+  requireOwner,
+  zValidator("json", staffRoleUpdateSchema),
+  async (c) => {
+    const id = c.req.param("id")
+    if (id === c.get("adminUser").id) {
+      throw new AppError("VALIDATION_ERROR", "Ask another owner to change your role")
+    }
+    const row = await setStaffRole(c.get("db"), id, c.req.valid("json").role)
+    audit(c, "staff.role", "user", id, undefined, row)
+    return c.json(row)
+  },
+)
+
+adminRoutes.post(
+  "/staff/:id/password",
+  requireOwner,
+  zValidator("json", staffPasswordSchema),
+  async (c) => {
+    const id = c.req.param("id")
+    await setStaffPassword(c.get("db"), id, c.req.valid("json").password)
+    audit(c, "staff.password", "user", id)
+    return c.json({ ok: true })
+  },
+)
+
+adminRoutes.post("/staff/:id/revoke-sessions", requireOwner, async (c) => {
+  const id = c.req.param("id")
+  const revoked = await revokeStaffSessions(c.get("db"), id)
+  audit(c, "staff.revoke_sessions", "user", id, undefined, { revoked })
+  return c.json({ ok: true, revoked })
+})
+
+adminRoutes.post("/staff/:id/reset-2fa", requireOwner, async (c) => {
+  const id = c.req.param("id")
+  await resetStaffTwoFactor(c.get("db"), id)
+  audit(c, "staff.reset_2fa", "user", id)
+  return c.json({ ok: true })
+})
+
+adminRoutes.delete("/staff/:id", requireOwner, async (c) => {
+  const id = c.req.param("id")
+  if (id === c.get("adminUser").id) {
+    throw new AppError("VALIDATION_ERROR", "You cannot remove your own account")
+  }
+  await removeStaff(c.get("db"), id)
+  audit(c, "staff.remove", "user", id)
+  return c.json({ ok: true })
+})
+
+// ── Customers ───────────────────────────────────────────────────────
+
+// Derived from orders — there is no customers table. See repo/customers.ts.
+adminRoutes.get("/customers", zValidator("query", customerListQuerySchema), async (c) => {
+  const q = c.req.valid("query")
+  const { rows, total } = await listCustomers(c.get("db"), q)
+  return c.json({
+    items: rows.map((row) => ({
+      email: row.email,
+      name: row.name,
+      phone: row.phone,
+      orders: row.orders,
+      spend: money(row.spendMinor, "THB"),
+      firstOrderAt: row.firstOrderAt,
+      lastOrderAt: row.lastOrderAt,
+    })),
+    total,
+    page: q.page,
+    pageSize: q.pageSize,
+  })
+})
+
+adminRoutes.get("/customers/:email", async (c) => {
+  const row = await getCustomer(c.get("db"), decodeURIComponent(c.req.param("email")))
+  if (!row) throw new AppError("NOT_FOUND", "No orders from that address")
+  return c.json({
+    ...row,
+    spend: money(row.spendMinor, "THB"),
+    averageOrder: money(row.averageOrderMinor, "THB"),
+    orders: row.orders.map((order) => ({
+      ...order,
+      total: money(order.totalMinor, order.currency),
+    })),
+  })
+})
+
+adminRoutes.get("/customers/export.csv", async (c) => {
+  const { rows } = await listCustomers(c.get("db"), { page: 1, pageSize: 10_000 })
   const csv = toCsv(
-    ["email", "line_id", "interested_size", "height_cm", "weight_kg", "source", "created_at"],
+    ["email", "name", "phone", "orders", "spend", "first_order", "last_order"],
     rows.map((r) => [
       r.email,
-      r.lineId,
-      r.interestedSize,
-      r.heightCm,
-      r.weightKg,
-      r.source,
-      r.createdAt.toISOString(),
+      r.name,
+      r.phone,
+      r.orders,
+      (r.spendMinor / 100).toFixed(2),
+      r.firstOrderAt,
+      r.lastOrderAt,
     ]),
   )
-  return csvResponse("waitlist.csv", csv)
+  return csvResponse("customers.csv", csv)
+})
+
+// ── Discounts ───────────────────────────────────────────────────────
+
+adminRoutes.get("/discounts", async (c) => {
+  const db = c.get("db")
+  const [rows, usage] = await Promise.all([listDiscounts(db), discountUsage(db)])
+  const savedById = new Map(usage.map((u) => [u.discountId, u.totalMinor]))
+  return c.json({
+    items: rows.map((row) => ({
+      ...row,
+      startsAt: row.startsAt?.toISOString() ?? null,
+      endsAt: row.endsAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+      saved: money(savedById.get(row.id) ?? 0, "THB"),
+    })),
+  })
+})
+
+adminRoutes.post("/discounts", zValidator("json", discountUpsertSchema), async (c) => {
+  const row = await upsertDiscount(c.get("db"), c.req.valid("json"))
+  audit(c, "discount.create", "discount", row.id, undefined, row)
+  return c.json(row, 201)
+})
+
+adminRoutes.patch("/discounts/:id", zValidator("json", discountUpsertSchema), async (c) => {
+  const id = c.req.param("id")
+  const row = await upsertDiscount(c.get("db"), c.req.valid("json"), id)
+  audit(c, "discount.update", "discount", id, undefined, row)
+  return c.json(row)
+})
+
+adminRoutes.delete("/discounts/:id", async (c) => {
+  const row = await deleteDiscount(c.get("db"), c.req.param("id"))
+  if (!row) throw new AppError("NOT_FOUND", "Discount not found")
+  audit(c, "discount.delete", "discount", c.req.param("id"), row)
+  return c.json({ ok: true })
+})
+
+// ── Subscribers / audit / exports ───────────────────────────────────
+
+adminRoutes.get("/subscribers", zValidator("query", subscriberListQuerySchema), async (c) => {
+  const q = c.req.valid("query")
+  const [{ rows, total }, stats] = await Promise.all([
+    listSubscribers(c.get("db"), q),
+    subscriberStats(c.get("db"), 90),
+  ])
+  return c.json({ items: rows, total, stats, page: q.page, pageSize: q.pageSize })
+})
+
+adminRoutes.patch(
+  "/subscribers/:id",
+  zValidator("json", z.object({ status: z.enum(["subscribed", "unsubscribed"]) })),
+  async (c) => {
+    const row = await setSubscriberStatus(
+      c.get("db"),
+      c.req.param("id"),
+      c.req.valid("json").status,
+    )
+    if (!row) throw new AppError("NOT_FOUND", "Subscriber not found")
+    audit(c, "subscriber.status", "subscriber", row.id, undefined, { status: row.status })
+    return c.json(row)
+  },
+)
+
+adminRoutes.delete("/subscribers/:id", async (c) => {
+  const row = await deleteSubscriber(c.get("db"), c.req.param("id"))
+  if (!row) throw new AppError("NOT_FOUND", "Subscriber not found")
+  audit(c, "subscriber.delete", "subscriber", c.req.param("id"), row)
+  return c.json({ ok: true })
+})
+
+adminRoutes.get("/subscribers/export.csv", async (c) => {
+  const rows = await allSubscriberRows(c.get("db"))
+  const csv = toCsv(
+    ["email", "status", "source", "created_at"],
+    rows.map((r) => [r.email, r.status, r.source, r.createdAt.toISOString()]),
+  )
+  return csvResponse("subscribers.csv", csv)
 })
 
 adminRoutes.get("/audit", zValidator("query", pageQuerySchema), async (c) => {

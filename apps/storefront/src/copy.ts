@@ -13,7 +13,7 @@ export const copy = {
     currency: "Currency",
     search: "Search",
     lookbook: "Lookbook",
-    skipToContent: "Skip to content",
+    skipToContent: "skip to content",
     /* What the caption bar says the chrome has open. Our own handle: a title
        bar carrying anyone else's brand would be their mark on our chrome. */
     windowTitle: "arthen_authentic.art",
@@ -23,6 +23,30 @@ export const copy = {
     title: "Lookbook",
     back: "Back",
     empty: "The lookbook is being reshot — check back soon.",
+  },
+
+  /* The closed shop. Everything the owner edits — the heading, the message,
+     the dated log — comes from the database; these are the fixed labels and
+     the fallbacks for a shop shut before anything was written. */
+  holding: {
+    heading: "ARTHEN",
+    message: "we are updating —",
+    logLabel: "What we are working on",
+    wait: "back shortly. thank you for waiting.",
+    subscribeLabel: "Email address",
+    subscribePlaceholder: "Email address",
+    subscribeButton: "Join the restock list",
+    subscribeSuccess: "you are on the list. we will write when it is back.",
+    subscribeError: "that did not go through. check the address and try again.",
+    faqTitle: "questions",
+    enterWithPassword: "enter with password",
+    passwordLabel: "Password",
+    passwordPlaceholder: "password",
+    enter: "Enter",
+    wrongPassword: "That is not it.",
+    tooManyTries: "Too many tries. Wait ten minutes.",
+    instagram: "instagram",
+    tiktok: "tiktok",
   },
 
   home: {
@@ -60,6 +84,10 @@ export const copy = {
     sizeChartTitle: "Size chart",
     measuringNote: "How to measure",
     alsoLike: "You may also like",
+    reviewsTitle: "Reviews",
+    reviewsSummary: (average: number, count: number) =>
+      `${average.toFixed(1)} / 5 from ${count} ${count === 1 ? "buyer" : "buyers"}`,
+    verifiedBuyer: "Verified buyer",
     moqProgress: (claimed: number, min: number) => `${claimed} of ${min} pieces reserved`,
     moqExplainer:
       "This drop goes into production once the minimum is reached. If it is not reached by the closing date, every order is refunded in full.",
@@ -119,6 +147,11 @@ export const copy = {
     summary: "Manifest",
     terms:
       "Pre-order terms: production starts when the drop closes. If the drop does not reach its minimum quantity, every order is refunded in full within 7 days.",
+    discountCode: "promo code",
+    applyCode: "apply",
+    codeApplied: "applied",
+    discountRow: "Discount",
+    discountInvalid: "That code did not work.",
     placeOrder: "Place order & get QR",
     placing: "Reserving your items…",
     errorGeneric: "Something went wrong placing the order. Your card was not charged — try again.",
@@ -207,6 +240,26 @@ export const copy = {
 
   /** The cover's small print. Shorter than the footer's names for the same
       pages, because the strip along the bottom edge has one line to work in. */
+  review: {
+    title: "Leave a review",
+    loading: "Finding your order…",
+    intro: (productName: string, orderNumber: string) =>
+      `How is your ${productName}? This is for order ${orderNumber}. Only your name and your words are shown.`,
+    invalidLink: "This review link is not valid — use the one from your delivery email.",
+    already: "This order already has a review. Thank you.",
+    rating: "Rating",
+    ratingLabel: (n: number) => `${n} out of 5 stars`,
+    pickRating: "Pick a rating first.",
+    name: "Your name",
+    reviewTitle: "Title (optional)",
+    body: "Your review",
+    bodyHint: "How it fits, how it wears. At least ten characters.",
+    submit: "Send review",
+    sending: "Sending…",
+    done: "Thank you.",
+    doneBody: "We read every review before it goes up; yours will appear once it has been.",
+    failed: "That did not go through. Try again in a moment.",
+  },
   gate: {
     legal: {
       exchanges: "exchanges",
@@ -218,8 +271,8 @@ export const copy = {
     },
   },
 
-  /** The subscribe box still posts to the waitlist endpoint; this is its label. */
-  waitlist: {
+  /** The subscribe box's hidden label — the visible word is the placeholder. */
+  subscribe: {
     email: "Email",
   },
 
@@ -298,9 +351,13 @@ export const copy = {
     pagination: "Pagination",
     mainNav: "Main navigation",
     gateNav: "Gate navigation",
-    minimise: "Minimise",
-    maximise: "Maximise",
-    closeWindow: "Close window",
+    /* The window's three controls. Each says what it DOES, not what shape it
+       is: the glyphs are a moon, a doorway and a cross, and a screen reader
+       should never have to describe those. */
+    fold: "Roll the window up",
+    unfold: "Roll the window back down",
+    floorPlan: "Open the floor plan",
+    closeWindow: "Close the window — back to the gate",
     rating: (n: number) => `${n} out of 5 stars`,
   },
 } as const

@@ -1,5 +1,6 @@
 import { AppError, assertTransition, nextStatuses, type OrderStatus } from "@arthen/core"
 import { and, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm"
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core"
 import type { Db, DbLike } from "../client"
 import {
   inventoryMovements,
@@ -13,6 +14,22 @@ import {
 import { confirmReservation, releaseQuota, releaseStock } from "../sql"
 
 // ── Shared loaders ──────────────────────────────────────────────────
+
+/**
+ * The status write, and its line in the order's history.
+ *
+ * Every place that moves an order sets its status through this, so the
+ * tracking page can put a day and an hour on each stage: the history is
+ * appended in SQL (`||` on jsonb) inside the same UPDATE, and so cannot drift
+ * from the status it records. The three *At columns stay for what reads them.
+ */
+export function stamped(status: OrderStatus, at: Date) {
+  const stamp = JSON.stringify([{ status, at: at.toISOString() }])
+  return {
+    status,
+    statusHistory: sql`${orders.statusHistory} || ${stamp}::jsonb`,
+  }
+}
 
 export async function getOrderByNumber(db: DbLike, orderNumber: string) {
   const rows = await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1)
@@ -87,7 +104,7 @@ export async function submitProof(db: Db, input: SubmitProofInput) {
       assertTransition(order.status, "payment_submitted")
       const moved = await tx
         .update(orders)
-        .set({ status: "payment_submitted" })
+        .set(stamped("payment_submitted", now))
         .where(and(eq(orders.id, order.id), eq(orders.status, "pending_payment")))
         .returning({ id: orders.id })
       // Zero rows means the expiry cron won the race — the hold is gone.
@@ -140,7 +157,7 @@ export async function approveProof(db: Db, input: ReviewInput) {
 
     const moved = await tx
       .update(orders)
-      .set({ status: "confirmed", confirmedAt: now })
+      .set({ ...stamped("confirmed", now), confirmedAt: now })
       .where(and(eq(orders.id, order.id), eq(orders.status, "payment_submitted")))
       .returning({ id: orders.id })
     if (moved.length === 0) {
@@ -198,7 +215,7 @@ export async function rejectProof(db: Db, input: RejectInput) {
 
     await tx
       .update(orders)
-      .set({ status: "pending_payment", expiresAt: newExpiry })
+      .set({ ...stamped("pending_payment", now), expiresAt: newExpiry })
       .where(eq(orders.id, order.id))
     await tx
       .update(paymentProofs)
@@ -222,6 +239,62 @@ export async function rejectProof(db: Db, input: RejectInput) {
   })
 }
 
+/**
+ * Confirms an order that was paid outside the site — cash in hand, a transfer
+ * shown on a phone — so no slip will ever be uploaded.
+ *
+ * Mirrors `approveProof` minus the proof: the payment row goes to succeeded,
+ * the reservation is consumed, stock sales hit the ledger. The state machine
+ * has no pending_payment → confirmed edge, so the two legal hops are asserted
+ * in turn and the row moves once; the invariant that no status change skips
+ * `assertTransition` holds, just for a path with no intermediate stop.
+ */
+export async function markOrderPaidManually(
+  db: Db,
+  input: { orderId: string; actorId: string; now?: Date },
+) {
+  const now = input.now ?? new Date()
+  return db.transaction(async (tx) => {
+    const order = await getOrderById(tx, input.orderId)
+    if (!order) throw new AppError("NOT_FOUND", "Order not found")
+    assertTransition(order.status, "payment_submitted", order.sellingMode)
+    assertTransition("payment_submitted", "confirmed", order.sellingMode)
+
+    const moved = await tx
+      .update(orders)
+      .set({ ...stamped("confirmed", now), confirmedAt: now })
+      .where(and(eq(orders.id, order.id), eq(orders.status, order.status)))
+      .returning({ id: orders.id })
+    if (moved.length === 0) {
+      throw new AppError("INVALID_TRANSITION", "Order changed underneath you — reload and retry")
+    }
+
+    await tx
+      .update(payments)
+      .set({ status: "succeeded", updatedAt: now })
+      .where(
+        and(eq(payments.orderId, order.id), inArray(payments.status, ["pending", "submitted"])),
+      )
+
+    const consumed = await confirmReservation(tx, order.id)
+    const stockSales = consumed.filter((c) => c.mode === "stock")
+    if (stockSales.length > 0) {
+      await tx.insert(inventoryMovements).values(
+        stockSales.map((c) => ({
+          variantId: c.variantId,
+          delta: -c.qty,
+          mode: "stock" as const,
+          reason: "sale" as const,
+          refType: "order",
+          refId: order.id,
+          actorId: input.actorId,
+        })),
+      )
+    }
+    return { order: { ...order, status: "confirmed" as OrderStatus } }
+  })
+}
+
 export interface TransitionInput {
   orderId: string
   to: OrderStatus
@@ -242,7 +315,7 @@ export async function transitionOrder(db: Db, input: TransitionInput) {
     const from = order.status
     assertTransition(from, input.to, order.sellingMode)
 
-    const patch: Partial<typeof orders.$inferInsert> = { status: input.to }
+    const patch: PgUpdateSetSource<typeof orders> = stamped(input.to, now)
     if (input.to === "confirmed") patch.confirmedAt = now
     if (input.to === "shipped") patch.shippedAt = now
     if (input.to === "cancelled") patch.cancelledAt = now
@@ -364,7 +437,6 @@ export interface ShipInput {
   carrier: string
   trackingNumber: string
   trackingUrl?: string
-  packedPhotoKey?: string
   actorId: string
   now?: Date
 }
@@ -378,7 +450,7 @@ export async function shipOrder(db: Db, input: ShipInput) {
 
     await tx
       .update(orders)
-      .set({ status: "shipped", shippedAt: now })
+      .set({ ...stamped("shipped", now), shippedAt: now })
       .where(eq(orders.id, order.id))
     const inserted = await tx
       .insert(shipments)
@@ -387,7 +459,6 @@ export async function shipOrder(db: Db, input: ShipInput) {
         carrier: input.carrier,
         trackingNumber: input.trackingNumber,
         trackingUrl: input.trackingUrl ?? null,
-        packedPhotoR2Key: input.packedPhotoKey ?? null,
         status: "in_transit",
         shippedAt: now,
       })

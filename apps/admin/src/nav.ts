@@ -1,9 +1,9 @@
 import type { LinkProps } from "@tanstack/react-router"
 import {
   Boxes,
+  ChartLine,
   CircleQuestionMark,
   FileText,
-  House,
   Images,
   Layers,
   LayoutDashboard,
@@ -13,6 +13,8 @@ import {
   Settings,
   ShoppingBag,
   Star,
+  Tag,
+  UserCog,
   Users,
 } from "lucide-react"
 import { copy } from "@/copy"
@@ -37,14 +39,18 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "overview",
     label: copy.nav.groups.overview,
-    items: [{ to: "/", label: copy.nav.dashboard, icon: LayoutDashboard }],
+    items: [
+      { to: "/", label: copy.nav.dashboard, icon: LayoutDashboard },
+      { to: "/analytics", label: copy.nav.analytics, icon: ChartLine },
+    ],
   },
   {
     id: "sales",
     label: copy.nav.groups.sales,
     items: [
       { to: "/orders", label: copy.nav.orders, icon: ShoppingBag },
-      { to: "/waitlist", label: copy.nav.waitlist, icon: Users },
+      { to: "/customers", label: copy.nav.customers, icon: Users },
+      { to: "/discounts", label: copy.nav.discounts, icon: Tag },
     ],
   },
   {
@@ -58,13 +64,19 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    id: "marketing",
+    label: copy.nav.groups.marketing,
+    items: [
+      { to: "/subscribers", label: copy.nav.subscribers, icon: Users },
+      { to: "/reviews", label: copy.nav.reviews, icon: Star },
+    ],
+  },
+  {
     id: "content",
     label: copy.nav.groups.content,
     items: [
-      { to: "/homepage", label: copy.nav.homepage, icon: House },
       { to: "/pages", label: copy.nav.pages, icon: FileText },
       { to: "/faq", label: copy.nav.faq, icon: CircleQuestionMark },
-      { to: "/reviews", label: copy.nav.reviews, icon: Star },
     ],
   },
   {
@@ -72,6 +84,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: copy.nav.groups.system,
     items: [
       { to: "/settings", label: copy.nav.settings, icon: Settings },
+      { to: "/staff", label: copy.nav.staff, icon: UserCog },
       { to: "/audit", label: copy.nav.audit, icon: ScrollText },
     ],
   },

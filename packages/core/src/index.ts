@@ -28,6 +28,7 @@ export {
   orderShippedEmail,
   proofRejectedEmail,
   proofSubmittedAdmin,
+  reviewRequestEmail,
 } from "./notify/templates"
 export {
   bangkokDateKey,
@@ -57,3 +58,9 @@ export type {
 export { PaymentRegistry } from "./payment/registry"
 export { calculateOrderTotal, type OrderTotal, type OrderTotalInput } from "./pricing"
 export { availableQuota, type QuotaCounts } from "./quota"
+export {
+  type BoldToggle,
+  parseInlineBold,
+  type RichSegment,
+  toggleBold,
+} from "./rich-text"

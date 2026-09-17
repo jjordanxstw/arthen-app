@@ -6,7 +6,7 @@ string (SETUP.md §5.2), `<DIRECT>` = the direct one (§5.3).
 
 ## Site down
 
-1. Scope it: `curl -s https://api.REPLACE_DOMAIN.com/v1/health`
+1. Scope it: `curl -s 'https://api.REPLACE_DOMAIN.com/v1/health?db=1'`
    - `{"ok":true,"db":"connected"}` → API+DB fine; problem is a frontend.
      Check the storefront URL directly, then
      `cd apps/storefront && pnpm exec wrangler tail --env production`.
@@ -21,16 +21,36 @@ string (SETUP.md §5.2), `<DIRECT>` = the direct one (§5.3).
 3. Nothing obvious → check Sentry for a new exception spike; the first stack
    trace usually names the culprit.
 
+## Run a promo code
+
+Admin → Discounts → **New code**. Percentage, fixed amount, or free shipping;
+optional minimum subtotal, total-use cap, per-customer cap, and a date window.
+It works at checkout the moment it is saved.
+
+- **Turn one off** by unticking Active rather than deleting it — deleting a
+  code deletes its redemption history with it.
+- The **Given away** column is what the code has actually cost, summed from
+  every redemption.
+- A cap cannot be overrun by simultaneous checkouts: the counter update is
+  conditional on the cap, so the loser of a race sees the code as claimed.
+
+## Who has ordered before
+
+Admin → **Customers**. Built from orders, keyed by email (checkout is
+guest-only, so the email is the identity). A profile shows lifetime spend,
+every order including the lapsed ones, and **which sizes they actually buy** —
+which is the answer when someone messages asking what size they are.
+
 ## Homepage gate hurting conversion
 
 The full-viewport gate (with its pixel room behind the panel) is a brand
 statement, not a funnel step. If analytics show homepage bounce above ~60%
 after a drop announcement, turn it off — no deploy needed:
 
-1. Admin → Homepage → the **Gate (intro panel)** section → toggle **Inactive**
-   (or Edit → set Effect to "None (static panel)" to keep the panel but drop
-   the room behind it).
-2. The storefront reflects it on the next request.
+1. Admin → Site settings → **Cover** → set Effect to "None", which keeps the
+   panel and drops the pixel room behind it.
+2. The storefront picks it up within five minutes (the `/v1/site` revalidate
+   window); a hard refresh will not beat it.
 
 Data-saver visitors never get the room at all, reduced-motion visitors get one
 still of it, and weak mobile hardware freezes to that same still
@@ -41,6 +61,27 @@ Which room the gate opens on is a code change, not an admin one — see the gate
 section of `docs/UI-HANDOFF.md`. The default room (the temple) draws the menu's frame itself, so with the effect set to "None" — or
 for data-saver visitors — the panel's own bordered box is what shows; that is
 expected.
+
+## Close the shop (holding page)
+
+Admin → Site settings → **Maintenance** → **Close the shop**. Within a minute
+every URL serves the holding page and nothing else is reachable — no redirect,
+no way around it. The flag lives in Workers KV, so a closed shop costs **zero**
+database queries: this is the cheapest state the site can be in, and the right
+one while the Neon compute budget is tight.
+
+- **Set a preview password first.** Without one nobody can see the real shop,
+  including you. Type it on the holding page and you get a 7-day cookie.
+- **"Let existing customers pay and track orders"** keeps `/order` and `/pay`
+  open. Turn it on the moment anyone has an unpaid order — otherwise they
+  cannot finish paying.
+- **Keep the log current.** The dated lines under the message are the only
+  thing a visitor can read; a stale one reads as abandoned.
+- **503 vs 200.** 503 (the default) keeps your pages in Google's index and asks
+  it to come back later. **Do not leave it on for more than about two weeks** —
+  past that Google starts treating the closure as permanent and drops the URLs.
+
+To reopen: untick **Close the shop**. Takes effect within a minute.
 
 ## Customer paid but order shows unpaid
 
@@ -129,7 +170,7 @@ await sql.end();"
 
 # 4. Point Hyperdrive at the restored branch: dash → Hyperdrive → arthen-db →
 #    edit connection string (use the branch's POOLED string). Takes effect in
-#    seconds. Verify /v1/health + spot-check orders in admin.
+#    seconds. Verify /v1/health?db=1 + spot-check orders in admin.
 ```
 
 ## Quota being held hostage (checkout spam / inventory-hold attack)
@@ -163,15 +204,90 @@ closed"; existing unpaid orders keep their payment window. (To also stop new
 
 ## Issue a refund
 
-Money moves by bank transfer (there is no gateway to reverse):
+Money moves by bank transfer (there is no gateway to reverse), and the admin
+keeps the record:
 
 1. Transfer the amount back to the customer's account (verify the account
    name matches the payer on their slip).
-2. Admin → Orders → the order → transition **Refunded** (legal from
-   `confirmed`/`in_production`). This releases the pre-order claim back to
-   quota and marks the payment refunded — the ledger gets a `cancel` row.
-3. The audit log records who did it; add an internal note with the transfer
-   reference.
+2. Admin → Orders → the order → **Refunds → Record a refund**: amount, reason,
+   the transfer reference. Partial refunds leave the order where it is; the
+   form caps the total at what was paid across every refund so far.
+3. Tick **Close the order as refunded and return its units** for a full
+   refund — that moves the order to `refunded`, releases the pre-order claim
+   back to quota and writes the ledger `cancel` row.
+
+Each refund is a row in `refunds` with who recorded it; the audit log has the
+action too.
+
+## Sell over LINE or in person
+
+Admin → Orders → **New order**: pick the variants, enter the customer and the
+address. The order is a normal pending order with the same pay link the
+storefront issues — copy it from the success toast and send it in the chat.
+If they already transferred, tick **mark as paid** and it lands in
+`confirmed` with the reservation consumed, exactly as if a slip had been
+approved.
+
+## Add or remove staff
+
+Admin → Staff (owners only): add an account and hand the password over out of
+band, change a role, reset a password (this signs them out everywhere), reset
+a lost 2FA, or remove them. The last owner cannot be demoted or removed from
+the admin — that path is the SQL below.
+
+## Ship several orders at once
+
+Orders → tick the rows → the bar above the table: **Move to** a status,
+**Print packing slips** (one page per order, opens the print dialog), or
+**Export selected** as CSV. A row that cannot legally make the move is named
+in the toast and left alone; the rest go through.
+
+## Change how shipping is priced
+
+Settings → **Shipping**. Blank everywhere means the per-product flat rate the
+shop launched with. **Free shipping over** waives it above a subtotal; weight
+tiers (using each variant's weight) replace the flat rate when set, with a
+price for parcels heavier than the last tier. Prices are quoted at checkout,
+so a change applies to the next cart, never to an existing order.
+
+## Bulk-adjust stock or quotas
+
+Inventory → **Import CSV** (download the template first). Columns are
+`sku, quota, stock, price`; blank cells leave that value alone. Stock changes go
+through the ledger as adjustments, so the movement history explains them.
+
+## Publish something at a set time
+
+Products: the editor's **Publish at** (shown once the status is Active) keeps
+an active product hidden until that moment — the list shows it as
+*Scheduled*. Pages: the same field under the Published switch. Blank means
+now. The storefront caches catalogue reads for a minute, so a scheduled item
+appears within about a minute of its time, not to the second.
+
+## Customer reviews
+
+When an order is moved to **Delivered**, the customer gets an email with a
+review link (`/review/<order>?t=<token>`). Reviews land in Reviews marked
+*From a customer* and unpublished; turn on **Published** to show them. Only
+published customer reviews feed the product's star rating and the
+`AggregateRating` markup Google reads — owner-typed reviews are shown as
+testimonials but never counted, which is what Google's policy requires. One
+review per order; the link stops working if the order is refunded or
+cancelled.
+
+## Someone has the preview password who should not
+
+Settings → Maintenance → set a new password. That rotates the preview token,
+so every browser that got past the holding page is shut out at once (within
+the storefront's one-minute KV cache).
+
+## A message did not arrive
+
+Every email and LINE push is logged against its order — Orders → the order →
+**Messages sent** shows status and the provider's error. **Resend** sends the
+same rendered body again and logs the retry as a new row pointing at the
+original. `skipped` means the channel is not configured (no Resend key or
+LINE token in that environment), not a failure.
 
 ## Both admins locked out
 
@@ -210,5 +326,5 @@ If the phone was lost rather than replaced, also rotate `BETTER_AUTH_SECRET`
 cd apps/api && pnpm exec wrangler tail --env production        # live API logs
 psql "<POOLED>" -c "SELECT status, count(*) FROM orders GROUP BY 1;"
 psql "<POOLED>" -c "SELECT sku, quota, claimed, stock, reserved FROM variants;"
-curl -s https://api.REPLACE_DOMAIN.com/v1/health
+curl -s 'https://api.REPLACE_DOMAIN.com/v1/health?db=1'
 ```

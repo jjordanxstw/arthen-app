@@ -116,7 +116,9 @@ jobs:
       - name: Health check
         run: |
           set -e
-          url="${{ vars.NEXT_PUBLIC_API_URL }}/v1/health"
+          # ?db=1 opts into the Postgres probe. Plain /v1/health answers from
+          # the Worker alone so heartbeats never hold the Neon compute awake.
+          url="${{ vars.NEXT_PUBLIC_API_URL }}/v1/health?db=1"
           for attempt in 1 2 3 4 5 6; do
             status=$(curl -s --max-time 15 -o /tmp/health.json -w '%{http_code}' \
               -A "arthen-ci-healthcheck" "$url" || echo "000")

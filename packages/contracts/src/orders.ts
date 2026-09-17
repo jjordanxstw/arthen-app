@@ -46,6 +46,13 @@ export const maskedAddressViewSchema = z.object({
 export type MaskedAddressView = z.infer<typeof maskedAddressViewSchema>
 
 /** Customer-facing order view returned by /v1/orders/lookup. */
+/** One move of the order: the status it was moved to, and when. */
+export const statusStampSchema = z.object({
+  status: orderStatusSchema,
+  at: z.iso.datetime({ offset: true }),
+})
+export type StatusStamp = z.infer<typeof statusStampSchema>
+
 export const orderViewSchema = z.object({
   orderNumber: z.string(),
   status: orderStatusSchema,
@@ -54,6 +61,8 @@ export const orderViewSchema = z.object({
   confirmedAt: z.iso.datetime({ offset: true }).nullable(),
   shippedAt: z.iso.datetime({ offset: true }).nullable(),
   expiresAt: z.iso.datetime({ offset: true }).nullable(),
+  /** Every stage reached so far, oldest first — what the tracking page dates. */
+  history: z.array(statusStampSchema),
   estimatedShipDate: z.iso.date().nullable(),
   items: z.array(orderItemViewSchema),
   subtotal: moneySchema,

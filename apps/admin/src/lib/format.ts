@@ -36,3 +36,8 @@ export const parseBahtToMinor = (input: string): number | null => {
 
 export const minorToBaht = (minor: number | null | undefined): string =>
   minor === null || minor === undefined ? "" : (minor / 100).toFixed(2)
+
+/** ISO ↔ the value a datetime-local input wants (minute precision, no zone). */
+export const toLocalInput = (iso: string | null): string => (iso ? iso.slice(0, 16) : "")
+export const fromLocalInput = (value: string): string | null =>
+  value ? new Date(value).toISOString() : null

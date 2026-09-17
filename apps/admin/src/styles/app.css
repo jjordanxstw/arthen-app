@@ -36,6 +36,12 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* The page is usually a fractional height, and the scroller rounds the
+     scrollable extent up — so at the very bottom the viewport sits a hair
+     past the shell, and a sticky box that may not leave its container gets
+     nudged up by that fraction, re-rasterising every icon. Letting the
+     margin box end one hair short of the border box gives it the room. */
+  margin-bottom: calc(-1 * var(--border-width));
   overflow: hidden;
   background: var(--color-bg);
   border-right: var(--border-width) solid var(--color-border);
@@ -56,25 +62,18 @@
   color: inherit;
   text-decoration: none;
 }
-.sidebar__mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: var(--space-8);
-  height: var(--space-8);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-inverse);
-  color: var(--color-ink-inverse);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  font-weight: 600;
+/* The brand is the storefront's wordmark, a single-colour PNG: the dark
+   theme simply inverts it. */
+.sidebar__wordmark {
+  display: block;
+  height: var(--space-4);
+  width: auto;
 }
-.sidebar__name {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: var(--tracking-tight);
-  white-space: nowrap;
+.auth__brand .sidebar__wordmark {
+  height: var(--space-6);
+}
+:root:not([data-theme="light"]) .brand-logo {
+  filter: invert(1);
 }
 .sidebar__nav {
   display: grid;
@@ -156,6 +155,13 @@
 .shell[data-collapsed] .sidebar__brand {
   justify-content: center;
   padding: 0;
+}
+/* The collapsed rail is narrow: the wordmark scales down to its width
+   rather than disappearing, so the rail still says whose it is. */
+.shell[data-collapsed] .sidebar__wordmark {
+  display: block;
+  width: calc(100% - var(--space-4));
+  height: auto;
 }
 .nav-group__item {
   display: contents;
@@ -317,6 +323,12 @@
   display: grid;
   gap: var(--space-6);
   align-content: start;
+  min-width: 0;
+}
+/* Grid items default to min-width:auto, so a row of tab triggers (or any
+   nowrap child) would widen the whole page past a phone screen instead of
+   scrolling inside its own box. */
+.screen > * {
   min-width: 0;
 }
 
@@ -987,15 +999,304 @@ a.row__title:hover {
   color: var(--color-ink-muted);
 }
 
-/* ── waitlist ──────────────────────────────────────────────────────── */
+/* ── subscribers ──────────────────────────────────────────────────────── */
 
-.waitlist-top {
+.subscribers-top {
   display: grid;
   gap: var(--space-4);
   align-items: start;
 }
 @media (min-width: 768px) {
-  .waitlist-top {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  /* Two KPI tiles then the source breakdown, which needs the room. */
+  .subscribers-top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+
+/* ── holding page (settings → maintenance) ─────────────────────────── */
+
+/* The composer sits above the list: pick a day, write the line, add it. On a
+   narrow screen the three controls stack rather than squeezing. */
+/* A dated paragraph, not a line: the date, the writing, then the button —
+   down the page, because the writing is now the tall part of it. */
+.holding-note-new {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+.holding-note-new > * {
+  width: 100%;
+}
+.note-editor {
+  display: grid;
+  gap: var(--space-2);
+}
+.note-editor__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.note-editor__count {
+  margin-left: auto;
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+}
+/* The preview reads the text exactly as the holding page will, so the only
+   question left is whether the emphasis falls in the right places. */
+.note-editor__preview {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+}
+.note-editor__preview-label {
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+.note-editor__preview-body {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.holding-notes {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+/* One row per update: the date column stays fixed so the dates line up, and
+   the publish switch and delete sit at the end where every other row in the
+   admin puts its controls. */
+.holding-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+  font-size: var(--text-sm);
+}
+.holding-note:last-child {
+  border-bottom: none;
+}
+/* Editing takes the whole row: a paragraph does not fit in a table cell. */
+.holding-note--editing {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  justify-items: start;
+}
+.holding-note--editing > * {
+  width: 100%;
+}
+@media (max-width: 767px) {
+  .holding-note {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+  }
+}
+
+/* ── customers ─────────────────────────────────────────────────────── */
+
+.customer-orders {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* One row per order: number, status, what was in it, total, date. On a narrow
+   screen the middle columns stack under the number rather than squeezing. */
+.customer-order {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+  font-size: var(--text-sm);
+}
+.customer-order:last-child {
+  border-bottom: none;
+}
+@media (max-width: 900px) {
+  .customer-order {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+  }
+}
+
+/* A label/value pair list — contact details, addresses. */
+.detail-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.detail-list dt {
+  color: var(--color-ink-muted);
+}
+.detail-list dd {
+  margin: 0;
+}
+
+/* ── cover (settings → cover) ──────────────────────────────────────── */
+
+.cover-nav {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Field then remove, so the inputs line up whatever the labels say. */
+.cover-nav__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* ── bulk actions ──────────────────────────────────────────────────── */
+
+/* Appears above the table only while something is selected; the count on the
+   left, the actions on the right, and a way to clear it that is always there. */
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+}
+.bulk-bar__count {
+  font-weight: 500;
+}
+.bulk-bar__spacer {
+  flex: 1;
+}
+.bulk-bar .select {
+  width: auto;
+  min-width: var(--space-48);
+}
+.table__select {
+  width: 1%;
+  padding-right: 0;
+}
+
+/* ── shipping tiers (settings → shipping) ──────────────────────────── */
+
+.tier-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tier-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+/* ── packing slips (orders → print) ────────────────────────────────── */
+
+.print {
+  display: grid;
+  gap: var(--space-6);
+}
+.print__toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.slip-page {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  background: var(--color-bg-elevated);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.slip-page__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.slip-page__brand {
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+}
+.slip-page__to h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-ink-muted);
+}
+.slip-page__to address {
+  font-style: normal;
+  line-height: var(--leading-normal);
+}
+.slip-page__items {
+  width: 100%;
+  border-collapse: collapse;
+}
+.slip-page__items th,
+.slip-page__items td {
+  padding: var(--space-2) 0;
+  text-align: left;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.slip-page__items th.num,
+.slip-page__items td.num {
+  text-align: right;
+}
+.slip-page__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* Paper: chrome off, one slip per sheet, no card styling. */
+@media print {
+  .sidebar,
+  .topbar,
+  .print__toolbar,
+  .toaster {
+    display: none;
+  }
+  .shell {
+    display: block;
+  }
+  .page {
+    padding: 0;
+    max-width: none;
+  }
+  .slip-page {
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    break-after: page;
+  }
+  .slip-page:last-child {
+    break-after: auto;
   }
 }

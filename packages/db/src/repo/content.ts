@@ -1,20 +1,19 @@
 import {
+  type Cover,
+  coverSchema,
+  DEFAULT_COVER,
   DEFAULT_LISTING_VIEWS,
   type FaqItemView,
-  type HomeSectionType,
-  homeSectionContentSchemas,
   listingViewSchema,
   type PageView,
-  type ResolvedHomeSection,
   type ReviewView,
   type SiteView,
 } from "@arthen/contracts"
-import { and, asc, desc, eq } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, lte, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { DbLike } from "../client"
-import { faqItems, homeSections, pages, reviews, siteSettings } from "../schema"
-import type { ListingViewJson } from "../schema/content"
-import { getCardsBySlugs, listProductCards } from "./catalog"
+import { faqItems, pages, reviews, siteSettings, variants } from "../schema"
+import type { CoverJson, ListingViewJson } from "../schema/content"
 
 // ── Site settings ───────────────────────────────────────────────────
 
@@ -55,6 +54,7 @@ export function toSiteView(
     // the shop with a dropdown that lists nothing — fall back instead.
     listingViews:
       row.listingViews.length > 0 ? listingViewsFromRow(row.listingViews) : DEFAULT_LISTING_VIEWS,
+    cover: coverFromRow(row.cover),
   }
 }
 
@@ -64,96 +64,14 @@ function listingViewsFromRow(rows: ListingViewJson[]): SiteView["listingViews"] 
   return parsed.success ? parsed.data : DEFAULT_LISTING_VIEWS
 }
 
-// ── Home sections ───────────────────────────────────────────────────
-
-export async function listHomeSectionsAdmin(db: DbLike) {
-  return db.select().from(homeSections).orderBy(asc(homeSections.position))
-}
-
 /**
- * Resolves every active section into a render-ready payload. A section whose
- * stored content fails its schema is skipped, never crashes the homepage.
+ * Same deal for the cover. A homepage that failed to parse would render as
+ * nothing at all, so an unreadable value falls back to the default screen
+ * rather than a blank one.
  */
-export async function resolveHomeSections(db: DbLike): Promise<ResolvedHomeSection[]> {
-  const [sections, settings] = await Promise.all([
-    db
-      .select()
-      .from(homeSections)
-      .where(eq(homeSections.isActive, true))
-      .orderBy(asc(homeSections.position)),
-    getSiteSettings(db),
-  ])
-
-  const resolved: ResolvedHomeSection[] = []
-  for (const section of sections) {
-    const type = section.type as HomeSectionType
-    const parsed = homeSectionContentSchemas[type]?.safeParse(section.content)
-    if (!parsed?.success) continue
-    const base = { id: section.id, position: section.position }
-
-    switch (type) {
-      case "marquee": {
-        const content = parsed.data as { items?: string[] }
-        const items =
-          content.items && content.items.length > 0
-            ? content.items
-            : (settings?.announcementItems ?? [])
-        if (items.length > 0) resolved.push({ ...base, type, items })
-        break
-      }
-      case "product_grid": {
-        const content = parsed.data as {
-          title?: string
-          collectionSlug?: string
-          productSlugs?: string[]
-          limit: number
-        }
-        const products = content.productSlugs?.length
-          ? await getCardsBySlugs(db, content.productSlugs)
-          : (
-              await listProductCards(db, {
-                sort: "featured",
-                page: 1,
-                pageSize: content.limit,
-                ...(content.collectionSlug ? { collection: content.collectionSlug } : {}),
-              })
-            ).items
-        resolved.push({
-          ...base,
-          type,
-          title: content.title ?? null,
-          products: products.slice(0, content.limit),
-        })
-        break
-      }
-      case "faq": {
-        const content = parsed.data as { title?: string; limit?: number }
-        const items = await listActiveFaq(db)
-        resolved.push({
-          ...base,
-          type,
-          content,
-          items: items.slice(0, content.limit ?? items.length),
-        })
-        break
-      }
-      case "reviews": {
-        const content = parsed.data as { title?: string; featuredOnly: boolean; limit: number }
-        const { summary, items } = await listPublishedReviews(db, content.featuredOnly)
-        resolved.push({ ...base, type, content, summary, reviews: items.slice(0, content.limit) })
-        break
-      }
-      case "hero":
-      case "editorial":
-      case "image_banner":
-      case "feature_row":
-      case "newsletter":
-      case "gate":
-        resolved.push({ ...base, type, content: parsed.data } as ResolvedHomeSection)
-        break
-    }
-  }
-  return resolved
+function coverFromRow(value: CoverJson): Cover {
+  const parsed = coverSchema.safeParse(value)
+  return parsed.success ? parsed.data : DEFAULT_COVER
 }
 
 // ── FAQ ─────────────────────────────────────────────────────────────
@@ -172,11 +90,16 @@ export async function listActiveFaq(db: DbLike): Promise<FaqItemView[]> {
 export async function listPublishedReviews(
   db: DbLike,
   featuredOnly: boolean,
+  productId?: string,
 ): Promise<{ summary: { average: number; count: number }; items: ReviewView[] }> {
   const all = await db
     .select()
     .from(reviews)
-    .where(eq(reviews.isPublished, true))
+    .where(
+      productId
+        ? and(eq(reviews.isPublished, true), eq(reviews.productId, productId))
+        : eq(reviews.isPublished, true),
+    )
     .orderBy(desc(reviews.reviewedAt))
   const count = all.length
   const average =
@@ -188,18 +111,101 @@ export async function listPublishedReviews(
     title: r.title,
     body: r.body,
     isFeatured: r.isFeatured,
+    source: r.source,
     reviewedAt: r.reviewedAt.toISOString(),
   }))
   return { summary: { average, count }, items }
 }
 
+/**
+ * The number that goes into AggregateRating — customer reviews only, because
+ * Google requires ratings to come from real buyers and the owner-typed rows
+ * are testimonials, not ratings. Null when there are none, so the markup is
+ * simply absent rather than claiming a 5.0 from zero votes.
+ */
+export async function getProductRating(
+  db: DbLike,
+  productId: string,
+): Promise<{ average: number; count: number } | null> {
+  const rows = await db
+    .select({ rating: reviews.rating })
+    .from(reviews)
+    .where(
+      and(
+        eq(reviews.productId, productId),
+        eq(reviews.isPublished, true),
+        eq(reviews.source, "customer"),
+      ),
+    )
+  if (rows.length === 0) return null
+  const average = Math.round((rows.reduce((a, r) => a + r.rating, 0) / rows.length) * 10) / 10
+  return { average, count: rows.length }
+}
+
+export async function reviewExistsForOrder(db: DbLike, orderId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: reviews.id })
+    .from(reviews)
+    .where(eq(reviews.orderId, orderId))
+    .limit(1)
+  return rows.length > 0
+}
+
+/** Lands unpublished: the owner approves it from Reviews before it shows. */
+export async function createCustomerReview(
+  db: DbLike,
+  input: {
+    orderId: string
+    email: string
+    variantId: string | null
+    authorName: string
+    rating: number
+    title: string | null
+    body: string
+  },
+) {
+  const { variantId, ...rest } = input
+  const variant = variantId
+    ? (
+        await db
+          .select({ productId: variants.productId })
+          .from(variants)
+          .where(eq(variants.id, variantId))
+          .limit(1)
+      )[0]
+    : undefined
+  const rows = await db
+    .insert(reviews)
+    .values({
+      ...rest,
+      productId: variant?.productId ?? null,
+      source: "customer",
+      isPublished: false,
+      isFeatured: false,
+    })
+    .returning()
+  return rows[0]
+}
+
 // ── Pages ───────────────────────────────────────────────────────────
+
+/** Scheduled pages stay hidden until their time; null means now. */
+const pageLiveNow = () => or(isNull(pages.publishAt), lte(pages.publishAt, sql`now()`))
+
+/** Slugs for the sitemap — every published page, not just the ones we remember. */
+export async function listPublishedPages(db: DbLike) {
+  return db
+    .select({ slug: pages.slug, updatedAt: pages.updatedAt })
+    .from(pages)
+    .where(and(eq(pages.isPublished, true), pageLiveNow()))
+    .orderBy(asc(pages.slug))
+}
 
 export async function getPublishedPage(db: DbLike, slug: string): Promise<PageView | null> {
   const rows = await db
     .select()
     .from(pages)
-    .where(and(eq(pages.slug, slug), eq(pages.isPublished, true)))
+    .where(and(eq(pages.slug, slug), eq(pages.isPublished, true), pageLiveNow()))
     .limit(1)
   const row = rows[0]
   if (!row) return null

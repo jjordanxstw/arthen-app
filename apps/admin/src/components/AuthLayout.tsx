@@ -18,11 +18,15 @@ export function AuthLayout({
   return (
     <div className="auth" data-hook={hook}>
       <div className="auth__card">
-        <div className="auth__brand">
-          <span className="sidebar__mark" aria-hidden="true">
-            {copy.brandShort}
-          </span>
-          <span className="sidebar__name">{copy.appName}</span>
+        <div className="auth__brand" role="img" aria-label={copy.appName}>
+          <img
+            className="brand-logo sidebar__name sidebar__wordmark"
+            src="/logos/arthen-wordmark.png"
+            alt=""
+            width={509}
+            height={91}
+            decoding="async"
+          />
         </div>
         <div className="stack">
           <h1 className="auth__title">{title}</h1>

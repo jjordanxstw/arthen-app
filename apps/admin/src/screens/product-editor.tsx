@@ -36,7 +36,7 @@ import {
 } from "@/components/ui"
 import { copy } from "@/copy"
 import { useHotkey } from "@/hooks/use-hotkey"
-import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
+import { bypassUnsavedGuard, useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import { api } from "@/lib/api"
 import { minorToBaht, parseBahtToMinor } from "@/lib/format"
 import { mediaUrl } from "@/lib/image"
@@ -88,6 +88,7 @@ interface ProductPayloadRow {
     sizeChart: SizeChart | null
     preorderOpensAt: string | null
     preorderClosesAt: string | null
+    publishAt: string | null
     estimatedShipDate: string | null
     minQuantity: number | null
     sortOrder: number
@@ -114,6 +115,7 @@ interface FormState {
   shipping: string
   preorderOpensAt: string
   preorderClosesAt: string
+  publishAt: string
   estimatedShipDate: string
   minQuantity: string
   isFeatured: boolean
@@ -137,6 +139,7 @@ const EMPTY_FORM: FormState = {
   shipping: "50.00",
   preorderOpensAt: "",
   preorderClosesAt: "",
+  publishAt: "",
   estimatedShipDate: "",
   minQuantity: "",
   isFeatured: false,
@@ -181,6 +184,7 @@ const toForm = (p: ProductPayloadRow["product"]): FormState => ({
   shipping: minorToBaht(p.shippingMinor),
   preorderOpensAt: toLocalInput(p.preorderOpensAt),
   preorderClosesAt: toLocalInput(p.preorderClosesAt),
+  publishAt: toLocalInput(p.publishAt),
   estimatedShipDate: p.estimatedShipDate ?? "",
   minQuantity: p.minQuantity !== null ? String(p.minQuantity) : "",
   isFeatured: p.isFeatured,
@@ -264,6 +268,7 @@ function ProductEditor({
         sizeChart: form.sizeChart,
         preorderOpensAt: fromLocalInput(form.preorderOpensAt),
         preorderClosesAt: fromLocalInput(form.preorderClosesAt),
+        publishAt: fromLocalInput(form.publishAt),
         estimatedShipDate: form.estimatedShipDate || null,
         minQuantity: form.minQuantity ? Number(form.minQuantity) : null,
         sortOrder: initial?.product.sortOrder ?? 0,
@@ -280,7 +285,10 @@ function ProductEditor({
       setBaseline(form)
       queryClient.invalidateQueries(productsQuery)
       queryClient.invalidateQueries({ queryKey: ["admin-product"] })
-      if (isNew) navigate({ to: "/products/$productId", params: { productId: row.id } })
+      if (isNew) {
+        bypassUnsavedGuard()
+        navigate({ to: "/products/$productId", params: { productId: row.id } })
+      }
     },
     onError: (error) => toast(error.message, "error"),
   })
@@ -387,6 +395,14 @@ function ProductEditor({
                   options={STATUS_OPTIONS}
                 />
               </Field>
+              {form.status === "active" ? (
+                <Field label={copy.products.publishAt} hint={copy.products.publishAtHint}>
+                  <DateTimePicker
+                    value={form.publishAt}
+                    onChange={(value) => set("publishAt", value)}
+                  />
+                </Field>
+              ) : null}
               <Field label={copy.products.sellingMode}>
                 <Select
                   value={form.sellingMode}
@@ -472,7 +488,7 @@ function ProductEditor({
           <Card>
             <CardHeader title={copy.products.sections.seo} />
             <CardContent>
-              <Field label={copy.products.seoTitle}>
+              <Field label={copy.products.seoTitle} hint={copy.products.seoTitleHint}>
                 <Input value={form.seoTitle} onChange={(e) => set("seoTitle", e.target.value)} />
               </Field>
               <Field label={copy.products.seoDescription}>

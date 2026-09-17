@@ -1,17 +1,20 @@
 "use client"
 
 import type { ProductDetail, VariantView } from "@arthen/contracts"
-import { Accordion, Button, IconMinus, IconPlus } from "@arthen/ui"
+import { Button, IconMinus, IconPlus } from "@arthen/ui"
 import { useEffect, useState } from "react"
 import { useCart } from "@/components/cart/CartProvider"
-import { Markdown } from "@/components/shared/Markdown"
 import { copy } from "@/copy"
 import { clientFetchAvailability } from "@/lib/client-api"
 import { formatDate, price } from "@/lib/format"
 
 /**
- * Sticky buy column (spec §11.3): price, size selector with sold-out strike
- * and live "only N left", quantity, add to cart, pre-order notice, accordions.
+ * The buy column (spec §11.3): price, size selector with sold-out strike and
+ * live "only N left", quantity, add to cart, pre-order notice.
+ *
+ * What a buyer touches, and nothing else — the prose moved to ProductDetails
+ * under the pictures. That is what lets this column stand still beside a
+ * scrolling gallery instead of scrolling inside itself.
  */
 export function BuyBox({ product }: { product: ProductDetail }) {
   const cart = useCart()
@@ -182,45 +185,6 @@ export function BuyBox({ product }: { product: ProductDetail }) {
           ) : null}
         </div>
       ) : null}
-
-      <Accordion
-        className="sf-buybox-accordion"
-        items={[
-          {
-            id: "description",
-            title: copy.product.accordionDescription,
-            content: <Markdown source={product.description} className="sf-prose sf-prose--sm" />,
-          },
-          ...(product.material || product.careInstructions
-            ? [
-                {
-                  id: "materials",
-                  title: copy.product.accordionMaterials,
-                  content: (
-                    <div className="sf-prose sf-prose--sm">
-                      {product.material ? <p>{product.material}</p> : null}
-                      {product.careInstructions ? <p>{product.careInstructions}</p> : null}
-                    </div>
-                  ),
-                },
-              ]
-            : []),
-          ...(product.sizeChart
-            ? [
-                {
-                  id: "size-guide",
-                  title: copy.product.accordionSizeGuide,
-                  content: <p>{product.sizeChart.note ?? copy.product.sizeChartTitle}</p>,
-                },
-              ]
-            : []),
-          {
-            id: "shipping",
-            title: copy.product.accordionShipping,
-            content: <p>{copy.product.shippingBlurb}</p>,
-          },
-        ]}
-      />
     </div>
   )
 }

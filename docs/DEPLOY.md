@@ -10,7 +10,7 @@ Push to `main`. `.github/workflows/deploy.yml` runs, in order:
 
 install → lint → typecheck → test (unit + db + api against a Postgres 17
 service) → **migrate prod** → deploy **api** → **storefront** → **admin** →
-**health check** (fails the run if `/v1/health` is not `ok+connected`).
+**health check** (fails the run if `/v1/health?db=1` is not `ok+connected`).
 
 That order matters: the API must understand the new schema before the new
 frontends ship, and frontends are backwards-compatible with the previous API
@@ -23,7 +23,7 @@ pnpm db:migrate:prod
 pnpm --filter @arthen/api deploy
 pnpm --filter @arthen/storefront deploy
 pnpm --filter @arthen/admin deploy
-curl -s https://api.REPLACE_DOMAIN.com/v1/health
+curl -s 'https://api.REPLACE_DOMAIN.com/v1/health?db=1'
 ```
 
 ## Pre-deploy checklist

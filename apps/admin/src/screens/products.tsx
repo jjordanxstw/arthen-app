@@ -67,10 +67,14 @@ export function ProductsScreen() {
   })
 
   const setStatus = useMutation({
-    mutationFn: (input: { id: string; status: AdminProductRow["product"]["status"] }) =>
-      api.post(`/v1/admin/products/${input.id}/status`, { status: input.status }),
-    onSuccess: () => {
-      toast(copy.common.saved)
+    mutationFn: (input: {
+      id: string
+      status: AdminProductRow["product"]["status"]
+      /** The caller shows its own toast (archive offers an undo). */
+      silent?: boolean
+    }) => api.post(`/v1/admin/products/${input.id}/status`, { status: input.status }),
+    onSuccess: (_result, input) => {
+      if (!input.silent) toast(copy.common.saved)
       queryClient.invalidateQueries(productsQuery)
     },
     onError: (error) => toast(error.message, "error"),
@@ -132,9 +136,15 @@ export function ProductsScreen() {
         title={copy.products.archive}
         description={archiving ? copy.products.archiveBody(archiving.product.name) : ""}
         confirmLabel={copy.products.archive}
-        onConfirm={() =>
-          archiving ? setStatus.mutateAsync({ id: archiving.product.id, status: "archived" }) : null
-        }
+        onConfirm={async () => {
+          if (!archiving) return
+          const { id, name, status: before } = archiving.product
+          await setStatus.mutateAsync({ id, status: "archived", silent: true })
+          toast(copy.products.archived(name), "info", undefined, {
+            label: copy.common.undo,
+            onClick: () => setStatus.mutate({ id, status: before }),
+          })
+        }}
       />
     </div>
   )
@@ -177,9 +187,17 @@ function ProductRow({
         </p>
       </div>
       <div className="row__side">
-        <Badge tone={STATUS_TONE[product.status]} dot>
-          {copy.products.statusBadge[product.status]}
-        </Badge>
+        {product.status === "active" &&
+        product.publishAt &&
+        new Date(product.publishAt) > new Date() ? (
+          <Badge tone="info" dot>
+            {copy.products.scheduled}
+          </Badge>
+        ) : (
+          <Badge tone={STATUS_TONE[product.status]} dot>
+            {copy.products.statusBadge[product.status]}
+          </Badge>
+        )}
         <Switch
           size="sm"
           checked={product.status === "active"}

@@ -2,166 +2,36 @@ import { z } from "zod"
 import { productSortSchema } from "./catalog"
 import { slugSchema, uuidSchema } from "./common"
 
-// ── Home section content shapes (jsonb) ─────────────────────────────
-// One schema per home_sections.type. The admin builder renders a form from
-// these; the storefront renderer consumes the resolved view.
-
-export const FEATURE_ICONS = ["shipping", "quality", "returns", "secure", "chat", "star"] as const
-export const featureIconSchema = z.enum(FEATURE_ICONS)
-
-export const heroContentSchema = z.object({
-  imageKey: z.string().min(1),
-  heading: z.string().max(120).optional(),
-  subheading: z.string().max(240).optional(),
-  ctaLabel: z.string().max(60).optional(),
-  ctaHref: z.string().max(300).optional(),
-})
-
-export const marqueeContentSchema = z.object({
-  /** Empty = fall back to site_settings.announcement_items. */
-  items: z.array(z.string().min(1).max(160)).max(10).optional(),
-})
-
-export const productGridContentSchema = z.object({
-  title: z.string().max(120).optional(),
-  /** Pick one source; both empty = featured/active products. */
-  collectionSlug: slugSchema.optional(),
-  productSlugs: z.array(slugSchema).max(24).optional(),
-  limit: z.number().int().min(1).max(24).default(8),
-})
-
-export const editorialContentSchema = z.object({
-  heading: z.string().max(160).optional(),
-  body: z.string().min(1).max(4000),
-  ctaLabel: z.string().max(60).optional(),
-  ctaHref: z.string().max(300).optional(),
-})
-
-export const imageBannerContentSchema = z.object({
-  imageKey: z.string().min(1),
-  caption: z.string().max(240).optional(),
-  href: z.string().max(300).optional(),
-})
-
-export const featureRowContentSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        icon: featureIconSchema,
-        label: z.string().min(1).max(80),
-        description: z.string().max(200).optional(),
-      }),
-    )
-    .min(2)
-    .max(4),
-})
-
-export const faqContentSchema = z.object({
-  title: z.string().max(120).optional(),
-  limit: z.number().int().min(1).max(20).optional(),
-})
-
-export const reviewsContentSchema = z.object({
-  title: z.string().max(120).optional(),
-  featuredOnly: z.boolean().default(true),
-  limit: z.number().int().min(1).max(12).default(6),
-})
-
-export const newsletterContentSchema = z.object({
-  heading: z.string().max(120).optional(),
-  subheading: z.string().max(240).optional(),
-})
+// ── The cover (home_sections' only survivor) ────────────────────────
 
 /**
- * Full-viewport intro panel; the section's isActive is the owner toggle.
- * The gate used to run an interactive cloth, so rows seeded before the
- * halftone garden carry `effect: "cloth"` and `clothDensity`. Those are
- * migrated on read rather than in SQL — the content column is jsonb, and a
- * section whose content fails to parse is silently dropped from the page.
+ * The cover is the whole homepage: one screen that opens on a menu, the way a
+ * game does. It used to be one row in a ten-type `home_sections` builder, of
+ * which only this type was ever placed — the other nine had editors and
+ * renderers that nothing reached. The builder is gone; this is now plain
+ * columns on `site_settings`.
+ *
+ * `effect: "none"` keeps the panel and drops the pixel room behind it, which
+ * is the lever the runbook reaches for if the room ever hurts conversion.
  */
-export const gateContentSchema = z.preprocess(
-  (raw) => {
-    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return raw
-    const content: Record<string, unknown> = { ...(raw as Record<string, unknown>) }
-    if (content.effect === "cloth") content.effect = "bloom"
-    if (content.density === undefined && content.clothDensity !== undefined) {
-      content.density = content.clothDensity
-    }
-    delete content.clothDensity
-    return content
-  },
-  z.object({
-    effect: z.enum(["bloom", "none"]).default("bloom"),
-    showSubscribe: z.boolean().default(true),
-    navItems: z
-      .array(z.string().min(1).max(40))
-      .max(8)
-      .default(["shop", "lookbook", "shipping", "contact"]),
-    density: z.enum(["auto", "low", "high"]).default("auto"),
-  }),
-)
+export const coverSchema = z.object({
+  effect: z.enum(["bloom", "none"]).default("bloom"),
+  showSubscribe: z.boolean().default(true),
+  navItems: z
+    .array(z.string().min(1).max(40))
+    .max(8)
+    .default(["shop", "lookbook", "shipping", "contact"]),
+  density: z.enum(["auto", "low", "high"]).default("auto"),
+})
+export type Cover = z.infer<typeof coverSchema>
 
-export const HOME_SECTION_TYPES = [
-  "hero",
-  "marquee",
-  "product_grid",
-  "editorial",
-  "image_banner",
-  "feature_row",
-  "faq",
-  "reviews",
-  "newsletter",
-  "gate",
-] as const
-export type HomeSectionType = (typeof HOME_SECTION_TYPES)[number]
-
-export const homeSectionContentSchemas = {
-  hero: heroContentSchema,
-  marquee: marqueeContentSchema,
-  product_grid: productGridContentSchema,
-  editorial: editorialContentSchema,
-  image_banner: imageBannerContentSchema,
-  feature_row: featureRowContentSchema,
-  faq: faqContentSchema,
-  reviews: reviewsContentSchema,
-  newsletter: newsletterContentSchema,
-  gate: gateContentSchema,
-} as const satisfies Record<HomeSectionType, z.ZodType>
-
-/** Discriminated write shape used by admin create/update. */
-export const homeSectionUpsertSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("hero"), content: heroContentSchema, isActive: z.boolean() }),
-  z.object({ type: z.literal("marquee"), content: marqueeContentSchema, isActive: z.boolean() }),
-  z.object({
-    type: z.literal("product_grid"),
-    content: productGridContentSchema,
-    isActive: z.boolean(),
-  }),
-  z.object({
-    type: z.literal("editorial"),
-    content: editorialContentSchema,
-    isActive: z.boolean(),
-  }),
-  z.object({
-    type: z.literal("image_banner"),
-    content: imageBannerContentSchema,
-    isActive: z.boolean(),
-  }),
-  z.object({
-    type: z.literal("feature_row"),
-    content: featureRowContentSchema,
-    isActive: z.boolean(),
-  }),
-  z.object({ type: z.literal("faq"), content: faqContentSchema, isActive: z.boolean() }),
-  z.object({ type: z.literal("reviews"), content: reviewsContentSchema, isActive: z.boolean() }),
-  z.object({
-    type: z.literal("newsletter"),
-    content: newsletterContentSchema,
-    isActive: z.boolean(),
-  }),
-  z.object({ type: z.literal("gate"), content: gateContentSchema, isActive: z.boolean() }),
-])
-export type HomeSectionUpsert = z.infer<typeof homeSectionUpsertSchema>
+/** What a shop that has never been configured shows. */
+export const DEFAULT_COVER: Cover = {
+  effect: "bloom",
+  showSubscribe: true,
+  navItems: ["shop", "lookbook", "shipping", "contact"],
+  density: "auto",
+}
 
 // ── Public content views ────────────────────────────────────────────
 
@@ -179,9 +49,29 @@ export const reviewViewSchema = z.object({
   title: z.string().nullable(),
   body: z.string(),
   isFeatured: z.boolean(),
+  source: z.enum(["owner", "customer"]),
   reviewedAt: z.iso.datetime({ offset: true }),
 })
 export type ReviewView = z.infer<typeof reviewViewSchema>
+
+/** What a customer sends from the review link in the delivery email. */
+export const customerReviewSchema = z.object({
+  orderNumber: z.string().min(1).max(40),
+  token: z.string().min(8).max(200),
+  authorName: z.string().trim().min(1).max(60),
+  rating: z.number().int().min(1).max(5),
+  title: z.string().trim().max(120).nullable().default(null),
+  body: z.string().trim().min(10).max(2000),
+})
+export type CustomerReview = z.infer<typeof customerReviewSchema>
+
+/** What the review page needs before the form renders. */
+export const reviewContextSchema = z.object({
+  orderNumber: z.string(),
+  productName: z.string(),
+  alreadyReviewed: z.boolean(),
+})
+export type ReviewContext = z.infer<typeof reviewContextSchema>
 
 export const pageViewSchema = z.object({
   slug: slugSchema,
@@ -219,6 +109,89 @@ export const socialLinksSchema = z.object({
   facebook: z.url().optional(),
 })
 
+// ── Holding page (maintenance mode) ─────────────────────────────────
+
+/**
+ * One dated line on the holding page — "17.09.26 · fitting sample 02".
+ * The shop is shut, so this is the only thing a visitor can read; a brand
+ * that keeps it current reads as alive rather than abandoned.
+ */
+export const holdingNoteSchema = z.object({
+  id: uuidSchema,
+  /** Calendar day, not an instant: the reader only ever sees a date. */
+  notedOn: z.iso.date(),
+  /**
+   * A paragraph, not a line: the log is the only place the shop speaks while
+   * it is shut, so there is room to say what is actually happening. Carries
+   * `**bold**` and nothing else (core/rich-text) — never markup.
+   */
+  body: z.string().min(1).max(4000),
+})
+export type HoldingNote = z.infer<typeof holdingNoteSchema>
+
+export const holdingNoteUpsertSchema = holdingNoteSchema.omit({ id: true }).extend({
+  isPublished: z.boolean().default(true),
+})
+export type HoldingNoteUpsert = z.infer<typeof holdingNoteUpsertSchema>
+
+/**
+ * 503 tells Google the shop is shut *for now*: it keeps the URLs it already
+ * indexed and comes back later. 200 would invite it to index the holding page
+ * itself. 503 is right for a pre-launch hold, but only for a few weeks — past
+ * that Google starts treating it as permanent.
+ */
+export const MAINTENANCE_STATUS_CODES = [503, 200] as const
+
+/**
+ * What the storefront needs to decide whether to serve the shop, mirrored into
+ * KV on every save. Deliberately self-contained: the middleware reads this one
+ * value and nothing else, so a closed shop costs zero database queries.
+ */
+export const maintenanceViewSchema = z.object({
+  active: z.boolean(),
+  heading: z.string(),
+  message: z.string(),
+  logoKey: z.string().nullable(),
+  statusCode: z.union([z.literal(503), z.literal(200)]),
+  /** Lets an existing customer still pay and track while the shop is shut. */
+  allowOrders: z.boolean(),
+  notes: z.array(holdingNoteSchema),
+  /**
+   * The shop's own FAQ, mirrored here rather than fetched: the holding page
+   * answers the questions a shut shop invites, and it has to do it without a
+   * query. Edited on the FAQ screen like every other answer.
+   */
+  faq: z.array(faqItemViewSchema),
+  socialLinks: socialLinksSchema,
+  brandName: z.string(),
+  /** Cookie value that gets past the page. Lives in KV, never in a page. */
+  previewToken: z.string(),
+})
+export type MaintenanceView = z.infer<typeof maintenanceViewSchema>
+
+/** Admin write shape. The password is write-only — it is stored hashed. */
+export const maintenanceUpdateSchema = z.object({
+  active: z.boolean().optional(),
+  heading: z.string().max(80).optional(),
+  message: z.string().max(280).optional(),
+  logoKey: z.string().max(300).nullable().optional(),
+  statusCode: z.union([z.literal(503), z.literal(200)]).optional(),
+  allowOrders: z.boolean().optional(),
+  /** Empty string clears it, leaving the shop with no way in but a redeploy. */
+  password: z.string().max(200).optional(),
+})
+export type MaintenanceUpdate = z.infer<typeof maintenanceUpdateSchema>
+
+/** What admin reads back: everything but the password itself. */
+export const maintenanceAdminViewSchema = maintenanceViewSchema.extend({
+  hasPassword: z.boolean(),
+  updatedAt: z.iso.datetime({ offset: true }),
+})
+export type MaintenanceAdminView = z.infer<typeof maintenanceAdminViewSchema>
+
+export const holdingUnlockSchema = z.object({ password: z.string().min(1).max(200) })
+export type HoldingUnlock = z.infer<typeof holdingUnlockSchema>
+
 /** GET /v1/site — chrome data for header, footer, SEO defaults. */
 export const siteViewSchema = z.object({
   brandName: z.string(),
@@ -241,5 +214,7 @@ export const siteViewSchema = z.object({
   /** The shop's view dropdown, owner-defined. Never empty — the reader falls
    *  back to DEFAULT_LISTING_VIEWS rather than rendering a dead control. */
   listingViews: z.array(listingViewSchema).min(1),
+  /** The homepage. Rides along here so `/` costs one request, not two. */
+  cover: coverSchema,
 })
 export type SiteView = z.infer<typeof siteViewSchema>

@@ -23,7 +23,7 @@ LINE Developers → Resend → Sentry**. You also need your domain registered
    ```
 3. Open http://localhost:3000 (shop), http://localhost:5173 (admin — sign in
    with the `ADMIN_EMAIL`/`ADMIN_INITIAL_PASSWORD` from `.env`), and
-   http://localhost:8787/v1/health (should say `"db":"connected"`).
+   http://localhost:8787/v1/health?db=1 (should say `"db":"connected"`).
 
 Everything below is for production.
 
@@ -205,7 +205,7 @@ git push origin main                       # CI deploys api → storefront → a
 Or deploy manually the first time: `pnpm deploy` from the repo root (needs
 `wrangler login` or `CLOUDFLARE_API_TOKEN` in the environment).
 
-Verify: `curl https://api.REPLACE_DOMAIN.com/v1/health` →
+Verify: `curl 'https://api.REPLACE_DOMAIN.com/v1/health?db=1'` →
 `{"ok":true,"db":"connected"}`, open the storefront and the admin, sign in,
 and change the owner password.
 

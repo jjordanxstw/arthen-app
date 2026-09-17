@@ -1,5 +1,6 @@
 import {
   checkoutRequestSchema,
+  discountQuoteRequestSchema,
   type MaskedAddressView,
   type OrderView,
   orderLookupQuerySchema,
@@ -36,6 +37,7 @@ import { eq } from "drizzle-orm"
 import { Hono } from "hono"
 import type { AppEnv } from "../app"
 import type { Config } from "../env"
+import { armWatermark } from "../expiry"
 import { clientIp, rateLimit } from "../middleware/rate-limit"
 import { proofKey } from "../r2"
 import { verifyTurnstile } from "../turnstile"
@@ -127,6 +129,31 @@ checkoutRoutes.post(
   },
 )
 
+/**
+ * Prices a promo code against a cart, before the shopper commits to anything.
+ *
+ * Rate limited per IP: without it this endpoint answers "does this code exist?"
+ * as fast as anyone can ask, which is a code-guessing oracle.
+ */
+checkoutRoutes.post(
+  "/checkout/discount",
+  rateLimit((c) => c.env.KV, { scope: "discount", limit: 20, windowSeconds: 600 }),
+  zValidator("json", discountQuoteRequestSchema),
+  async (c) => {
+    const body = c.req.valid("json")
+    const { totals, discount } = await priceCart(c.get("db"), body.items, new Date(), body.code)
+    if (!discount) throw new AppError("VALIDATION_ERROR", "That code is not valid")
+    return c.json({
+      code: discount.code,
+      discount: money(discount.amountMinor, totals.total.currency),
+      subtotal: totals.subtotal,
+      shipping: totals.shipping,
+      total: totals.total,
+      freeShipping: discount.freeShipping,
+    })
+  },
+)
+
 checkoutRoutes.post(
   "/checkout",
   rateLimit((c) => c.env.KV, { scope: "checkout", limit: 5, windowSeconds: 600 }),
@@ -148,8 +175,13 @@ checkoutRoutes.post(
       heightCm: body.heightCm,
       weightKg: body.weightKg,
       note: body.note,
+      discountCode: body.discountCode,
       ttlHours: config.RESERVATION_TTL_HOURS,
     })
+
+    // Tell the expiry cron a hold now exists, so it wakes Postgres when this
+    // one falls due instead of every five minutes regardless (see expiry.ts).
+    c.executionCtx.waitUntil(armWatermark(c.env.KV, created.expiresAt))
 
     // Reservation committed — create the payment intent via the registry seam.
     const provider = c.get("registry").get("promptpay")
@@ -177,6 +209,7 @@ checkoutRoutes.post(
           itemSummary,
           email: body.email,
         }),
+        { template: "admin.new_order", orderId: created.orderId },
       ),
     )
 
@@ -269,6 +302,7 @@ checkoutRoutes.post(
               ? money(body.declaredAmountMinor, order.currency)
               : null,
         }),
+        { template: "admin.proof_submitted", orderId: order.id },
       ),
     )
     const updated = await getOrderByNumber(db, order.orderNumber)
@@ -323,6 +357,7 @@ checkoutRoutes.get(
       confirmedAt: order.confirmedAt?.toISOString() ?? null,
       shippedAt: order.shippedAt?.toISOString() ?? null,
       expiresAt: order.expiresAt?.toISOString() ?? null,
+      history: order.statusHistory,
       estimatedShipDate: order.sellingMode === "preorder" ? estimatedShipDate : null,
       items: items.map((i) => ({
         sku: i.skuSnapshot,

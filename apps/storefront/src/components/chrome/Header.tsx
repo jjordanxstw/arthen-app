@@ -6,18 +6,20 @@ import {
   IconClose,
   IconMenu,
   IconWindowClose,
-  IconWindowMaximise,
-  IconWindowMinimise,
+  IconWindowDoor,
+  IconWindowFold,
+  IconWindowUnfold,
   Listbox,
 } from "@arthen/ui"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { copy } from "@/copy"
 import { price } from "@/lib/format"
 import { allRooms, currentRoom, headerRooms } from "@/lib/rooms"
 import { useCart } from "../cart/CartProvider"
+import { FlowerRule } from "./FlowerRule"
 import { LegalNav } from "./LegalNav"
 import { Panel } from "./Panel"
 import { Colophon, LEGAL_LINKS } from "./SmallPrint"
@@ -69,29 +71,83 @@ function Wordmark({ brandName }: { brandName: string }) {
  * title — which is also why it hugs the frame on three sides instead of
  * keeping the inset every other row of the slab keeps.
  *
- * The controls are real buttons with nothing behind them yet: what a click
- * should do is still open. They are built as buttons rather than drawn as
- * decoration so that arming them later is a handler, not a rewrite.
+ * All three controls are armed now, and each does the thing its glyph says
+ * rather than the thing a desktop window would do:
  *
- * All three of a window's controls are here, and their glyphs are pixel art —
- * an 8x8 grid of whole cells rather than the hairline pen the rest of the site
- * draws with. It is the one quotation of an old desktop the chrome makes, and
- * it only reads as one at full weight.
+ *   moon    rolls the window up — the chrome folds to this bar alone, and
+ *           the moon comes back full to roll it down again.
+ *   doorway opens the floor plan at ANY width: the same panel the burger
+ *           hangs below the masthead, reachable from the caption bar.
+ *   cross   closes the window — the way out to the gate.
+ *
+ * The glyphs are pixel art on an 8x8 grid rather than the hairline pen the
+ * rest of the site draws with: this is the one quotation of an old desktop
+ * the chrome makes, and it only reads as one at full weight. Each carries a
+ * cell or two of the gate's blood — the cross wholly so, being the one that
+ * leaves.
  */
-function TitleBar() {
+function TitleBar({
+  folded,
+  onFold,
+  floorPlanOpen,
+  onFloorPlan,
+  doorRef,
+}: {
+  folded: boolean
+  onFold: () => void
+  floorPlanOpen: boolean
+  onFloorPlan: () => void
+  doorRef: React.RefObject<HTMLButtonElement | null>
+}) {
   return (
     <div className="sf-titlebar sf-slab--fill" data-hook="titlebar">
-      <span className="sf-titlebar-name">{copy.nav.windowTitle}</span>
+      {/* The window's name is the wordmark itself — the brand as it is drawn,
+          cut off the ground it was photographed on (that ground is not thrown
+          away: it is what the mark's plate beside this bar is printed on). The
+          words the mark stands for are the image's accessible name, so the bar
+          still SAYS what the window has open. unoptimized for the same reason
+          the mark is: the project loader reads every src as an R2 key. */}
+      <span className="sf-titlebar-name">
+        <Image
+          src="/logos/arthen-wordmark.png"
+          alt={copy.nav.windowTitle}
+          width={509}
+          height={91}
+          unoptimized
+          priority
+          className="sf-titlebar-mark"
+        />
+        <FlowerRule patternId="sf-titlebar-flowers" />
+      </span>
       <span className="sf-titlebar-buttons">
-        <button type="button" className="sf-titlebar-button" aria-label={copy.a11y.minimise}>
-          <IconWindowMinimise size={16} />
+        <button
+          type="button"
+          className="sf-titlebar-button"
+          aria-label={folded ? copy.a11y.unfold : copy.a11y.fold}
+          aria-pressed={folded}
+          onClick={onFold}
+        >
+          {folded ? <IconWindowUnfold size={16} /> : <IconWindowFold size={16} />}
         </button>
-        <button type="button" className="sf-titlebar-button" aria-label={copy.a11y.maximise}>
-          <IconWindowMaximise size={16} />
+        <button
+          type="button"
+          className="sf-titlebar-button"
+          ref={doorRef}
+          aria-label={copy.a11y.floorPlan}
+          aria-expanded={floorPlanOpen}
+          aria-controls={MENU_PANEL_ID}
+          onClick={onFloorPlan}
+        >
+          <IconWindowDoor size={16} />
         </button>
-        <button type="button" className="sf-titlebar-button" aria-label={copy.a11y.closeWindow}>
+        {/* The one control that leaves, so the one control that is a link. */}
+        <Link
+          href="/"
+          className="sf-titlebar-button sf-titlebar-button--close"
+          aria-label={copy.a11y.closeWindow}
+        >
           <IconWindowClose size={16} />
-        </button>
+        </Link>
       </span>
     </div>
   )
@@ -121,12 +177,37 @@ export function Header({ site, year }: { site: SiteView; year: number }) {
   const floor = allRooms(site.nav)
   const here = currentRoom(floor, pathname)
 
-  const [menuOpen, setMenuOpen] = useState(false)
+  // One panel, two ways in: the burger below the collapse and the caption
+  // bar's doorway at any width. Which one opened it decides where focus goes
+  // back to — and whether widening the window closes it, since only the
+  // burger's copy is the one CSS takes away at 1024.
+  const [menuTrigger, setMenuTrigger] = useState<"burger" | "door" | null>(null)
+  const menuOpen = menuTrigger !== null
   const menuRef = useRef<HTMLButtonElement>(null)
-  const closeMenu = () => setMenuOpen(false)
+  const doorRef = useRef<HTMLButtonElement>(null)
+  const closeMenu = useCallback(() => setMenuTrigger(null), [])
+
+  // The window rolled up to its own caption bar. The flag goes on the root
+  // element rather than on the header, because --header-height is what every
+  // sticky offset on the site is measured from: move it there and the shop
+  // bar, the sheet and the policy strip all follow without knowing why.
+  const [folded, setFolded] = useState(false)
+  useEffect(() => {
+    const root = document.documentElement
+    if (folded) root.dataset.chromeFolded = "true"
+    else delete root.dataset.chromeFolded
+    return () => {
+      delete root.dataset.chromeFolded
+    }
+  }, [folded])
 
   return (
-    <header className="sf-header" data-hook="header">
+    <header
+      className="sf-header"
+      data-hook="header"
+      data-folded={folded || undefined}
+      data-floorplan={menuTrigger === "door" || undefined}
+    >
       <div className="sf-header-inner">
         <Wordmark brandName={site.brandName} />
 
@@ -134,7 +215,16 @@ export function Header({ site, year }: { site: SiteView; year: number }) {
               holding everything the chrome does — the floor plan from the
               front of that row, the cart and the currency from the end. */}
         <div className="sf-slab--frame sf-slab--cart">
-          <TitleBar />
+          <TitleBar
+            folded={folded}
+            onFold={() => {
+              setFolded((current) => !current)
+              closeMenu()
+            }}
+            floorPlanOpen={menuOpen}
+            onFloorPlan={() => setMenuTrigger((current) => (current ? null : "door"))}
+            doorRef={doorRef}
+          />
 
           <div className="sf-slab-foot">
             {/* The floor plan reads from the front of the row; below the
@@ -195,7 +285,7 @@ export function Header({ site, year }: { site: SiteView; year: number }) {
               aria-expanded={menuOpen}
               aria-controls={MENU_PANEL_ID}
               aria-label={menuOpen ? copy.nav.close : copy.nav.open}
-              onClick={() => setMenuOpen((current) => !current)}
+              onClick={() => setMenuTrigger((current) => (current ? null : "burger"))}
             >
               {menuOpen ? <IconClose size={24} /> : <IconMenu size={24} />}
             </button>
@@ -205,15 +295,19 @@ export function Header({ site, year }: { site: SiteView; year: number }) {
 
       {/* Exactly one "Main navigation" exists at any width: CSS hides the
             rule below 768 and this panel at and above it, and display:none
-            takes an element out of the accessibility tree entirely. */}
+            takes an element out of the accessibility tree entirely.
+
+            Above 1024 the rule is back and the burger is gone, so an open
+            panel there can only have come from the caption bar's doorway —
+            and that one must survive the resize the burger's copy dies on. */}
       <Panel
         id={MENU_PANEL_ID}
         variant="menu"
         open={menuOpen}
         onClose={closeMenu}
-        triggerRef={menuRef}
+        triggerRef={menuTrigger === "door" ? doorRef : menuRef}
         lockScroll
-        closeAbove={ROOMS_QUERY}
+        closeAbove={menuTrigger === "door" ? undefined : ROOMS_QUERY}
       >
         <nav className="sf-menu-rooms" aria-label={copy.a11y.mainNav}>
           {floor.map((room, index) => (
