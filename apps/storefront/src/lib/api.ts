@@ -2,23 +2,47 @@ import type {
   AvailabilityView,
   CollectionView,
   FaqItemView,
-  HomeView,
   OrderView,
   PageView,
   PaymentView,
   ProductCard,
   ProductDetail,
   ProductFacets,
+  ReviewView,
   SiteView,
 } from "@arthen/contracts"
+import { cache } from "react"
 import { API_URL } from "./env"
 
 /**
- * Server-side fetchers (RSC). Everything is no-store: admin edits go live on
- * the next request, and pages render at the edge next to the API.
+ * How long each kind of read may be served from the incremental cache.
+ *
+ * Every fetch here used to be `no-store`, so one crawler sweep of the catalog
+ * cost hundreds of Postgres statements and the Neon compute never suspended.
+ * These windows bound that: a page is rebuilt at most once per window no
+ * matter how much traffic arrives, and an admin edit shows up when it lapses.
+ *
+ * Anything a customer must see the instant it changes — live stock, an order,
+ * a payment window — stays uncached below.
  */
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { cache: "no-store" })
+const REVALIDATE = {
+  /** Brand chrome. Changes a few times a year. */
+  site: 300,
+  /** Prices, names, sold-out state. Short enough that a drop edit lands fast. */
+  catalog: 60,
+  /** Markdown policy pages. */
+  page: 600,
+} as const
+
+/** `false` opts a read out of the cache entirely. */
+type Revalidate = number | false
+
+/**
+ * Server-side fetchers (RSC).
+ */
+async function get<T>(path: string, revalidate: Revalidate = false): Promise<T> {
+  const init: RequestInit = revalidate === false ? { cache: "no-store" } : { next: { revalidate } }
+  const res = await fetch(`${API_URL}${path}`, init)
   if (!res.ok) {
     if (res.status === 404) throw new NotFoundError(path)
     throw new Error(`API ${path} failed: ${res.status}`)
@@ -33,17 +57,16 @@ export class NotFoundError extends Error {
   }
 }
 
-async function getOrNull<T>(path: string): Promise<T | null> {
+async function getOrNull<T>(path: string, revalidate: Revalidate = false): Promise<T | null> {
   try {
-    return await get<T>(path)
+    return await get<T>(path, revalidate)
   } catch (error) {
     if (error instanceof NotFoundError) return null
     throw error
   }
 }
 
-export const fetchSite = (): Promise<SiteView> => get("/v1/site")
-export const fetchHome = (): Promise<HomeView> => get("/v1/home")
+export const fetchSite = (): Promise<SiteView> => get("/v1/site", REVALIDATE.site)
 
 export interface ProductList {
   items: ProductCard[]
@@ -76,24 +99,45 @@ export const fetchProducts = (params: {
     }
   }
   const qs = search.toString()
-  return get(`/v1/catalog/products${qs ? `?${qs}` : ""}`)
+  return get(`/v1/catalog/products${qs ? `?${qs}` : ""}`, REVALIDATE.catalog)
 }
 
-export const fetchProduct = (slug: string): Promise<ProductDetail | null> =>
-  getOrNull(`/v1/catalog/products/${slug}`)
+/**
+ * Deduped per request: `generateMetadata` and the page body both ask for the
+ * same product, and without `cache()` that was two round trips — and two sets
+ * of Postgres statements — for every product view.
+ */
+export const fetchProduct = cache(
+  (slug: string): Promise<ProductDetail | null> =>
+    getOrNull(`/v1/catalog/products/${slug}`, REVALIDATE.catalog),
+)
 
 export const fetchCollections = (): Promise<{ items: CollectionView[] }> =>
-  get("/v1/catalog/collections")
+  get("/v1/catalog/collections", REVALIDATE.catalog)
 
-export const fetchCollection = (slug: string): Promise<CollectionView | null> =>
-  getOrNull(`/v1/catalog/collections/${slug}`)
+export const fetchCollection = cache(
+  (slug: string): Promise<CollectionView | null> =>
+    getOrNull(`/v1/catalog/collections/${slug}`, REVALIDATE.catalog),
+)
 
+/** Live stock. Never cached — a sold-out size must read as sold out at once. */
 export const fetchAvailability = (variantId: string): Promise<AvailabilityView | null> =>
   getOrNull(`/v1/catalog/variants/${variantId}/availability`)
 
-export const fetchPage = (slug: string): Promise<PageView | null> => getOrNull(`/v1/pages/${slug}`)
+export const fetchPage = cache(
+  (slug: string): Promise<PageView | null> => getOrNull(`/v1/pages/${slug}`, REVALIDATE.page),
+)
 
-export const fetchFaq = (): Promise<{ items: FaqItemView[] }> => get("/v1/faq")
+/** Published page slugs, for the sitemap. */
+export const fetchPages = (): Promise<{ items: { slug: string; updatedAt: string }[] }> =>
+  get("/v1/pages", REVALIDATE.page)
+
+export const fetchProductReviews = (
+  productId: string,
+): Promise<{ summary: { average: number; count: number }; items: ReviewView[] }> =>
+  get(`/v1/reviews?productId=${encodeURIComponent(productId)}`, REVALIDATE.catalog)
+
+export const fetchFaq = (): Promise<{ items: FaqItemView[] }> => get("/v1/faq", REVALIDATE.page)
 
 export const fetchPaymentView = (
   orderNumber: string,

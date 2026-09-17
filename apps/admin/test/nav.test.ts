@@ -8,17 +8,20 @@ describe("navigation model", () => {
     expect(paths).toEqual(
       expect.arrayContaining([
         "/",
+        "/analytics",
         "/orders",
+        "/customers",
+        "/discounts",
         "/products",
         "/collections",
         "/inventory",
-        "/homepage",
         "/pages",
         "/faq",
         "/reviews",
         "/settings",
+        "/staff",
         "/media",
-        "/waitlist",
+        "/subscribers",
         "/audit",
       ]),
     )
@@ -31,6 +34,7 @@ describe("navigation model", () => {
     expect(navItemFor("/products/abc-123")?.item.to).toBe("/products")
     expect(navItemFor("/products/abc-123")?.group.id).toBe("catalog")
     expect(navItemFor("/orders")?.group.id).toBe("sales")
+    expect(navItemFor("/subscribers")?.group.id).toBe("marketing")
     expect(navItemFor("/nowhere")).toBeNull()
   })
 })

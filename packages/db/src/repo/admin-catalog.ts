@@ -5,7 +5,6 @@ import {
   collectionProducts,
   collections,
   faqItems,
-  homeSections,
   pages,
   productImages,
   products,
@@ -15,7 +14,6 @@ import {
 } from "../schema"
 import type {
   CollectionUpsert,
-  HomeSectionUpsert,
   ProductImageUpsert,
   ProductUpsert,
   VariantUpsert,
@@ -40,6 +38,7 @@ const productValues = (input: ProductUpsert) => ({
   sizeChart: input.sizeChart,
   preorderOpensAt: input.preorderOpensAt ? new Date(input.preorderOpensAt) : null,
   preorderClosesAt: input.preorderClosesAt ? new Date(input.preorderClosesAt) : null,
+  publishAt: input.publishAt ? new Date(input.publishAt) : null,
   estimatedShipDate: input.estimatedShipDate,
   minQuantity: input.minQuantity,
   sortOrder: input.sortOrder,
@@ -261,7 +260,6 @@ export async function replaceProductImages(
           alt: image.alt,
           width: image.width,
           height: image.height,
-          blurhash: image.blurhash,
           variantColor: image.variantColor,
           sortOrder: index,
         })),
@@ -342,54 +340,6 @@ export async function setCollectionProducts(db: Db, collectionId: string, produc
 
 // ── Home sections / pages / faq / reviews / settings ────────────────
 
-export async function createHomeSection(db: Db, input: HomeSectionUpsert) {
-  const maxRows = await db
-    .select({ max: sql<number>`coalesce(max(position), -1)::int` })
-    .from(homeSections)
-  const rows = await db
-    .insert(homeSections)
-    .values({
-      type: input.type,
-      content: input.content as Record<string, unknown>,
-      isActive: input.isActive,
-      position: (maxRows[0]?.max ?? -1) + 1,
-      updatedAt: new Date(),
-    })
-    .returning()
-  return rows[0]
-}
-
-export async function updateHomeSection(db: Db, id: string, input: HomeSectionUpsert) {
-  const rows = await db
-    .update(homeSections)
-    .set({
-      type: input.type,
-      content: input.content as Record<string, unknown>,
-      isActive: input.isActive,
-      updatedAt: new Date(),
-    })
-    .where(eq(homeSections.id, id))
-    .returning()
-  const row = rows[0]
-  if (!row) throw new AppError("NOT_FOUND", "Home section not found")
-  return row
-}
-
-export async function deleteHomeSection(db: Db, id: string) {
-  await db.delete(homeSections).where(eq(homeSections.id, id))
-}
-
-export async function reorderHomeSections(db: Db, ids: string[]) {
-  await db.transaction(async (tx) => {
-    for (const [index, id] of ids.entries()) {
-      await tx
-        .update(homeSections)
-        .set({ position: index, updatedAt: new Date() })
-        .where(eq(homeSections.id, id))
-    }
-  })
-}
-
 export async function listPagesAdmin(db: DbLike) {
   return db.select().from(pages).orderBy(asc(pages.slug))
 }
@@ -401,15 +351,17 @@ export async function upsertPage(
     title: string
     body: string
     isPublished: boolean
+    publishAt: string | null
     seoTitle: string | null
     seoDescription: string | null
   },
   id?: string,
 ) {
+  const values = { ...input, publishAt: input.publishAt ? new Date(input.publishAt) : null }
   if (id) {
     const rows = await db
       .update(pages)
-      .set({ ...input, updatedAt: new Date() })
+      .set({ ...values, updatedAt: new Date() })
       .where(eq(pages.id, id))
       .returning()
     const row = rows[0]
@@ -418,7 +370,7 @@ export async function upsertPage(
   }
   const rows = await db
     .insert(pages)
-    .values({ ...input, updatedAt: new Date() })
+    .values({ ...values, updatedAt: new Date() })
     .returning()
   return rows[0]
 }
@@ -509,6 +461,10 @@ export async function updateSiteSettings(db: Db, patch: Record<string, unknown>)
     dbdBadgeKey: "dbdBadgeR2Key",
     dbdBadgeUrl: "dbdBadgeUrl",
     listingViews: "listingViews",
+    // Both jsonb. Missing from this map, a save from the Cover tab returned
+    // 200 and changed nothing — the allowlist is the write path.
+    cover: "cover",
+    shipping: "shipping",
   }
   for (const [key, value] of Object.entries(patch)) {
     const column = columnByKey[key]

@@ -1,14 +1,16 @@
 import { GateSection } from "@/components/gate/GateContent"
-import { fetchHome } from "@/lib/api"
+import { getSite } from "@/lib/site"
 
 /**
  * The cover is the gate and nothing else — one screen, the way a game opens on
- * its menu. The other home sections still exist as components and still have
- * their admin editors; they are simply not placed on this route.
+ * its menu.
+ *
+ * This used to fetch /v1/home and pick the one section out of ten that was
+ * ever placed. The other nine types had renderers and admin editors that
+ * nothing reached, so the builder went; the gate is now four fields on site
+ * settings, which the layout already has in hand.
  */
 export default async function HomePage() {
-  const { sections } = await fetchHome()
-  const gate = sections.find((section) => section.type === "gate")
-  if (gate?.type !== "gate") return null
-  return <GateSection content={gate.content} />
+  const site = await getSite()
+  return <GateSection cover={site.cover} />
 }

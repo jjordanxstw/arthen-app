@@ -3,11 +3,14 @@
 import type {
   CheckoutRequest,
   CheckoutResponse,
+  CustomerReview,
+  DiscountQuoteResponse,
   ErrorEnvelope,
   PaymentView,
   PresignResponse,
   QuoteResponse,
-  WaitlistRequest,
+  ReviewContext,
+  SubscribeRequest,
 } from "@arthen/contracts"
 import { API_URL } from "./env"
 
@@ -39,14 +42,42 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return res.json() as Promise<T>
 }
 
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, { cache: "no-store" })
+  if (!res.ok) {
+    const envelope = (await res.json().catch(() => null)) as ErrorEnvelope | null
+    throw new ApiError(
+      envelope?.error.code ?? "INTERNAL",
+      envelope?.error.message ?? `Request failed (${res.status})`,
+      envelope?.error.details,
+    )
+  }
+  return res.json() as Promise<T>
+}
+
+/** What the review page shows before its form; NOT_FOUND when the link is not theirs. */
+export const fetchReviewContext = (orderNumber: string, token: string): Promise<ReviewContext> =>
+  getJson(
+    `/v1/reviews/context?order=${encodeURIComponent(orderNumber)}&t=${encodeURIComponent(token)}`,
+  )
+
+export const submitReview = (body: CustomerReview): Promise<{ ok: boolean }> =>
+  post("/v1/reviews", body)
+
 export const submitCheckout = (body: CheckoutRequest): Promise<CheckoutResponse> =>
   post("/v1/checkout", body)
 
 export const requestQuote = (items: { variantId: string; qty: number }[]): Promise<QuoteResponse> =>
   post("/v1/checkout/quote", { items })
 
-export const joinWaitlist = (body: WaitlistRequest): Promise<{ ok: boolean }> =>
-  post("/v1/waitlist", body)
+/** Prices a promo code against the cart. Throws an ApiError naming why not. */
+export const requestDiscount = (
+  items: { variantId: string; qty: number }[],
+  code: string,
+): Promise<DiscountQuoteResponse> => post("/v1/checkout/discount", { items, code })
+
+export const subscribe = (body: SubscribeRequest): Promise<{ ok: boolean }> =>
+  post("/v1/subscribe", body)
 
 export interface PayAccessInput {
   token?: string

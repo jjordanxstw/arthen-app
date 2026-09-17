@@ -1,4 +1,5 @@
 import {
+  type CellContext,
   type ColumnDef,
   flexRender,
   getCoreRowModel,
@@ -7,8 +8,9 @@ import {
   useReactTable,
 } from "@tanstack/react-table"
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react"
-import { type HTMLAttributes, type ReactNode, useState } from "react"
+import { type HTMLAttributes, type ReactNode, useMemo, useRef, useState } from "react"
 import { copy } from "@/copy"
+import { Checkbox } from "./checkbox"
 import { cn } from "./cn"
 import { Skeleton } from "./skeleton"
 
@@ -99,6 +101,64 @@ export interface DataTableProps<T> {
   sortable?: boolean
   dense?: boolean
   className?: string
+  /**
+   * Row selection. Pass the selected ids and a setter and a checkbox column
+   * appears first; the header box selects everything on the page. Ids come
+   * from `getRowId`, so pass that too.
+   */
+  selected?: ReadonlySet<string>
+  onSelectedChange?: (next: Set<string>) => void
+  selectLabel?: string
+}
+
+interface SelectionLive<T> {
+  selected?: ReadonlySet<string>
+  onSelectedChange?: (next: Set<string>) => void
+  data: T[]
+  getRowId?: (row: T) => string
+  selectLabel: string
+}
+
+function buildSelectColumn<T>(live: { current: SelectionLive<T> }): ColumnDef<T, unknown> {
+  const SelectAll = () => {
+    const { selected, onSelectedChange, data, getRowId, selectLabel } = live.current
+    if (!selected || !onSelectedChange || !getRowId) return null
+    const ids = data.map((row) => getRowId(row))
+    const allOn = ids.length > 0 && ids.every((id) => selected.has(id))
+    return (
+      <Checkbox
+        aria-label={selectLabel}
+        checked={allOn}
+        onCheckedChange={(on) => {
+          const next = new Set(selected)
+          for (const id of ids) on ? next.add(id) : next.delete(id)
+          onSelectedChange(next)
+        }}
+      />
+    )
+  }
+  const SelectRow = ({ row }: CellContext<T, unknown>) => {
+    const { selected, onSelectedChange, getRowId, selectLabel } = live.current
+    if (!selected || !onSelectedChange || !getRowId) return null
+    const id = getRowId(row.original)
+    return (
+      <Checkbox
+        aria-label={selectLabel}
+        checked={selected.has(id)}
+        onCheckedChange={(on) => {
+          const next = new Set(selected)
+          on ? next.add(id) : next.delete(id)
+          onSelectedChange(next)
+        }}
+      />
+    )
+  }
+  return {
+    id: "__select",
+    header: SelectAll,
+    cell: SelectRow,
+    meta: { className: "shrink table__select" },
+  }
 }
 
 /** Declarative table: columns, data, optional sorting and row activation. */
@@ -112,11 +172,26 @@ export function DataTable<T>({
   sortable = false,
   dense = false,
   className,
+  selected,
+  onSelectedChange,
+  selectLabel = "Select",
 }: DataTableProps<T>) {
+  const selectable = Boolean(selected && onSelectedChange && getRowId)
+  // The checkbox column is built once per mount and reads the live props
+  // through a ref. Rebuilding it on every render would hand TanStack new
+  // component types, and React would remount every checkbox — dropping
+  // focus for anyone selecting rows with the keyboard.
+  const latest = useRef({ selected, onSelectedChange, data, getRowId, selectLabel })
+  latest.current = { selected, onSelectedChange, data, getRowId, selectLabel }
+  const [selectColumn] = useState(() => buildSelectColumn<T>(latest))
+  const allColumns = useMemo<ColumnDef<T, unknown>[]>(
+    () => (selectable ? [selectColumn, ...columns] : columns),
+    [selectable, selectColumn, columns],
+  )
   const [sorting, setSorting] = useState<SortingState>([])
   const table = useReactTable({
     data,
-    columns,
+    columns: allColumns,
     getRowId,
     state: { sorting },
     onSortingChange: setSorting,
@@ -178,7 +253,7 @@ export function DataTable<T>({
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.length === 0 ? (
-            <TableEmpty colSpan={columns.length}>{emptyMessage}</TableEmpty>
+            <TableEmpty colSpan={allColumns.length}>{emptyMessage}</TableEmpty>
           ) : (
             table.getRowModel().rows.map((row) => (
               <TableRow

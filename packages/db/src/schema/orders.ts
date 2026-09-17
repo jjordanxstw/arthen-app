@@ -1,4 +1,4 @@
-import type { ThaiAddress } from "@arthen/contracts"
+import type { StatusStamp, ThaiAddress } from "@arthen/contracts"
 import { ORDER_STATUSES } from "@arthen/core"
 import { sql } from "drizzle-orm"
 import {
@@ -50,6 +50,13 @@ export const orders = pgTable(
     confirmedAt: timestamp({ withTimezone: true }),
     shippedAt: timestamp({ withTimezone: true }),
     cancelledAt: timestamp({ withTimezone: true }),
+    /**
+     * Every status this order has been moved to, and when, oldest first.
+     * Appended by the repo on every status write (see `stamped` in
+     * repo/orders.ts) so the tracking page can date each stage — the three
+     * *At columns above only ever covered confirmed, shipped and cancelled.
+     */
+    statusHistory: jsonb().$type<StatusStamp[]>().notNull().default([]),
   },
   (t) => [
     index("orders_status_idx").on(t.status),
@@ -59,22 +66,26 @@ export const orders = pgTable(
 )
 
 /** Snapshots are mandatory — order history survives any product edit/deletion. */
-export const orderItems = pgTable("order_items", {
-  id: uuid().primaryKey().defaultRandom(),
-  orderId: uuid()
-    .notNull()
-    .references(() => orders.id, { onDelete: "cascade" }),
-  variantId: uuid()
-    .notNull()
-    .references(() => variants.id, { onDelete: "restrict" }),
-  skuSnapshot: text().notNull(),
-  productNameSnapshot: text().notNull(),
-  sizeSnapshot: text().notNull(),
-  colorSnapshot: text(),
-  imageR2KeySnapshot: text(),
-  unitPriceMinor: integer().notNull(),
-  qty: integer().notNull(),
-})
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orderId: uuid()
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    variantId: uuid()
+      .notNull()
+      .references(() => variants.id, { onDelete: "restrict" }),
+    skuSnapshot: text().notNull(),
+    productNameSnapshot: text().notNull(),
+    sizeSnapshot: text().notNull(),
+    colorSnapshot: text(),
+    imageR2KeySnapshot: text(),
+    unitPriceMinor: integer().notNull(),
+    qty: integer().notNull(),
+  },
+  (t) => [index("order_items_order_idx").on(t.orderId)],
+)
 
 export const reservations = pgTable(
   "reservations",
@@ -93,6 +104,7 @@ export const reservations = pgTable(
   },
   (t) => [
     index("reservations_expiry_idx").on(t.expiresAt).where(sql`released = false`),
+    index("reservations_order_idx").on(t.orderId),
     check("reservations_qty_positive", sql`qty > 0`),
   ],
 )

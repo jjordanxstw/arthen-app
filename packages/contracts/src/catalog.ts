@@ -26,7 +26,6 @@ export const productImageViewSchema = z.object({
   alt: z.string(),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
-  blurhash: z.string().nullable(),
   variantColor: z.string().nullable(),
 })
 export type ProductImageView = z.infer<typeof productImageViewSchema>
@@ -86,6 +85,8 @@ export const productDetailSchema = z.object({
   images: z.array(productImageViewSchema),
   variants: z.array(variantViewSchema),
   seo: z.object({ title: z.string().nullable(), description: z.string().nullable() }),
+  /** Customer reviews only; null until there is one, so no markup claims a score from nothing. */
+  rating: z.object({ average: z.number(), count: z.number().int() }).nullable(),
 })
 export type ProductDetail = z.infer<typeof productDetailSchema>
 

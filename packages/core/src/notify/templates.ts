@@ -123,3 +123,20 @@ export function orderShippedEmail(input: {
     ].join("\n\n"),
   }
 }
+
+/** Customer email: parcel delivered, ask for a review. */
+export function reviewRequestEmail(input: {
+  orderNumber: string
+  productName: string
+  reviewUrl: string
+}): EmailContent {
+  return {
+    subject: `How is your ${input.productName}?`,
+    text: [
+      `Your order ${input.orderNumber} should have arrived by now.`,
+      "If you have a minute, tell us how it fits and how it wears — it helps the next person choose their size.",
+      `Leave a review: ${input.reviewUrl}`,
+      "Reviews are read before they are shown, and only your first name appears.",
+    ].join("\n\n"),
+  }
+}

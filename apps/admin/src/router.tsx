@@ -38,11 +38,42 @@ const dashboardRoute = createRoute({
   path: "/",
   component: lazyRouteComponent(() => import("./screens/dashboard"), "DashboardScreen"),
 })
+const analyticsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/analytics",
+  component: lazyRouteComponent(() => import("./screens/analytics"), "AnalyticsScreen"),
+})
 const ordersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/orders",
   component: lazyRouteComponent(() => import("./screens/orders"), "OrdersScreen"),
   validateSearch: ordersSearchSchema,
+})
+const customersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/customers",
+  component: lazyRouteComponent(() => import("./screens/customers"), "CustomersScreen"),
+})
+const customerDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/customers/$email",
+  component: lazyRouteComponent(() => import("./screens/customers"), "CustomerDetailScreen"),
+})
+const discountsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/discounts",
+  component: lazyRouteComponent(() => import("./screens/discounts"), "DiscountsScreen"),
+})
+const ordersPrintRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/orders/print",
+  component: lazyRouteComponent(() => import("./screens/print"), "PrintScreen"),
+  validateSearch: z.object({ ids: z.string().default("") }),
+})
+const staffRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/staff",
+  component: lazyRouteComponent(() => import("./screens/staff"), "StaffScreen"),
 })
 const productsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -64,11 +95,6 @@ const inventoryRoute = createRoute({
   path: "/inventory",
   component: lazyRouteComponent(() => import("./screens/inventory"), "InventoryScreen"),
 })
-const homepageRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/homepage",
-  component: lazyRouteComponent(() => import("./screens/homepage"), "HomepageScreen"),
-})
 const pagesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/pages",
@@ -87,6 +113,7 @@ const reviewsRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
+  validateSearch: z.object({ tab: z.string().optional() }),
   component: lazyRouteComponent(() => import("./screens/settings"), "SettingsScreen"),
 })
 const mediaRoute = createRoute({
@@ -94,10 +121,10 @@ const mediaRoute = createRoute({
   path: "/media",
   component: lazyRouteComponent(() => import("./screens/media"), "MediaScreen"),
 })
-const waitlistRoute = createRoute({
+const subscribersRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/waitlist",
-  component: lazyRouteComponent(() => import("./screens/waitlist"), "WaitlistScreen"),
+  path: "/subscribers",
+  component: lazyRouteComponent(() => import("./screens/subscribers"), "SubscribersScreen"),
 })
 const auditRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -107,18 +134,23 @@ const auditRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   dashboardRoute,
+  analyticsRoute,
   ordersRoute,
+  ordersPrintRoute,
+  customersRoute,
+  customerDetailRoute,
+  discountsRoute,
   productsRoute,
   productEditorRoute,
   collectionsRoute,
   inventoryRoute,
-  homepageRoute,
   pagesRoute,
   faqRoute,
   reviewsRoute,
   settingsRoute,
+  staffRoute,
   mediaRoute,
-  waitlistRoute,
+  subscribersRoute,
   auditRoute,
 ])
 

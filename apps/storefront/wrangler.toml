@@ -13,6 +13,19 @@ binding = "ASSETS"
 [observability]
 enabled = true
 
+# Two roles, one namespace (SETUP.md §5):
+#  KV                 — the holding-page flag, read by src/middleware.ts so a
+#                       closed shop never touches Postgres.
+#  NEXT_INC_CACHE_KV  — Next's incremental cache. Without it `revalidate` is a
+#                       no-op on Workers and every render hits the API.
+[[kv_namespaces]]
+binding = "KV"
+id = "arthen-kv-local"
+
+[[kv_namespaces]]
+binding = "NEXT_INC_CACHE_KV"
+id = "arthen-kv-local"
+
 [vars]
 NEXT_PUBLIC_API_URL = "http://localhost:8787"
 
@@ -32,6 +45,16 @@ binding = "ASSETS"
 
 [env.production.observability]
 enabled = true
+
+# Same namespace id as the API's KV binding (SETUP.md §5) — the holding flag is
+# written by the API and read here.
+[[env.production.kv_namespaces]]
+binding = "KV"
+id = "38c1b2bd1cff4de1a52fff8d2e0ae593"
+
+[[env.production.kv_namespaces]]
+binding = "NEXT_INC_CACHE_KV"
+id = "38c1b2bd1cff4de1a52fff8d2e0ae593"
 
 [env.production.vars]
 ENVIRONMENT = "production"

@@ -43,13 +43,22 @@ export async function dbAvailable(): Promise<boolean> {
   }
 }
 
-/** In-memory KV good enough for the rate limiter. */
-function fakeKv(): KVNamespace {
+/**
+ * In-memory KV. Honours the real `get` overloads — `"json"` parses, anything
+ * else (including an options bag like `{ cacheTtl }`) returns the raw string.
+ * The rate limiter stores JSON; the expiry watermark stores a bare timestamp.
+ */
+export function fakeKv(): KVNamespace {
   const store = new Map<string, string>()
   return {
-    get: (key: string) => {
+    get: (key: string, typeOrOptions?: unknown) => {
       const value = store.get(key)
-      return Promise.resolve(value === undefined ? null : JSON.parse(value))
+      if (value === undefined) return Promise.resolve(null)
+      const type =
+        typeof typeOrOptions === "string"
+          ? typeOrOptions
+          : ((typeOrOptions as { type?: string } | undefined)?.type ?? "text")
+      return Promise.resolve(type === "json" ? JSON.parse(value) : value)
     },
     put: (key: string, value: string) => {
       store.set(key, value)
@@ -113,6 +122,8 @@ export interface TestApi {
   bindings: Bindings
   deps: Deps
   request(path: string, init?: RequestInit): Promise<Response>
+  /** Settle everything routes handed to `waitUntil` (notifications, KV). */
+  flush(): Promise<void>
   close(): Promise<void>
 }
 
@@ -180,12 +191,13 @@ export async function setupTestApi(extraBindings: Record<string, string> = {}): 
     db,
     config,
     auth: createAuth(db, config),
-    notifier: createNotifier(config),
+    notifier: createNotifier(config, db),
     storage: createStorage(config),
     registry: new PaymentRegistry().register(
       new PromptPayProvider({ promptpayId: config.promptpayId }),
     ),
   }
+  const pending: Promise<unknown>[] = []
   // No dispose: the shared test client must survive across requests (Node).
   const app = createApp(() => ({ deps }))
     .route("/v1", publicRoutes)
@@ -207,9 +219,17 @@ export async function setupTestApi(extraBindings: Record<string, string> = {}): 
           },
           bindings,
           // Minimal ExecutionContext for waitUntil in routes.
-          { waitUntil: () => {}, passThroughException: () => {} } as unknown as ExecutionContext,
+          {
+            waitUntil: (p: Promise<unknown>) => {
+              pending.push(p.catch(() => {}))
+            },
+            passThroughException: () => {},
+          } as unknown as ExecutionContext,
         ),
       ),
+    flush: async () => {
+      await Promise.all(pending.splice(0))
+    },
     close: async () => {
       await db.$client.end({ timeout: 2 })
     },

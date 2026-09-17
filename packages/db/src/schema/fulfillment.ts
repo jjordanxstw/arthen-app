@@ -11,19 +11,22 @@ export const shipmentStatusEnum = pgEnum("shipment_status", [
   "failed",
 ])
 
-export const shipments = pgTable("shipments", {
-  id: uuid().primaryKey().defaultRandom(),
-  orderId: uuid()
-    .notNull()
-    .references(() => orders.id, { onDelete: "cascade" }),
-  carrier: text().notNull(),
-  trackingNumber: text().notNull(),
-  trackingUrl: text(),
-  packedPhotoR2Key: text(),
-  status: shipmentStatusEnum().notNull().default("pending"),
-  shippedAt: timestamp({ withTimezone: true }),
-  deliveredAt: timestamp({ withTimezone: true }),
-})
+export const shipments = pgTable(
+  "shipments",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orderId: uuid()
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    carrier: text().notNull(),
+    trackingNumber: text().notNull(),
+    trackingUrl: text(),
+    status: shipmentStatusEnum().notNull().default("pending"),
+    shippedAt: timestamp({ withTimezone: true }),
+    deliveredAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("shipments_order_idx").on(t.orderId)],
+)
 
 export const movementReasonEnum = pgEnum("movement_reason", [
   "claim",

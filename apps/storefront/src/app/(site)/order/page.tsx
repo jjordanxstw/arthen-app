@@ -1,8 +1,9 @@
 import type { Metadata } from "next"
 import { LookupForm } from "@/components/order/LookupForm"
 import { copy } from "@/copy"
+import { brandCase } from "@/lib/seo"
 
-export const metadata: Metadata = { title: copy.order.lookupTitle }
+export const metadata: Metadata = { title: brandCase(copy.order.lookupTitle) }
 
 export default function OrderLookupPage() {
   return (

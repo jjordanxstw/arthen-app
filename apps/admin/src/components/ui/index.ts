@@ -10,6 +10,17 @@ export { Avatar } from "./avatar"
 export { Badge, type BadgeProps, type BadgeTone } from "./badge"
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./button"
 export { Card, CardContent, CardFooter, CardHeader, type CardProps } from "./card"
+export {
+  BarList,
+  type BarListProps,
+  type BarListRow,
+  Delta,
+  Funnel,
+  type FunnelStage,
+  type SeriesSpec,
+  Sparkline,
+  TimeChart,
+} from "./chart"
 export { Checkbox, type CheckboxProps } from "./checkbox"
 export { cn } from "./cn"
 export {

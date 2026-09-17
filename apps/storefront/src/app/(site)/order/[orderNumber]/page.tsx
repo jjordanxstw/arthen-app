@@ -2,11 +2,13 @@ import { Badge } from "@arthen/ui"
 import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
+import { RevealObserver } from "@/components/fx/RevealObserver"
 import { LookupForm } from "@/components/order/LookupForm"
 import { StatusTimeline } from "@/components/order/StatusTimeline"
 import { copy } from "@/copy"
 import { fetchOrder } from "@/lib/api"
 import { formatDate, formatDateTime, price } from "@/lib/format"
+import { brandCase } from "@/lib/seo"
 
 interface Props {
   params: Promise<{ orderNumber: string }>
@@ -15,7 +17,8 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { orderNumber } = await params
-  return { title: `${copy.order.statusTitle} ${orderNumber}`, robots: { index: false } }
+  // The number keeps the case it was issued in — see lib/seo.
+  return { title: `${brandCase(copy.order.statusTitle)} ${orderNumber}`, robots: { index: false } }
 }
 
 export default async function OrderStatusPage({ params, searchParams }: Props) {
@@ -60,8 +63,17 @@ export default async function OrderStatusPage({ params, searchParams }: Props) {
         </Badge>
       </header>
 
+      {/* The timeline's line of flowers draws itself in when it comes into
+          view — the same reveal machinery the picture pages use, and the only
+          reason this page needs an observer. */}
       {!terminalBad ? (
-        <StatusTimeline status={order.status} sellingMode={order.sellingMode} />
+        <RevealObserver>
+          <StatusTimeline
+            status={order.status}
+            sellingMode={order.sellingMode}
+            history={order.history}
+          />
+        </RevealObserver>
       ) : null}
 
       {payable ? (

@@ -6,8 +6,9 @@ import { SearchTerminal } from "@/components/search/SearchTerminal"
 import { EmptyState } from "@/components/shared/states"
 import { copy } from "@/copy"
 import { fetchProducts } from "@/lib/api"
+import { brandCase } from "@/lib/seo"
 
-export const metadata: Metadata = { title: copy.search.title }
+export const metadata: Metadata = { title: brandCase(copy.search.title) }
 
 interface Props {
   searchParams: Promise<{ q?: string }>

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm"
 import {
+  index,
   integer,
   jsonb,
   pgEnum,
@@ -36,7 +37,6 @@ export const payments = pgTable(
     amountMinor: integer().notNull(),
     currency: text().notNull().default("THB"),
     status: paymentStatusEnum().notNull().default("pending"),
-    raw: jsonb(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -44,23 +44,32 @@ export const payments = pgTable(
     uniqueIndex("payments_provider_ref_unique")
       .on(t.provider, t.providerRef)
       .where(sql`provider_ref IS NOT NULL`),
+    index("payments_order_idx").on(t.orderId),
   ],
 )
 
-export const paymentProofs = pgTable("payment_proofs", {
-  id: uuid().primaryKey().defaultRandom(),
-  paymentId: uuid()
-    .notNull()
-    .references(() => payments.id, { onDelete: "cascade" }),
-  r2Key: text().notNull(),
-  declaredAmountMinor: integer(),
-  paidAtDeclared: timestamp({ withTimezone: true }),
-  status: proofStatusEnum().notNull().default("pending"),
-  rejectReason: text(),
-  uploadedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  reviewedAt: timestamp({ withTimezone: true }),
-  reviewedBy: text().references(() => user.id),
-})
+export const paymentProofs = pgTable(
+  "payment_proofs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    paymentId: uuid()
+      .notNull()
+      .references(() => payments.id, { onDelete: "cascade" }),
+    r2Key: text().notNull(),
+    declaredAmountMinor: integer(),
+    paidAtDeclared: timestamp({ withTimezone: true }),
+    status: proofStatusEnum().notNull().default("pending"),
+    rejectReason: text(),
+    uploadedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    reviewedAt: timestamp({ withTimezone: true }),
+    reviewedBy: text().references(() => user.id),
+  },
+  (t) => [
+    index("payment_proofs_payment_idx").on(t.paymentId),
+    // The dashboard counts waiting slips on every load.
+    index("payment_proofs_pending_idx").on(t.status).where(sql`status = 'pending'`),
+  ],
+)
 
 /** Webhook idempotency ledger. Empty until a webhook provider exists. */
 export const processedEvents = pgTable("processed_events", {
