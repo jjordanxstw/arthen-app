@@ -68,7 +68,7 @@ export function ReviewsScreen() {
 
   const patch = useMutation({
     mutationFn: (input: { row: ReviewRow; changes: Partial<ReviewRow> }) =>
-      api.patch(`/v1/admin/reviews/${input.row.id}`, {
+      api.patch<ReviewRow>(`/v1/admin/reviews/${input.row.id}`, {
         authorName: input.row.authorName,
         rating: input.row.rating,
         title: input.row.title,
@@ -79,9 +79,15 @@ export function ReviewsScreen() {
         reviewedAt: input.row.reviewedAt,
         ...input.changes,
       }),
-    onSuccess: () => {
+    // The row the write returned, put straight into the list — not a
+    // refetch. In production the database sits behind Hyperdrive, whose query
+    // cache can answer a reread with the pre-update row for up to a minute, so
+    // invalidating here made the switch flick back to where it had been.
+    onSuccess: (row) => {
       toast(copy.common.saved)
-      invalidate()
+      queryClient.setQueryData<{ items: ReviewRow[] }>(["admin-reviews"], (current) =>
+        current ? { items: current.items.map((one) => (one.id === row.id ? row : one)) } : current,
+      )
     },
     onError: (error) => toast(error.message, "error"),
   })
