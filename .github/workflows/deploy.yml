@@ -98,6 +98,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
           NEXT_PUBLIC_CDN_BASE_URL: ${{ vars.NEXT_PUBLIC_CDN_BASE_URL }}
+          # robots.txt is prerendered at build time, so without this its
+          # Sitemap line points at http://localhost:3000.
+          STOREFRONT_URL: ${{ vars.STOREFRONT_URL }}
           # Required: pairs with the API's TURNSTILE_SECRET_KEY (SETUP.md §14).
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
 
