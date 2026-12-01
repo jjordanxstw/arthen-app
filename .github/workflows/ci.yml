@@ -1,0 +1,70 @@
+# Checks every pull request (yours and Dependabot's) with the same steps the
+# deploy runs before it touches production: audit, lint, typecheck, tests.
+# No secrets, no deploy: Dependabot PRs are not given secrets anyway.
+name: CI
+
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: brand_dev
+        ports:
+          - 5439:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit dependencies
+        run: pnpm audit --audit-level=high
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test (unit + db + api against service Postgres)
+        run: pnpm test
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5439/brand_dev
+
+      # The OpenNext bundle is where a next/@opennextjs/wrangler mismatch
+      # shows up, so build the storefront too (placeholder public URLs).
+      - name: Build storefront
+        run: pnpm --filter @arthen/storefront run build
+        env:
+          NEXT_PUBLIC_API_URL: https://api.arthencloth.com
+          NEXT_PUBLIC_CDN_BASE_URL: https://cdn.arthencloth.com
+          STOREFRONT_URL: https://arthencloth.com

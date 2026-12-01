@@ -46,6 +46,13 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # Blocks the deploy on a known high/critical advisory in anything that
+      # ships. Build tools count too: this job holds the Cloudflare token.
+      # Fix with an upgrade, or for an advisory that cannot reach this app add
+      # its GHSA id to pnpm.auditConfig.ignoreGhsas in package.json, with why.
+      - name: Audit dependencies
+        run: pnpm audit --audit-level=high
+
       - name: Lint
         run: pnpm lint
 

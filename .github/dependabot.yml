@@ -1,0 +1,42 @@
+# One grouped PR a week instead of thirty. Security fixes still arrive as soon
+# as an advisory lands (repo Settings → Code security → Dependabot security
+# updates), grouped the same way.
+#
+# Merging a Dependabot PR deploys to production (deploy.yml runs on main), and
+# CI runs lint, typecheck, tests and the audit first, so read the PR's checks
+# before merging. Upgrades that move next, @opennextjs/cloudflare and wrangler
+# have to land together (OpenNext pins a minimum next and wrangler).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Bangkok
+    open-pull-requests-limit: 5
+    groups:
+      # Next and its Workers adapter move as one, or the build breaks.
+      next-opennext:
+        patterns: ["next", "@opennextjs/*", "wrangler", "@cloudflare/*"]
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+      tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+    # Majors are a planned job, not a Monday surprise.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
