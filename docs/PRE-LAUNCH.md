@@ -19,7 +19,7 @@ The admin login is the crown jewels. Two steps:
       password manager. If you ever shared the initial one, rotate it now.
 - [ ] **Put Cloudflare Access in front of the admin.** Dashboard →
       **Zero Trust → Access → Applications → Add an application** →
-      Self-hosted → domain `admin.yourdomain.com` → policy *Allow* → Include →
+      Self-hosted → domain `admin.yourdomain.com` → policy _Allow_ → Include →
       Emails → your email(s). Choose One-time PIN (or Google) as the login
       method. Free for small teams, ~5 minutes.
       Result: even a phished admin password alone gets an attacker nothing —
@@ -60,19 +60,19 @@ Do each of these once so the first time is not during the drop:
       Transfer ฿1 if you want the full loop, then cancel/refund the test order
       in admin.
 - [ ] **Walk the money path end-to-end**: upload a slip → approve it in admin
-      → confirm the customer status page flips to *Confirmed* → reject a slip
+      → confirm the customer status page flips to _Confirmed_ → reject a slip
       on a second test order → confirm the rejection email link opens the pay
       page directly.
 - [ ] **Restore a backup once.** Take yesterday's `backups/YYYY-MM-DD.json.gz`
       from R2 and restore it to a throwaway Neon branch following
-      [RUNBOOK.md](RUNBOOK.md) → *Restore from backup*. Delete the branch
+      [RUNBOOK.md](RUNBOOK.md) → _Restore from backup_. Delete the branch
       after. If this works once calmly, it will work at 2 a.m.
 - [ ] **Read the RUNBOOK's first three incidents** (site down · paid-but-unpaid
       · QR not scannable) so the playbook is familiar, not new.
 
 ## 5 · Zone-level backstops (5 minutes, optional but cheap)
 
-App-level rate limits are abuse *protection*; the zone gives you a bigger
+App-level rate limits are abuse _protection_; the zone gives you a bigger
 hammer if a drop gets ugly:
 
 - [ ] Zone → **Security → WAF → Managed rules**: enable the Cloudflare
@@ -92,7 +92,7 @@ hammer if a drop gets ugly:
       project shows the deploy).
 - [ ] During the drop window keep one terminal on
       `cd apps/api && pnpm exec wrangler tail --env production` and the admin
-      dashboard open — *Slips to review* is your queue.
+      dashboard open — _Slips to review_ is your queue.
 
 ## 7 · Day-before sanity
 
@@ -114,15 +114,15 @@ hammer if a drop gets ugly:
   The image is customer-supplied; your bank app is the truth. Amount must
   match to the satang.
 - Rotate any secret the moment you suspect exposure
-  ([DEPLOY.md](DEPLOY.md) → *Rotating a secret*).
+  ([DEPLOY.md](DEPLOY.md) → _Rotating a secret_).
 - Add a second admin only via `scripts/create-admin.mjs`, and remove people
-  who leave (RUNBOOK → *locked out* section works in reverse too).
+  who leave (RUNBOOK → _locked out_ section works in reverse too).
 
 ## Known accepted risks (so nothing here surprises you)
 
 - Determined scalper rings with many devices + phone numbers can still hold
-  *some* quota even with Turnstile; holds self-expire, and the RUNBOOK's
-  *inventory-hold attack* playbook is the escalation path.
+  _some_ quota even with Turnstile; holds self-expire, and the RUNBOOK's
+  _inventory-hold attack_ playbook is the escalation path.
 - Unknown product URLs return HTTP 200 with a `noindex` meta and a 404 page
   (Next 16 streaming behaviour) — cosmetic, crawler-safe.
 - Presigned uploads don't enforce file size at the R2 layer; uploads are

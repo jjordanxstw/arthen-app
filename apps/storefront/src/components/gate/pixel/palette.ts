@@ -206,6 +206,7 @@ export interface Grain {
   readonly frame: number
 }
 
+// biome-ignore lint/complexity/useMathMinMax: called per channel per pixel; kept as benchmarked
 const clampByte = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v)
 
 /**

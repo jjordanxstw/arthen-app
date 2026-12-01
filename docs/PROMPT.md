@@ -20,26 +20,26 @@ You are a senior full-stack engineer building the **permanent commerce platform*
 
 ## 1. Stack
 
-| Layer | Choice |
-| --- | --- |
-| Monorepo | pnpm workspaces + Turborepo |
-| Runtime | Cloudflare Workers |
-| Storefront | Next.js 16 App Router via `@opennextjs/cloudflare` |
-| Admin | Vite + React 19 + TanStack Router/Query/Table |
-| API | Hono + `@hono/zod-validator` |
-| **Domain** | **`packages/core` — pure TS, zero framework imports** |
-| Shared UI | `packages/ui` — tokens + primitives used by both frontends |
-| DB | PostgreSQL 17 (Docker local · Neon Singapore prod) |
-| ORM | Drizzle ORM + drizzle-kit |
-| Driver | `postgres` via Hyperdrive |
-| Auth | Better Auth — email+password, no self-signup |
-| Storage | Cloudflare R2 |
-| Cache/RateLimit | Workers KV |
-| Notify | LINE Messaging API + Resend |
-| Errors | Sentry |
-| Tests | Vitest |
-| Lint | Biome |
-| CI/CD | GitHub Actions |
+| Layer           | Choice                                                     |
+| --------------- | ---------------------------------------------------------- |
+| Monorepo        | pnpm workspaces + Turborepo                                |
+| Runtime         | Cloudflare Workers                                         |
+| Storefront      | Next.js 16 App Router via `@opennextjs/cloudflare`         |
+| Admin           | Vite + React 19 + TanStack Router/Query/Table              |
+| API             | Hono + `@hono/zod-validator`                               |
+| **Domain**      | **`packages/core` — pure TS, zero framework imports**      |
+| Shared UI       | `packages/ui` — tokens + primitives used by both frontends |
+| DB              | PostgreSQL 17 (Docker local · Neon Singapore prod)         |
+| ORM             | Drizzle ORM + drizzle-kit                                  |
+| Driver          | `postgres` via Hyperdrive                                  |
+| Auth            | Better Auth — email+password, no self-signup               |
+| Storage         | Cloudflare R2                                              |
+| Cache/RateLimit | Workers KV                                                 |
+| Notify          | LINE Messaging API + Resend                                |
+| Errors          | Sentry                                                     |
+| Tests           | Vitest                                                     |
+| Lint            | Biome                                                      |
+| CI/CD           | GitHub Actions                                             |
 
 **Pin `next` and `@opennextjs/cloudflare` to exact versions. No `^` on these two.**
 
@@ -100,12 +100,13 @@ Write `boundaries.test.ts` that reads every file in `packages/core/src` and **fa
 
 **`products`** — `id` uuid pk · `slug` unique · `name` · `subtitle` · `description` text · `story` text · `material` text · `care_instructions` text · `selling_mode` enum(`preorder|stocked`) · `status` enum(`draft|active|archived`) · `currency` char(3) default `THB` · `price_minor` int · `compare_at_minor` int null · `shipping_minor` int default 5000 · `size_chart` jsonb · `preorder_opens_at` · `preorder_closes_at` · `estimated_ship_date` date null · `min_quantity` int null · `sort_order` int · `is_featured` bool · `seo_title` · `seo_description` · `published_at` · `created_at` · `updated_at`
 
-**`variants`** — `id` · `product_id` fk cascade · `sku` unique · `size` text · `color` text null · `price_minor` int null *(null = inherit)* · `quota` int null · `claimed` int default 0 · `stock` int default 0 · `reserved` int default 0 · `weight_grams` int default 400 · `is_active` bool · `sort_order` int
+**`variants`** — `id` · `product_id` fk cascade · `sku` unique · `size` text · `color` text null · `price_minor` int null _(null = inherit)_ · `quota` int null · `claimed` int default 0 · `stock` int default 0 · `reserved` int default 0 · `weight_grams` int default 400 · `is_active` bool · `sort_order` int
+
 - checks: `claimed >= 0` · `stock >= 0` · `reserved >= 0` · `reserved <= stock` · `claimed <= quota`
 - unique `(product_id, size, color)`
 - 👉 **Both inventory modes present from day one.**
 
-**`product_images`** — `id` · `product_id` fk cascade · `r2_key` · `alt` · `width` · `height` · `blurhash` null · `variant_color` text null *(shows only for that colourway)* · `sort_order`
+**`product_images`** — `id` · `product_id` fk cascade · `r2_key` · `alt` · `width` · `height` · `blurhash` null · `variant_color` text null _(shows only for that colourway)_ · `sort_order`
 
 **`collections`** — `id` · `slug` unique · `name` · `description` · `hero_r2_key` null · `is_active` · `sort_order` · `seo_title` · `seo_description`
 
@@ -114,22 +115,27 @@ Write `boundaries.test.ts` that reads every file in `packages/core/src` and **fa
 ### 3.2 orders
 
 **`orders`** — `id` · `order_number` unique (`PO-YYMMDD-XXXX`) · `email` · `phone` · `line_id` null · `status` enum(§4) · `selling_mode` · `currency` · `subtotal_minor` · `shipping_minor` · `discount_minor` default 0 · `total_minor` · `shipping_address` jsonb · `customer_height_cm` null · `customer_weight_kg` null · `note` null · `admin_note` null · `expires_at` null · `created_at` · `confirmed_at` null · `shipped_at` null · `cancelled_at` null
+
 - indexes: `status` · `created_at desc` · `email` · `order_number`
 
 **`order_items`** — `id` · `order_id` fk cascade · `variant_id` fk restrict · `sku_snapshot` · `product_name_snapshot` · `size_snapshot` · `color_snapshot` null · `image_r2_key_snapshot` null · `unit_price_minor` · `qty`
+
 - **Snapshots mandatory.** Order history must survive any product edit or deletion.
 
 **`reservations`** — `id` · `order_id` fk cascade · `variant_id` fk · `qty` · `mode` enum(`quota|stock`) · `expires_at` · `released` bool
+
 - partial index on `expires_at` where `released = false`
 
 ### 3.3 payments
 
 **`payments`** — `id` · `order_id` fk · `provider` text · `provider_ref` null · `method` · `amount_minor` · `currency` · `status` enum(`pending|submitted|succeeded|failed|expired|refunded`) · `raw` jsonb null · `created_at` · `updated_at`
+
 - unique `(provider, provider_ref)` where provider_ref not null
 
 **`payment_proofs`** — `id` · `payment_id` fk · `r2_key` · `declared_amount_minor` null · `paid_at_declared` null · `status` enum(`pending|approved|rejected`) · `reject_reason` null · `uploaded_at` · `reviewed_at` null · `reviewed_by` null
 
 **`processed_events`** — `event_id` text pk · `provider` · `payload` jsonb · `processed_at`
+
 - 👉 Empty until a webhook provider exists. Route is wired now.
 
 ### 3.4 fulfillment
@@ -137,27 +143,32 @@ Write `boundaries.test.ts` that reads every file in `packages/core/src` and **fa
 **`shipments`** — `id` · `order_id` fk · `carrier` text · `tracking_number` · `tracking_url` null · `packed_photo_r2_key` null · `status` enum(`pending|in_transit|delivered|failed`) · `shipped_at` null · `delivered_at` null
 
 **`inventory_movements`** — `id` · `variant_id` fk · `delta` int · `mode` enum(`quota|stock`) · `reason` enum(`claim|release|sale|restock|adjust|return|damage|cancel`) · `ref_type` null · `ref_id` null · `actor_id` null · `note` null · `created_at`
+
 - **Every inventory change writes a row. No exceptions.**
 
 ### 3.5 🆕 content — admin must control the storefront
 
 **`site_settings`** — single row, `id` int pk check `(id = 1)`
-- `announcement_items` jsonb *(array of strings for the marquee bar)*
+
+- `announcement_items` jsonb _(array of strings for the marquee bar)_
 - `announcement_active` bool
 - `brand_name` · `tagline` · `contact_email` · `contact_phone` · `contact_address`
-- `social_links` jsonb *(instagram, tiktok, line, facebook)*
+- `social_links` jsonb _(instagram, tiktok, line, facebook)_
 - `default_seo_title` · `default_seo_description` · `og_image_r2_key`
 - `shipping_note` · `updated_at`
 
 **`home_sections`** — `id` · `type` enum(`hero|marquee|product_grid|editorial|image_banner|feature_row|faq|reviews|newsletter`) · `position` int · `is_active` bool · `content` jsonb · `updated_at`
+
 - 👉 Homepage is fully composable from admin. Each type has a documented jsonb shape — define TypeScript types for each in `packages/contracts`.
 
 **`faq_items`** — `id` · `question` · `answer` text · `position` · `is_active`
 
 **`pages`** — `id` · `slug` unique · `title` · `body` text (markdown) · `is_published` · `seo_title` · `seo_description` · `updated_at`
+
 - 👉 Policies and About live here so admin can edit them without a deploy.
 
 **`reviews`** — `id` · `author_name` · `rating` int 1-5 · `title` · `body` text · `product_id` fk null · `is_featured` bool · `is_published` bool · `reviewed_at` · `created_at`
+
 - 👉 Manually entered by admin at launch. Social proof section needs data.
 
 ### 3.6 misc
@@ -167,6 +178,7 @@ Write `boundaries.test.ts` that reads every file in `packages/core/src` and **fa
 **`admin_actions`** — `id` · `actor_id` · `actor_email` · `action` · `entity_type` · `entity_id` · `before` jsonb · `after` jsonb · `ip` · `created_at`
 
 **`media`** — `id` · `r2_key` unique · `filename` · `mime` · `size_bytes` · `width` null · `height` null · `alt` null · `uploaded_by` · `created_at`
+
 - 👉 Media library so admin can reuse images across products and content.
 
 Plus Better Auth tables. Extend `user` with `role` enum(`owner|admin`).
@@ -323,6 +335,7 @@ All atomic and concurrency-safe. `release_expired_reservations` must be safe to 
 ## 10. PromptPay QR — `core/payment/promptpay.ts`
 
 EMVCo payload built in-house:
+
 - Tag 00 `01` · Tag 01 `12` (dynamic) · Tag 29 AID `A000000677010111` + PromptPay ID (`0066XXXXXXXXX` or 13-digit national ID) · Tag 53 `764` · Tag 54 amount `"2690.00"` · Tag 58 `TH` · Tag 63 CRC-16/CCITT-FALSE over payload including literal `6304`
 
 **Unit test against a known-good payload.** Render client-side with `qrcode`. Always display amount and account name as text below the QR — some banking apps ignore the amount field.
@@ -342,42 +355,59 @@ Every visual value is a CSS custom property. **No hardcoded colour, spacing, rad
 ```css
 :root {
   /* canvas */
-  --color-bg:            oklch(0.97 0.008 85);   /* warm off-white */
-  --color-bg-subtle:     oklch(0.94 0.010 85);   /* product card bg */
-  --color-bg-inverse:    oklch(0.18 0.005 85);
-  --color-surface:       oklch(1 0 0);
+  --color-bg: oklch(0.97 0.008 85); /* warm off-white */
+  --color-bg-subtle: oklch(0.94 0.01 85); /* product card bg */
+  --color-bg-inverse: oklch(0.18 0.005 85);
+  --color-surface: oklch(1 0 0);
 
   /* ink */
-  --color-ink:           oklch(0.20 0.005 85);
-  --color-ink-muted:     oklch(0.50 0.005 85);
-  --color-ink-inverse:   oklch(0.97 0.008 85);
+  --color-ink: oklch(0.2 0.005 85);
+  --color-ink-muted: oklch(0.5 0.005 85);
+  --color-ink-inverse: oklch(0.97 0.008 85);
 
   /* accent — deliberately restrained, one colour only */
-  --color-accent:        oklch(0.45 0.12 40);
-  --color-border:        oklch(0.88 0.008 85);
-  --color-success:       oklch(0.55 0.12 150);
-  --color-danger:        oklch(0.55 0.18 25);
+  --color-accent: oklch(0.45 0.12 40);
+  --color-border: oklch(0.88 0.008 85);
+  --color-success: oklch(0.55 0.12 150);
+  --color-danger: oklch(0.55 0.18 25);
 
   /* type */
   --font-sans: "Inter Variable", -apple-system, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --text-xs: 0.75rem;  --text-sm: 0.875rem; --text-base: 1rem;
-  --text-lg: 1.125rem; --text-xl: 1.5rem;   --text-2xl: 2rem;
-  --text-3xl: 3rem;    --text-4xl: 4.5rem;
-  --tracking-tight: -0.02em; --tracking-wide: 0.08em;
-  --leading-tight: 1.1; --leading-normal: 1.6;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-3xl: 3rem;
+  --text-4xl: 4.5rem;
+  --tracking-tight: -0.02em;
+  --tracking-wide: 0.08em;
+  --leading-tight: 1.1;
+  --leading-normal: 1.6;
 
   /* space — 4px scale */
-  --space-1: 0.25rem; --space-2: 0.5rem;  --space-3: 0.75rem;
-  --space-4: 1rem;    --space-6: 1.5rem;  --space-8: 2rem;
-  --space-12: 3rem;   --space-16: 4rem;   --space-24: 6rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
   --space-32: 8rem;
 
   /* other */
-  --radius-none: 0; --radius-sm: 2px; --radius-md: 4px; --radius-full: 999px;
+  --radius-none: 0;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-full: 999px;
   --border-width: 1px;
   --container-max: 1440px;
-  --duration-fast: 150ms; --duration-base: 250ms;
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 ```
@@ -398,17 +428,17 @@ Every visual value is a CSS custom property. **No hardcoded colour, spacing, rad
 
 Composed from `home_sections` ordered by `position`. Implement a renderer for every section type:
 
-| Type | Renders |
-| --- | --- |
-| `marquee` | Full-width scrolling announcement bar, pauses on hover, respects `prefers-reduced-motion` |
-| `hero` | Full-bleed image, min-height 80vh, optional heading + CTA button, subtle scrim so text stays legible |
+| Type           | Renders                                                                                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `marquee`      | Full-width scrolling announcement bar, pauses on hover, respects `prefers-reduced-motion`                                                                                    |
+| `hero`         | Full-bleed image, min-height 80vh, optional heading + CTA button, subtle scrim so text stays legible                                                                         |
 | `product_grid` | Responsive grid — 2 cols mobile / 3 tablet / 4 desktop. Each card: image on `--color-bg-subtle`, hover swaps to second image, “Sold out” badge top-right, name + price below |
-| `editorial` | Centred text block, max-width 60ch, generous vertical padding |
-| `image_banner` | Full-bleed image, optional caption |
-| `feature_row` | 3–4 icon + label items in a row (shipping, quality, returns) |
-| `faq` | Accordion from `faq_items`, one open at a time, keyboard accessible |
-| `reviews` | Rating summary + 3–6 review cards, horizontal scroll on mobile |
-| `newsletter` | Email capture → posts to `/v1/waitlist` |
+| `editorial`    | Centred text block, max-width 60ch, generous vertical padding                                                                                                                |
+| `image_banner` | Full-bleed image, optional caption                                                                                                                                           |
+| `feature_row`  | 3–4 icon + label items in a row (shipping, quality, returns)                                                                                                                 |
+| `faq`          | Accordion from `faq_items`, one open at a time, keyboard accessible                                                                                                          |
+| `reviews`      | Rating summary + 3–6 review cards, horizontal scroll on mobile                                                                                                               |
+| `newsletter`   | Email capture → posts to `/v1/waitlist`                                                                                                                                      |
 
 #### `/products/[slug]` — Product detail
 
@@ -474,22 +504,22 @@ The owner must be able to run the entire storefront from here **without a deploy
 
 ### 12.1 Screens
 
-| Screen | Capability |
-| --- | --- |
-| **Dashboard** | Today’s orders · claimed per size with progress to MOQ · proofs awaiting review · revenue this drop · recent activity |
-| **Orders** | TanStack Table: filter by status, date range, free-text search. Row → detail drawer. Bulk export CSV. |
-| **Order detail** | Full order, items with images, address, **slip viewer with zoom**, approve/reject with reason, status transition buttons (only legal transitions enabled), add tracking, internal note, full history timeline |
-| **Products** | List with drag-reorder · create/edit/duplicate/archive · all fields · SEO fields · variant matrix editor (size × color grid with quota/stock inline) · image manager with drag-reorder and alt text · size chart builder · publish toggle |
-| **Collections** | CRUD · assign products with drag-reorder · hero image · SEO |
-| **Inventory** | All variants in one table · inline quota/stock edit · adjust with reason · movement history |
-| **🆕 Homepage** | **Drag-reorder home sections · add/remove/toggle · edit each section’s content with a form matched to its type · live preview link** |
-| **🆕 Pages** | Markdown editor with preview for About + all policies · publish toggle |
-| **🆕 FAQ** | CRUD + reorder |
-| **🆕 Reviews** | CRUD · feature toggle · publish toggle |
-| **🆕 Site settings** | Announcement items · brand info · contact · social links · default SEO · OG image |
-| **🆕 Media library** | Grid of uploaded images · upload (presigned direct to R2) · search · alt text edit · copy key · shows where each image is used |
-| **Waitlist** | Table · size distribution chart · export CSV |
-| **Audit log** | Who did what, when, before/after diff |
+| Screen               | Capability                                                                                                                                                                                                                                |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dashboard**        | Today’s orders · claimed per size with progress to MOQ · proofs awaiting review · revenue this drop · recent activity                                                                                                                     |
+| **Orders**           | TanStack Table: filter by status, date range, free-text search. Row → detail drawer. Bulk export CSV.                                                                                                                                     |
+| **Order detail**     | Full order, items with images, address, **slip viewer with zoom**, approve/reject with reason, status transition buttons (only legal transitions enabled), add tracking, internal note, full history timeline                             |
+| **Products**         | List with drag-reorder · create/edit/duplicate/archive · all fields · SEO fields · variant matrix editor (size × color grid with quota/stock inline) · image manager with drag-reorder and alt text · size chart builder · publish toggle |
+| **Collections**      | CRUD · assign products with drag-reorder · hero image · SEO                                                                                                                                                                               |
+| **Inventory**        | All variants in one table · inline quota/stock edit · adjust with reason · movement history                                                                                                                                               |
+| **🆕 Homepage**      | **Drag-reorder home sections · add/remove/toggle · edit each section’s content with a form matched to its type · live preview link**                                                                                                      |
+| **🆕 Pages**         | Markdown editor with preview for About + all policies · publish toggle                                                                                                                                                                    |
+| **🆕 FAQ**           | CRUD + reorder                                                                                                                                                                                                                            |
+| **🆕 Reviews**       | CRUD · feature toggle · publish toggle                                                                                                                                                                                                    |
+| **🆕 Site settings** | Announcement items · brand info · contact · social links · default SEO · OG image                                                                                                                                                         |
+| **🆕 Media library** | Grid of uploaded images · upload (presigned direct to R2) · search · alt text edit · copy key · shows where each image is used                                                                                                            |
+| **Waitlist**         | Table · size distribution chart · export CSV                                                                                                                                                                                              |
+| **Audit log**        | Who did what, when, before/after diff                                                                                                                                                                                                     |
 
 ### 12.2 Admin UX rules
 
@@ -585,7 +615,7 @@ Parse with Zod at startup. **Fail loudly naming the missing variable.**
 - **7 pages** — about + pre-order, shipping, returns, refund, cancellation, privacy, terms — with real English placeholder copy, **not lorem ipsum**
 
 > ⚠️ **After `pnpm db:seed`, the storefront must look like a real shop, not a wireframe.** This is what the designer will refine.
-> 
+>
 
 ---
 
@@ -624,6 +654,7 @@ Parse with Zod at startup. **Fail loudly naming the missing variable.**
 ## 18. Definition of Done
 
 **Functional**
+
 - [ ] `pnpm setup` clean from empty clone
 - [ ] `pnpm dev` starts all three
 - [ ] `curl localhost:8787/v1/health` → `{"ok":true,"db":"connected"}`
@@ -639,6 +670,7 @@ Parse with Zod at startup. **Fail loudly naming the missing variable.**
 - [ ] CSV exports open correctly in Excel
 
 **UI**
+
 - [ ] Every page implements every required state
 - [ ] Fully responsive 375px → 1920px
 - [ ] Keyboard navigable end to end, visible focus rings
@@ -647,12 +679,14 @@ Parse with Zod at startup. **Fail loudly naming the missing variable.**
 - [ ] Zero hardcoded colour/spacing/font outside `tokens.css`
 
 **Architecture**
+
 - [ ] `packages/core` has zero framework imports (test-enforced)
 - [ ] Every status change goes through `assertTransition`
 - [ ] Every inventory change writes an `inventory_movements` row
 - [ ] Adding a second `PaymentProvider` requires no order-logic change
 
 **Production**
+
 - [ ] All `REPLACE_*` documented in `SETUP.md`
 - [ ] `.gitignore` covers `.env` `.dev.vars` `.wrangler` `*.gz` `.open-next`
 - [ ] Security headers on every response (CSP, HSTS, nosniff, referrer-policy)
@@ -674,6 +708,7 @@ Do not build, and record why in `ARCHITECTURE.md`: event sourcing · CQRS · mic
 ## 20. Output
 
 Print:
+
 1. File tree
 2. Exact commands to run locally
 3. **Numbered list of every account the owner must create, in order**

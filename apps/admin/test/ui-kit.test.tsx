@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import type { ColumnDef } from "@tanstack/react-table"
 import { act, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { useState } from "react"
 import { describe, expect, it, vi } from "vitest"
 import {
   Button,
@@ -170,6 +171,54 @@ describe("DataTable", () => {
     row.focus()
     await user.keyboard("{Enter}")
     expect(onRowClick).toHaveBeenCalledWith(expect.objectContaining({ name: "Alpha" }))
+  })
+})
+
+/** A DataTable that owns its selection, as a screen would. */
+function Selectable() {
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  return (
+    <>
+      <output data-testid="count">{selected.size}</output>
+      <DataTable
+        columns={COLUMNS}
+        data={ROWS}
+        getRowId={(r) => r.id}
+        selected={selected}
+        onSelectedChange={setSelected}
+        selectLabel="Select"
+      />
+    </>
+  )
+}
+
+describe("DataTable row selection", () => {
+  it("selects rows one by one and all at once", async () => {
+    const user = userEvent.setup()
+    render(<Selectable />)
+    const boxes = () => screen.getAllByRole("checkbox", { name: "Select" })
+    expect(boxes()).toHaveLength(3) // header + two rows
+    await user.click(boxes()[1] as HTMLElement)
+    expect(screen.getByTestId("count")).toHaveTextContent("1")
+    await user.click(boxes()[0] as HTMLElement)
+    expect(screen.getByTestId("count")).toHaveTextContent("2")
+    expect(boxes()[0]).toBeChecked()
+    await user.click(boxes()[0] as HTMLElement)
+    expect(screen.getByTestId("count")).toHaveTextContent("0")
+  })
+
+  it("keeps the same checkbox element across re-renders, so focus survives", async () => {
+    const user = userEvent.setup()
+    render(<Selectable />)
+    const rowBox = screen.getAllByRole("checkbox", { name: "Select" })[1] as HTMLElement
+    rowBox.focus()
+    await user.keyboard(" ")
+    expect(screen.getByTestId("count")).toHaveTextContent("1")
+    // A remount would swap the node and drop focus to <body>.
+    expect(screen.getAllByRole("checkbox", { name: "Select" })[1]).toBe(rowBox)
+    expect(document.activeElement).toBe(rowBox)
+    await user.keyboard(" ")
+    expect(screen.getByTestId("count")).toHaveTextContent("0")
   })
 })
 

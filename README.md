@@ -28,26 +28,26 @@ images, 10 orders in every status, FAQ, reviews, policies. Admin login is
 `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD` from `.env`
 (defaults: `owner@arthen.local` / `arthen-dev-password`).
 
-| App | Local | Production |
-| --- | --- | --- |
-| Storefront | http://localhost:3000 | `https://REPLACE_DOMAIN.com` |
-| Admin | http://localhost:5173 | `https://admin.REPLACE_DOMAIN.com` |
-| API | http://localhost:8787 | `https://api.REPLACE_DOMAIN.com` |
+| App        | Local                 | Production                         |
+| ---------- | --------------------- | ---------------------------------- |
+| Storefront | http://localhost:3000 | `https://REPLACE_DOMAIN.com`       |
+| Admin      | http://localhost:5173 | `https://admin.REPLACE_DOMAIN.com` |
+| API        | http://localhost:8787 | `https://api.REPLACE_DOMAIN.com`   |
 
 ## Commands
 
-| Command | Does |
-| --- | --- |
-| `pnpm dev` | run all three apps |
-| `pnpm build` | build all apps |
-| `pnpm typecheck` / `pnpm lint` / `pnpm test` | verify everything (db/api tests need `pnpm db:up`) |
-| `pnpm db:up` | start local Postgres (Docker, host port **5439**) |
-| `pnpm db:generate` / `db:migrate` / `db:migrate:prod` | Drizzle migrations |
-| `pnpm db:seed` | reset + seed the local database |
-| `pnpm db:studio` | Drizzle Studio |
-| `pnpm run setup` | one-shot local bootstrap (env + db + migrate + seed) |
-| `pnpm check:secrets` | scan built bundles for leaked secrets |
-| `pnpm deploy` | deploy api → storefront → admin (CI does this on push to main) |
+| Command                                               | Does                                                           |
+| ----------------------------------------------------- | -------------------------------------------------------------- |
+| `pnpm dev`                                            | run all three apps                                             |
+| `pnpm build`                                          | build all apps                                                 |
+| `pnpm typecheck` / `pnpm lint` / `pnpm test`          | verify everything (db/api tests need `pnpm db:up`)             |
+| `pnpm db:up`                                          | start local Postgres (Docker, host port **5439**)              |
+| `pnpm db:generate` / `db:migrate` / `db:migrate:prod` | Drizzle migrations                                             |
+| `pnpm db:seed`                                        | reset + seed the local database                                |
+| `pnpm db:studio`                                      | Drizzle Studio                                                 |
+| `pnpm run setup`                                      | one-shot local bootstrap (env + db + migrate + seed)           |
+| `pnpm check:secrets`                                  | scan built bundles for leaked secrets                          |
+| `pnpm deploy`                                         | deploy api → storefront → admin (CI does this on push to main) |
 
 ## Repository map
 

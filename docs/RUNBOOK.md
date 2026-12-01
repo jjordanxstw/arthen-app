@@ -93,6 +93,7 @@ expired order.
    - Status `pending_payment` → ask the customer for the slip image on LINE;
      you can extend their window by rejecting nothing — the reservation
      expiry is `orders.expires_at`. To extend manually:
+
      ```bash
      psql "<POOLED>" -c "UPDATE orders SET expires_at = now() + interval '24 hours' WHERE order_number = 'PO-XXXXXX-XXXX' AND status = 'pending_payment';"
      psql "<POOLED>" -c "UPDATE reservations SET expires_at = now() + interval '24 hours' WHERE order_id = (SELECT id FROM orders WHERE order_number = 'PO-XXXXXX-XXXX') AND released = false;"
@@ -185,10 +186,12 @@ per email/phone, 5 checkouts per 10 min per IP. Escalation, in order:
    `apps/api/wrangler.toml` (`[env.production.vars]`) to e.g. `15` and push to
    main. New orders then expire after 15 min, and the cron frees quota every 5 minutes.
 2. **Expire the attacker's existing holds now** (they keep their original TTL):
+
    ```bash
    psql "<POOLED>" -c "UPDATE orders SET expires_at = now() WHERE status = 'pending_payment' AND email LIKE '%suspicious%';"
    psql "<POOLED>" -c "UPDATE reservations SET expires_at = now() WHERE released = false AND order_id IN (SELECT id FROM orders WHERE status = 'pending_payment' AND email LIKE '%suspicious%');"
    ```
+
    The next cron pass (≤5 min) releases them, or cancel individually in
    Admin → Orders (also returns quota immediately).
 3. **Turn on Turnstile** (SETUP.md §14) — blocks scripted checkouts outright.
@@ -200,7 +203,7 @@ per email/phone, 5 checkouts per 10 min per IP. Escalation, in order:
 Admin → Products → Varuna Pants → set **Pre-order closes** to a past time →
 Save. Checkout now returns `SELLING_CLOSED`; the PDP shows "Pre-order is
 closed"; existing unpaid orders keep their payment window. (To also stop new
-*views*, unpublish instead — but closed-with-visible-page reads better.)
+_views_, unpublish instead — but closed-with-visible-page reads better.)
 
 ## Issue a refund
 
@@ -260,7 +263,7 @@ through the ledger as adjustments, so the movement history explains them.
 
 Products: the editor's **Publish at** (shown once the status is Active) keeps
 an active product hidden until that moment — the list shows it as
-*Scheduled*. Pages: the same field under the Published switch. Blank means
+_Scheduled_. Pages: the same field under the Published switch. Blank means
 now. The storefront caches catalogue reads for a minute, so a scheduled item
 appears within about a minute of its time, not to the second.
 
@@ -268,7 +271,7 @@ appears within about a minute of its time, not to the second.
 
 When an order is moved to **Delivered**, the customer gets an email with a
 review link (`/review/<order>?t=<token>`). Reviews land in Reviews marked
-*From a customer* and unpublished; turn on **Published** to show them. Only
+_From a customer_ and unpublished; turn on **Published** to show them. Only
 published customer reviews feed the product's star rating and the
 `AggregateRating` markup Google reads — owner-typed reviews are shown as
 testimonials but never counted, which is what Google's policy requires. One
