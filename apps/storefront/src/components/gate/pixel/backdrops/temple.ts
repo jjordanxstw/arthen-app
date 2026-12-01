@@ -90,7 +90,7 @@ export function forLayout(pose: CameraPose, weight: number): CameraPose {
 // ── what moves ──────────────────────────────────────────────────────────
 
 /** Periods, seconds — each divides the loop. */
-export const PERIODS = { draught: 7, gust: 14 } as const
+export const PERIODS = { draught: 7, gust: 14, breath: 4, drip: 4 } as const
 
 /** How many times a second the film grain is re-rolled. */
 export const GRAIN_FPS = 4
@@ -120,6 +120,14 @@ export interface TempleState extends BackdropState {
   readonly star: number
   /** The eyes in the door, 0..1. */
   readonly eyes: number
+  /** The angel breathing, −1..1: the shoulders rise and fall on it. */
+  readonly breath: number
+  /** A drop into the puddle: where it is in its fall and the rings after, 0..1. */
+  readonly drip: number
+  /** The raven's wings, 0 folded, 1 spread: it beats them once a loop. */
+  readonly flap: number
+  /** A flock far off along the horizon, 0..1 while it crosses, else −1. */
+  readonly flock: number
 }
 
 export function stateAt(seconds: number): TempleState {
@@ -127,10 +135,15 @@ export function stateAt(seconds: number): TempleState {
   const phase = t / LOOP_SECONDS
   const bats = (t - MOMENTS.bats.from) / MOMENTS.bats.for
   const star = (t - MOMENTS.star.at) / MOMENTS.star.for
+  const flock = (t - MOMENTS.flock.from) / MOMENTS.flock.for
   // Open, a blink half-way, and closed again.
   const eyes =
     pulse(t, MOMENTS.eyes.at, 0.1, MOMENTS.eyes.hold, 0.2) *
     (1 - pulse(t, MOMENTS.eyes.at + MOMENTS.eyes.hold * 0.55, 0.04, MOMENTS.eyes.blink, 0.04))
+  // Two beats, the second smaller, then folded again.
+  const flap =
+    pulse(t, MOMENTS.flap.at, 0.12, 0.05, 0.18) +
+    0.6 * pulse(t, MOMENTS.flap.at + 0.4, 0.12, 0.05, 0.2)
   return {
     seconds: t,
     phase,
@@ -139,6 +152,10 @@ export function stateAt(seconds: number): TempleState {
     bats: bats >= 0 && bats <= 1 ? bats : -1,
     star: star >= 0 && star <= 1 ? star : -1,
     eyes,
+    breath: wave(t, PERIODS.breath),
+    drip: ((t + 1.3) % PERIODS.drip) / PERIODS.drip,
+    flap: Math.min(1, flap),
+    flock: flock >= 0 && flock <= 1 ? flock : -1,
     grainFrame: Math.floor(t * GRAIN_FPS),
   }
 }
@@ -173,11 +190,16 @@ function lightsFor(state: TempleState) {
 /** Shadow, ivy greys, moonlight, linen greys, bone — and blood. */
 export const TONES = tonesNamed(["d", "g", "m", "l", "c", "x"])
 
-/** When the bats cross the moon, when the star falls, when the eyes open. */
+/**
+ * When the bats cross the moon, when the star falls, when the eyes open, when
+ * the raven beats its wings, and when the flock passes along the horizon.
+ */
 export const MOMENTS = {
   bats: { from: 14.2, for: 4.6 },
   star: { at: 22.6, for: 0.7 },
   eyes: { at: 16.4, hold: 1.4, blink: 0.18 },
+  flap: { at: 9.6 },
+  flock: { from: 3.2, for: 7.5 },
 } as const
 
 export const TEMPLE: Backdrop<TempleState> = {

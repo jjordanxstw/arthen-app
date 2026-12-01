@@ -453,7 +453,9 @@ function rasterise(
       let step = base
       if (paint) step = paint(u, v)
       else if (texture) step += texture(u, v)
-      if (fogSteps > 0 && fogSpan > 0) {
+      // Fog is the air between the lens and a lit surface; what makes its own
+      // light — the moon, the stars, the sky itself — is not dimmed by it.
+      if (fogSteps > 0 && fogSpan > 0 && !material.emissive) {
         const distance = 1 / invW
         const fog = Math.min(1, Math.max(0, (distance - fogFrom) / fogSpan))
         step -= fog * fogSteps

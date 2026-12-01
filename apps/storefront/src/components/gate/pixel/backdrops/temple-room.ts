@@ -37,12 +37,15 @@ import {
   rotateX,
   rotateY,
   rotateZ,
+  scale,
+  type TubeStep,
   translate,
   tube,
   type Vec3,
 } from "../gfx/mesh"
 import type { Frame, Material } from "../gfx/render"
 import { smooth } from "../loop"
+import type { Swatch } from "../palette"
 import { hash, hash2, range } from "../rng"
 import type { TempleState } from "./temple"
 
@@ -127,20 +130,30 @@ const PAVING: Material = {
   ramp: ["m0", "m1", "m2", "m3", "m4"],
   ambient: 0.05,
   spread: 0.45,
-  // uv runs in metres on a plane: slabs a little under a metre, with joints.
+  // uv runs in metres on a plane: slabs a little under a metre, with joints;
+  // one slab in three is cracked across, and lichen has got into some.
   texture: (u, v) => {
     const s = 0.9
     const fu = (((u / s) % 1) + 1) % 1
     const fv = (((v / s) % 1) + 1) % 1
     if (Math.min(fu, 1 - fu, fv, 1 - fv) < 0.04) return -1.2
-    return hash2(Math.floor(u / s), Math.floor(v / s)) * 0.8 - 0.4
+    const cu = Math.floor(u / s)
+    const cv = Math.floor(v / s)
+    const slab = hash2(cu, cv)
+    if (slab > 0.66 && Math.abs(fu - 0.5 - 0.28 * Math.sin(fv * 9 + slab * 20)) < 0.035) return -1.1
+    if (slab < 0.18 && hash2(Math.floor(u * 6), Math.floor(v * 6)) > 0.55) return -0.55
+    return slab * 0.8 - 0.4
   },
 }
 const GROUND: Material = { ramp: ["d0", "m0", "m1", "m2"], ambient: 0.05, spread: 0.4 }
 const FLUTED: Material = {
   ...MARBLE,
-  // Twenty flutes round the shaft: a dark channel between each pair.
-  texture: (u, _v) => (Math.abs(((u * 20) % 1) - 0.5) < 0.16 ? -1.3 : 0),
+  // Twenty flutes round the shaft: a dark channel between each pair, and
+  // here and there a chip where a flute's edge has gone.
+  texture: (u, v) => {
+    if (Math.abs(((u * 20) % 1) - 0.5) < 0.16) return -1.3
+    return hash2(Math.floor(u * 20), Math.floor(v * 9)) > 0.94 ? 0.7 : 0
+  },
 }
 const ROBE: Material = {
   ...MARBLE,
@@ -150,6 +163,13 @@ const ROBE: Material = {
     return fold > 0.62 ? -1.1 * (1 - v * 0.5) : fold < -0.75 ? 0.5 : 0
   },
 }
+/** The hood: the robe again, open at the front, the opening closing toward its point. */
+const HOOD: Material = {
+  ...ROBE,
+  cutout: (u, v) => v > 0.08 && v < 0.9 && Math.abs(u - 0.5) < 0.2 - 0.1 * v,
+}
+/** Inside the hood, and the face in it: a dark the moon does not get into. */
+const SHADOW: Material = { ramp: ["d0", "d0", "d1", "d2"], ambient: 0.1, spread: 0.35 }
 const FEATHER_STONE: Material = {
   ...MARBLE,
   doubleSided: true,
@@ -316,6 +336,65 @@ const GRASS: Material = {
   // Five blades, each narrowing to its tip.
   cutout: (u, v) => Math.abs(((u * 5) % 1) - 0.5) > 0.3 * (1 - v) + 0.02,
 }
+/** Far things, seen only as shapes against the sky: cypresses, a colonnade with no roof. */
+const SILHOUETTE: Material = { ramp: ["d0", "d0", "d1", "d2"], ambient: 0.25, spread: 0.4 }
+/** A stem, a tendril: the darkest thing in the ivy. */
+const STEM: Material = { ramp: ["d0", "d1", "d2"], ambient: 0.2, spread: 0.5 }
+/** A marble jar, banded round its shoulder and cracked down its side. */
+const JAR: Material = {
+  ...STONE,
+  doubleSided: true,
+  texture: (u, v) => {
+    if (Math.abs(u - 0.32 - 0.05 * Math.sin(v * 26)) < 0.02 && v > 0.1 && v < 0.75) return -1.5
+    if (v > 0.6 && v < 0.68) return (u * 14) % 1 < 0.5 ? -1.2 : 0.3
+    return 0
+  },
+  // A bite out of the lip.
+  cutout: (u, v) => u > 0.62 && u < 0.86 && v > 0.8,
+}
+/** A rose, in the one hue there is: a knot of dark petals. */
+const ROSE: Material = {
+  ramp: ["x0", "x1", "x2", "x3"],
+  ambient: 0.25,
+  spread: 0.7,
+  texture: (u, v) => ((u * 3 + v * 2) % 1 < 0.3 ? -1 : 0.4),
+}
+/** A petal, lying or falling: a teardrop cut from a quad. */
+const PETAL: Material = {
+  ramp: ["x0", "x1", "x2", "x3"],
+  ambient: 0.35,
+  spread: 0.6,
+  doubleSided: true,
+  cutout: (u, v) => Math.abs(u - 0.5) > 0.5 * Math.sin(Math.PI * Math.min(1, v * 1.15)) * 0.9,
+}
+/** A cobweb in a corner of the doorway: spokes from the corner, and the rings across them. */
+const WEB: Material = {
+  ramp: ["m2", "m3", "m4"],
+  ambient: 0.4,
+  spread: 0.5,
+  doubleSided: true,
+  stipple: 0.55,
+  cutout: (u, v) => {
+    const dx = u
+    const dy = 1 - v
+    const r = Math.hypot(dx, dy)
+    if (r > 0.98) return true
+    const a = Math.atan2(dy, dx) / (Math.PI / 2)
+    const spoke = Math.abs(((a * 6) % 1) - 0.5) < 0.06
+    const ring = Math.abs(((r * 5) % 1) - 0.5) < 0.09
+    return !(spoke || ring)
+  },
+}
+/** The raven's wings, spread for a beat: notched at the tip. */
+const RAVEN_WING: Material = {
+  ...RAVEN,
+  doubleSided: true,
+  cutout: (u, v) => v > 0.84 && (u * 4) % 1 < 0.3,
+}
+/** Birds far off, only ever a shape. The caller cuts the shape. */
+const FAR_BIRD: Material = { ramp: ["d0", "d0"], emissive: true, doubleSided: true }
+/** The puddle: what the eye sees in it is decided per pixel by the caller. */
+const WATER_RAMP: readonly Swatch[] = ["d0", "m0", "m1", "m5", "c4"]
 const SKULL: Material = {
   ramp: ["m2", "m3", "m4", "m5", "m6", "c4"],
   ambient: 0.1,
@@ -342,8 +421,14 @@ const ROOM = { left: -12, right: 16, back: -22, front: 9, ceiling: 22 } as const
 const FLOOR = { top: 0.9, back: -4.4, front: 0.2, left: -6.5, right: 8.5 } as const
 
 /** Where the angel kneels, and where its shoulders are. */
-export const ANGEL_AT: Vec3 = [1.95, FLOOR.top, -0.72]
-const SHOULDER: Vec3 = [ANGEL_AT[0] + 0.02, ANGEL_AT[1] + 0.72, ANGEL_AT[2]]
+export const ANGEL_AT: Vec3 = [2.15, FLOOR.top, -0.72]
+/**
+ * The figure is built facing the door (−x) and then turned this much toward
+ * the lens, so it is read in three-quarter: the hood, both arms and the sword
+ * in front of it all show, and the raised wing goes up and away behind.
+ */
+const ANGEL_TURN = 0.4
+const SHOULDER: Vec3 = [ANGEL_AT[0] - 0.1, ANGEL_AT[1] + 0.82, ANGEL_AT[2]]
 
 /** The two whole columns either side of the door, and the broken one. */
 const COLUMN = { x: 1.3, z: -0.82, height: 4.1, radius: 0.2 } as const
@@ -590,6 +675,7 @@ function wing(
   material: Material = FEATHER_STONE,
   sway = 0,
   from = -100,
+  to = 40,
 ): Mesh {
   const parts: Mesh[] = []
   const wristX = 0.62 * reach
@@ -604,7 +690,7 @@ function wing(
       if (skip.includes(i)) continue
       const [ox, oy] = arm(t)
       // The tips give most to the wind; the roots are held by the arm.
-      const angle = (from + (40 - from) * smooth(t) + sway * (1.5 + 5 * t)) * (Math.PI / 180)
+      const angle = (from + (to - from) * smooth(t) + sway * (1.5 + 5 * t)) * (Math.PI / 180)
       const length = lengthAt(t)
       const w = widthScale * (0.15 - 0.05 * t)
       const dx = Math.cos(angle)
@@ -625,80 +711,235 @@ function wing(
 }
 
 /**
- * The angel: a kneeling figure under a robe, head bowed, its wings its glory.
- * The raised wing stirs in the draught, so it is built every frame.
+ * A limb: a low-sided cylinder from `a` to `b`, closed at both ends, `taper`
+ * being the far end's radius as a share of the near one's. The tube is built
+ * upright and turned with a proper rotation, so its winding survives.
  */
-function angel(state: TempleState): Mesh {
-  const robe = tube(
+function strut(
+  a: Vec3,
+  b: Vec3,
+  radius: number,
+  sides: number,
+  material: Material,
+  taper = 1,
+): Mesh {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const dz = b[2] - a[2]
+  const len = Math.hypot(dx, dy, dz) || 1
+  const ax = dx / len
+  const ay = dy / len
+  const az = dz / len
+  const [rx, ry, rz]: Vec3 = Math.abs(ay) > 0.9 ? [1, 0, 0] : [0, 1, 0]
+  // u ⟂ axis, then v = u × axis: a right-handed (u, axis, v).
+  let ux = ry * az - rz * ay
+  let uy = rz * ax - rx * az
+  let uz = rx * ay - ry * ax
+  const ul = Math.hypot(ux, uy, uz) || 1
+  ux /= ul
+  uy /= ul
+  uz /= ul
+  const vx = uy * az - uz * ay
+  const vy = uz * ax - ux * az
+  const vz = ux * ay - uy * ax
+  const upright = tube(
     [
-      // Narrowing all the way up: a step outward would face the ground, and a
-      // face the moon cannot reach reads as a belt of shadow across the body.
-      { y: 0, radius: 0.38 },
-      { y: 0.1, radius: 0.34 },
-      { y: 0.32, radius: 0.27 },
-      { y: 0.52, radius: 0.235 },
-      { y: 0.68, radius: 0.225 },
-      { y: 0.79, radius: 0.19 },
-      { y: 0.87, radius: 0.14 },
-      { y: 0.95, radius: 0.1 },
-      { y: 1.0, radius: 0.04 },
+      { y: 0, radius },
+      { y: len, radius: radius * taper },
     ],
-    12,
-    ROBE,
-    { capTop: MARBLE, capBottom: STONE },
+    sides,
+    material,
+    { capTop: material, capBottom: material },
   )
-  // Bowed toward the door: everything above the waist leans that way.
-  const bowed = mapPoints(robe, ([x, y, z]) => [
-    x - Math.max(0, y - 0.52) * 0.5 - Math.max(0, y - 0.82) * 0.5,
-    y - Math.max(0, y - 0.82) * 0.25,
-    z,
+  return mapPoints(upright, ([x, y, z]) => [
+    a[0] + ux * x + ax * y + vx * z,
+    a[1] + uy * x + ay * y + vy * z,
+    a[2] + uz * x + az * y + vz * z,
   ])
-  // The raised wing roots at the shoulder's edge, not its centre, so its
-  // hanging feathers fall beside the robe rather than through it.
-  const raised = translate(
-    rotateY(wing(16, 0.88, [], FEATHER_STONE, state.draught, -72), -0.7),
-    [0.2, 0.72, -0.04],
-  )
-  // The broken wing has come off the far shoulder and lies where it fell,
-  // drooping over the edge of the floor: weathered darker than the rest, and
-  // never below the stone it lies on.
-  const broken = mapPoints(
-    translate(rotateY(rotateZ(wing(10, 0.7, [2, 6], FEATHER_DARK), -1.5), 1.1), [0.1, 0.6, -0.16]),
-    ([x, y, z]) => [x, Math.max(0.012, y), z],
-  )
-  // Blood from the torn shoulder, down the robe on the side we see.
-  const streak = bloodStreak()
-  return translate(merge(bowed, raised, broken, streak), ANGEL_AT)
 }
 
-/** A ribbon of blood following the robe's surface from the far shoulder to the hem. */
-function bloodStreak(): Mesh {
-  const profile: readonly (readonly [number, number])[] = [
-    [0.1, 0.34],
-    [0.32, 0.27],
-    [0.52, 0.235],
-    [0.62, 0.23],
-    [0.7, 0.215],
+/** The hood's profile, from the neck ring up to its point. */
+const COWL: readonly TubeStep[] = [
+  { y: -0.05, radius: 0.19 },
+  { y: 0.08, radius: 0.185 },
+  { y: 0.18, radius: 0.165 },
+  { y: 0.25, radius: 0.12 },
+  { y: 0.3, radius: 0.05 },
+]
+
+/**
+ * The angel: a figure kneeling under a hooded robe, head bowed, both hands on
+ * the pommel of a sword stood point-down in the floor in front of it; one
+ * wing raised into the moon, the other broken and lying where it fell. Built
+ * facing the door and turned toward the lens, so it reads in three-quarter.
+ * It breathes, and the raised wing stirs in the draught, so it is built
+ * every frame.
+ */
+function angel(state: TempleState): Mesh {
+  const breath = 1 + 0.012 * state.breath
+  const waist = 0.42
+  // Kneeling, sat back on its heels: the robe over the thighs, its hem spread
+  // on the floor — longer front to back, where the knees are, than side to
+  // side. Narrowing all the way up: a step outward would face the ground and
+  // read as a belt of shadow across the body.
+  const lower = mapPoints(
+    tube(
+      [
+        { y: 0, radius: 0.42 },
+        { y: 0.08, radius: 0.38 },
+        { y: 0.24, radius: 0.31 },
+        { y: 0.36, radius: 0.27 },
+        { y: waist, radius: 0.245 },
+      ],
+      12,
+      ROBE,
+      { capTop: MARBLE, capBottom: STONE },
+    ),
+    ([x, y, z]) => [x - 0.03 + y * 0.1, y, z * 0.78],
+  )
+  // The torso, wider across the shoulders than front to back, bowed forward
+  // from the waist over the sword; it rises with the breath.
+  const chest = mapPoints(
+    tube(
+      [
+        { y: waist, radius: 0.25 },
+        { y: 0.58, radius: 0.23 },
+        { y: 0.74, radius: 0.22 },
+        { y: 0.84, radius: 0.17 },
+        { y: 0.9, radius: 0.07 },
+      ],
+      12,
+      ROBE,
+      { capTop: MARBLE, capBottom: false },
+    ),
+    ([x, y, z]) => {
+      const up = Math.max(0, y - waist)
+      return [x * 0.62 - up * 0.38, waist + up * breath, z]
+    },
+  )
+  const neck: Vec3 = [-0.17, waist + 0.46 * breath, 0]
+  // The hood over the head, open at the front; inside it a dark, and the
+  // face in shadow. Its point lies back over the nape, and all of it is
+  // bowed toward the sword. The lining is the same tube mirrored, so its
+  // faces point inward and it is seen only through the opening.
+  const droop = (mesh: Mesh) =>
+    mapPoints(mesh, ([x, y, z]) => [x + Math.max(0, y - 0.12) * 0.5, y, z])
+  const head = merge(
+    droop(tube(COWL, 12, HOOD, { capTop: MARBLE, capBottom: false })),
+    droop(
+      scale(
+        tube(
+          COWL.map((step) => ({ y: step.y, radius: step.radius - 0.012 })),
+          12,
+          SHADOW,
+          { capTop: false, capBottom: false },
+        ),
+        [-1, 1, 1],
+      ),
+    ),
+    translate(ball(0.095, 5, 8, SHADOW), [-0.03, 0.1, 0]),
+  )
+  const bowed = translate(rotateZ(head, 0.55), neck)
+  // Both arms forward to the sword: the near hand on the pommel, the far one
+  // over it. The near sleeve hangs from its elbow.
+  const shoulder = (side: number): Vec3 => [-0.1, waist + 0.4 * breath, side * 0.2]
+  const elbow = (side: number): Vec3 => [-0.32, 0.68, side * 0.22]
+  const pommel: Vec3 = [-0.5, 0.76, 0.16]
+  const hand = (side: number, lift: number): Vec3 => [
+    pommel[0] + side * 0.01,
+    pommel[1] + lift,
+    pommel[2] + side * 0.03,
   ]
+  const arms = merge(
+    strut(shoulder(1), elbow(1), 0.07, 7, ROBE, 0.8),
+    strut(elbow(1), hand(1, 0.02), 0.05, 6, ROBE, 0.7),
+    strut(shoulder(-1), elbow(-1), 0.07, 7, ROBE, 0.8),
+    strut(elbow(-1), hand(-1, 0.09), 0.05, 6, ROBE, 0.7),
+    translate(ball(0.045, 3, 6, MARBLE), hand(1, 0.03)),
+    translate(ball(0.045, 3, 6, MARBLE), hand(-1, 0.1)),
+  )
+  const e = elbow(1)
+  const sleeve = quad(
+    [e[0] + 0.07, e[1] - 0.02, e[2] + 0.02],
+    [e[0] - 0.05, e[1] - 0.04, e[2] + 0.04],
+    [e[0] + 0.02, e[1] - 0.3, e[2] + 0.05],
+    [e[0] + 0.1, e[1] - 0.24, e[2] + 0.03],
+    { ...ROBE, doubleSided: true },
+  )
+  // The sword, point in a crack in the floor, its flat turned to the lens
+  // once the figure's own turn is counted — so the blade reads as a blade.
+  const blade = translate(rotateY(rotateZ(sword(), 0.06), -0.45 - ANGEL_TURN), [
+    pommel[0],
+    pommel[1] - 0.22,
+    pommel[2],
+  ])
+  // The raised wing roots at the shoulder blade, turned so its face takes
+  // the moon: it is the one bright thing on this side of the picture.
+  const raised = translate(
+    rotateY(wing(16, 0.82, [], FEATHER_STONE, state.draught, -64, 62), -0.2),
+    [0.1, waist + 0.38 * breath, -0.06],
+  )
+  // The broken wing has come off the far shoulder and lies where it fell,
+  // over the floor behind: weathered darker than the rest, and never below
+  // the stone it lies on.
+  const broken = mapPoints(
+    translate(
+      rotateY(rotateX(rotateZ(wing(10, 0.66, [2, 6], FEATHER_DARK), -0.7), -1.1), 0.9),
+      [0.12, 0.62, -0.16],
+    ),
+    ([x, y, z]) => [x, Math.max(0.012, y), z],
+  )
+  const body = merge(lower, chest, bowed, arms, sleeve, blade, raised, broken, bloodStreak(breath))
+  return translate(rotateY(body, ANGEL_TURN), ANGEL_AT)
+}
+
+/**
+ * A ribbon of blood down the robe on the side we see: from the near shoulder,
+ * over the flank of the torso, and on down the kneeling robe to its hem.
+ */
+function bloodStreak(breath: number): Mesh {
   const parts: Mesh[] = []
-  const theta = -0.55
-  const at = (y: number, r: number, side: number): Vec3 => {
-    const lean = Math.max(0, y - 0.52) * 0.5
-    const rr = r + 0.008
-    const a = theta + side * (0.05 - 0.025 * y)
-    return [Math.cos(a) * rr - lean, y, Math.sin(a) * rr]
+  const theta = 1.7
+  const waist = 0.42
+  const torsoAt = (y: number, r: number, side: number): Vec3 => {
+    const a = theta + side * (0.06 - 0.03 * (y - waist))
+    const up = Math.max(0, y - waist)
+    const rr = r + 0.01
+    return [Math.cos(a) * rr * 0.62 - up * 0.38, waist + up * breath, Math.sin(a) * rr]
   }
-  for (let i = 0; i < profile.length - 1; i++) {
-    const [y0, r0] = profile[i] ?? [0, 0]
-    const [y1, r1] = profile[i + 1] ?? [0, 0]
-    parts.push(
-      quad(at(y0, r0, -1), at(y0, r0, 1), at(y1, r1, 1), at(y1, r1, -1), {
-        ...BLOOD,
-        doubleSided: true,
-        cutout: (u, v) => Math.abs(u - 0.5) > 0.5 * (0.5 + 0.5 * Math.sin(v * 9 + i)),
-      }),
-    )
+  const skirtAt = (y: number, r: number, side: number): Vec3 => {
+    const a = theta + side * 0.05
+    const rr = r + 0.01
+    return [Math.cos(a) * rr - 0.03 + y * 0.1, y, Math.sin(a) * rr * 0.78]
   }
+  const ribbon = (
+    at: (y: number, r: number, side: number) => Vec3,
+    profile: readonly (readonly [number, number])[],
+  ) => {
+    for (let i = 0; i < profile.length - 1; i++) {
+      const [y0, r0] = profile[i] ?? [0, 0]
+      const [y1, r1] = profile[i + 1] ?? [0, 0]
+      parts.push(
+        quad(at(y0, r0, -1), at(y0, r0, 1), at(y1, r1, 1), at(y1, r1, -1), {
+          ...BLOOD,
+          doubleSided: true,
+          cutout: (u, v) => Math.abs(u - 0.5) > 0.5 * (0.5 + 0.5 * Math.sin(v * 9 + i)),
+        }),
+      )
+    }
+  }
+  ribbon(torsoAt, [
+    [0.8, 0.2],
+    [0.74, 0.22],
+    [0.58, 0.23],
+    [0.44, 0.25],
+  ])
+  ribbon(skirtAt, [
+    [0.42, 0.25],
+    [0.36, 0.27],
+    [0.24, 0.31],
+    [0.08, 0.38],
+  ])
   return merge(...parts)
 }
 
@@ -788,7 +1029,10 @@ function blood(of: DoorFit): Mesh {
   return merge(...parts)
 }
 
-/** A sword driven into a crack in the floor beside the angel, its edge in the moon. */
+/**
+ * The angel's sword: built point-up about its guard, then turned over so it
+ * stands point-down with the pommel 0.22 above the origin. The angel places it.
+ */
 function sword(): Mesh {
   const blade = box([-0.038, 0.02, -0.005], [0.038, 0.86, 0.005], BLADE, {
     south: BLADE,
@@ -801,15 +1045,7 @@ function sword(): Mesh {
   const guard = box([-0.11, -0.03, -0.014], [0.11, 0.0, 0.014], PEWTER)
   const grip = cylinder(0.018, -0.2, -0.03, 6, DARK_WALNUT_LIKE)
   const pommel = translate(ball(0.03, 3, 6, PEWTER), [0, -0.22, 0])
-  // Point down into the stone: the whole thing is built point-up and turned over.
-  const upright = rotateZ(merge(blade, tipPoint, guard, grip, pommel), Math.PI)
-  // Leaning a little, and its flat turned almost to the lens, so the blade
-  // reads as a blade and not a line.
-  return translate(rotateY(rotateZ(upright, 0.2), 0.1), [
-    ANGEL_AT[0] + 0.95,
-    FLOOR.top + 0.98,
-    ANGEL_AT[2] + 0.55,
-  ])
+  return rotateZ(merge(blade, tipPoint, guard, grip, pommel), Math.PI)
 }
 
 /** Leather, near enough: a grip the moon does not catch. */
@@ -886,7 +1122,21 @@ function raven(state: TempleState, of: DoorFit): Mesh {
     box([-0.02, 0, -0.03], [-0.005, 0.05, -0.02], RAVEN),
     box([0.01, 0, 0.02], [0.025, 0.05, 0.03], RAVEN),
   )
-  return translate(rotateY(merge(body, tail, head, legs), -2.75), [
+  // The wings, folded along its sides until it beats them: then they lift
+  // about the body and the tips come up and in.
+  const spread = 0.08 + 1.15 * state.flap
+  const wingOf = (side: number) =>
+    rotateX(
+      quad(
+        [-0.06, 0.1, side * 0.03],
+        [0.06, 0.1, side * 0.03],
+        [0.02, 0.1, side * 0.24],
+        [-0.1, 0.1, side * 0.24],
+        RAVEN_WING,
+      ),
+      -side * spread,
+    )
+  return translate(rotateY(merge(body, tail, head, legs, wingOf(1), wingOf(-1)), -2.75), [
     of.width / 2 + 0.3,
     DOOR.foot + of.height + 0.34,
     DOOR.z - 0.02,
@@ -958,7 +1208,6 @@ function bones(): Mesh {
 function rubble(): Mesh {
   const parts: Mesh[] = []
   const blocks: readonly (readonly [number, number, number, number, number, number, number])[] = [
-    [3.0, FLOOR.top, 0.05, 0.36, 0.2, 0.28, 0.4],
     [3.9, FLOOR.top, -0.7, 0.3, 0.26, 0.3, -0.3],
     [4.4, FLOOR.top, 0.1, 0.5, 0.18, 0.34, 0.9],
     [2.75, 0.6, 0.55, 0.22, 0.14, 0.2, 1.4],
@@ -992,7 +1241,69 @@ function rubble(): Mesh {
     ),
     [4.5, FLOOR.top + 0.27, 0.2],
   )
-  return merge(...parts, capital)
+  // A jar that rolled to where the angel kneels, on its side, its mouth to
+  // the door; and a statue's forearm on the step, the hand still open.
+  const jar = translate(
+    rotateY(
+      rotateZ(
+        merge(
+          tube(
+            [
+              { y: 0, radius: 0.05 },
+              { y: 0.05, radius: 0.1 },
+              { y: 0.22, radius: 0.17 },
+              { y: 0.36, radius: 0.15 },
+              { y: 0.44, radius: 0.07 },
+              { y: 0.5, radius: 0.09 },
+            ],
+            10,
+            JAR,
+            { capTop: false, capBottom: STONE },
+          ),
+          strut([0, 0.34, 0.15], [0, 0.47, 0.1], 0.018, 5, STONE),
+          strut([0, 0.34, -0.15], [0, 0.47, -0.1], 0.018, 5, STONE),
+        ),
+        Math.PI / 2 + 0.12,
+      ),
+      -0.55,
+    ),
+    [3.05, FLOOR.top + 0.16, -0.05],
+  )
+  const arm = merge(
+    strut([3.15, 0.66, 0.4], [3.6, 0.66, 0.5], 0.058, 6, MARBLE, 0.9),
+    translate(
+      mapPoints(ball(0.07, 3, 6, MARBLE), ([x, y, z]) => [x * 1.15, y * 0.5, z]),
+      [3.68, 0.64, 0.52],
+    ),
+    strut([3.72, 0.64, 0.49], [3.87, 0.63, 0.5], 0.017, 4, MARBLE),
+    strut([3.72, 0.64, 0.55], [3.86, 0.63, 0.6], 0.017, 4, MARBLE),
+  )
+  return merge(...parts, capital, jar, arm)
+}
+
+/** A rose on the step by the broken halo, and petals blown about the floor. */
+function roses(): Mesh {
+  const bloom = translate(
+    mapPoints(ball(0.055, 4, 8, ROSE), ([x, y, z]) => [x, y * 0.85, z]),
+    [1.36, 0.6 + 0.05, 0.5],
+  )
+  const stem = strut([1.39, 0.615, 0.52], [1.7, 0.61, 0.6], 0.008, 4, STEM)
+  const leaf = translate(
+    rotateX(
+      quad([-0.03, 0, 0], [0.03, 0, 0], [0.03, 0.07, 0], [-0.03, 0.07, 0], IVY),
+      -Math.PI / 2,
+    ),
+    [1.55, 0.612, 0.56],
+  )
+  const parts = [bloom, stem, leaf]
+  for (let i = 0; i < 9; i++) {
+    const x = range(i, 111, 1.2, 2.7)
+    const z = range(i, 112, -0.4, 1.0)
+    const y = z < FLOOR.front ? FLOOR.top : z < FLOOR.front + 0.45 ? 0.6 : 0.3
+    const petal = quad([-0.024, 0, 0], [0.024, 0, 0], [0.024, 0, 0.05], [-0.024, 0, 0.05], PETAL)
+    parts.push(translate(rotateY(petal, range(i, 113, 0, TAU)), [x, y + 0.003, z]))
+  }
+  return merge(...parts)
 }
 
 /** Ivy up the near-left column and along the wall beside the door. */
@@ -1021,7 +1332,137 @@ function ivy(state: TempleState): Mesh {
       translate(rotateX(leaf(range(i, 76, 0.1, 0.16)), -0.25 + sway), [x, y, DOOR.z + 0.03]),
     )
   }
+  // Tendrils hanging off the end of the cornice, beside the door, swinging
+  // a little in the draught with a leaf every so often along them.
+  const of = currentFit()
+  const from = DOOR.foot + of.height + 0.24
+  const strands: readonly (readonly [number, number])[] = [
+    [of.width / 2 + 0.27, 0.72],
+    [of.width / 2 + 0.35, 0.5],
+    [of.width / 2 + 0.43, 0.94],
+  ]
+  strands.forEach(([x, len], s) => {
+    const swing = 0.05 * state.draught * (1 + 0.3 * s)
+    const z = DOOR.z + 0.18
+    parts.push(
+      quad(
+        [x - 0.008, from, z],
+        [x + 0.008, from, z],
+        [x + 0.008 + swing * len, from - len, z],
+        [x - 0.008 + swing * len, from - len, z],
+        { ...STEM, doubleSided: true },
+      ),
+    )
+    for (let k = 1; k * 0.14 < len; k++) {
+      const side = k % 2 === 0 ? 1 : -1
+      const y = from - k * 0.14
+      const lx = x + swing * k * 0.14 + side * 0.035
+      parts.push(
+        translate(rotateX(rotateY(leaf(0.09), side * 0.5), -0.35 + 0.1 * state.draught), [
+          lx,
+          y - 0.06,
+          z + 0.01,
+        ]),
+      )
+    }
+  })
   return merge(...parts)
+}
+
+/** A cobweb in the angle of the jamb's capital and the lintel, beside the door. */
+function web(of: DoorFit): Mesh {
+  const x0 = of.width / 2 + 0.22
+  const top = DOOR.foot + of.height
+  const z = DOOR.z + 0.15
+  return quad(
+    [x0, top - 0.26, z],
+    [x0 + 0.24, top - 0.26, z],
+    [x0 + 0.24, top, z],
+    [x0, top, z],
+    WEB,
+  )
+}
+
+/**
+ * A puddle on the floor in front of the angel, where the rain got in. What
+ * it shows is worked out per pixel the way a mirror works: the moon is in it
+ * wherever the eye's line to that pixel, reflected off the floor, meets the
+ * moon; the rest of it is the sky. A drop falls into it now and then and the
+ * rings run out from where it landed.
+ */
+function puddle(state: TempleState, frame: Frame): Mesh {
+  const eye = currentEye()
+  const moon = moonAt(currentFit(), eye)
+  const y = FLOOR.top + 0.004
+  // The moon in the floor's mirror, as a direction from the eye.
+  const mx = moon.at[0] - eye[0]
+  const my = 2 * FLOOR.top - moon.at[1] - eye[1]
+  const mz = moon.at[2] - eye[2]
+  const ml = Math.hypot(mx, my, mz)
+  const cosMoon = Math.cos(Math.asin(Math.min(1, moon.radius / ml)))
+  // Where that line crosses the floor: the puddle gathers about it, but
+  // stays on the floor in front of the angel whatever the fit.
+  const t = (eye[1] - FLOOR.top) / -my
+  const cx = Math.min(Math.max(eye[0] + mx * t, ANGEL_AT[0] - 1.0), ANGEL_AT[0] - 0.3)
+  const cz = Math.min(Math.max(eye[2] + mz * t, FLOOR.back + 1), FLOOR.front - 0.28)
+  const w = 0.5
+  const d = 0.27
+  const dropX = cx - 0.12
+  const dropZ = cz + 0.04
+  const p = state.drip
+  const ring = p > 0.1 && p < 0.78 ? ((p - 0.1) / 0.68) * 0.36 : -1
+  const ringWidth = 0.028 - 0.016 * Math.max(0, (p - 0.1) / 0.68)
+  const water = quad(
+    [cx - w, y, cz - d],
+    [cx + w, y, cz - d],
+    [cx + w, y, cz + d],
+    [cx - w, y, cz + d],
+    {
+      ramp: WATER_RAMP,
+      emissive: true,
+      doubleSided: true,
+      cutout: (u, v) => {
+        const a = Math.atan2(v - 0.5, u - 0.5)
+        const edge = 0.82 + 0.12 * Math.sin(a * 3 + 1.1) + 0.06 * Math.sin(a * 7 + 0.4)
+        return Math.hypot((u - 0.5) * 2, (v - 0.5) * 2) > edge
+      },
+      paint: (u, v) => {
+        const px = cx - w + u * 2 * w
+        const pz = cz - d + v * 2 * d
+        const dx = px - eye[0]
+        const dy = y - eye[1]
+        const dz = pz - eye[2]
+        const along = (dx * mx + dy * my + dz * mz) / (Math.hypot(dx, dy, dz) * ml)
+        const moonlit = along > cosMoon
+        if (ring > 0) {
+          const from = Math.hypot(px - dropX, pz - dropZ)
+          if (Math.abs(from - ring) < ringWidth) return moonlit ? 2 : 3
+          if (ring > 0.09 && Math.abs(from - ring + 0.09) < ringWidth * 0.8) return moonlit ? 2 : 3
+        }
+        if (moonlit) {
+          // Water is never still: the moon in it is broken along the ripples,
+          // and its edge most of all.
+          const streak = hash2(Math.floor(px * 30), Math.floor(pz * 90 + state.phase * 120))
+          if (along < cosMoon + 0.2 * (1 - cosMoon)) return streak > 0.4 ? 3 : 2
+          return streak > 0.85 ? 3 : 4
+        }
+        return hash2(Math.floor(u * 90), Math.floor(v * 50)) > 0.85 ? 2 : 1
+      },
+    },
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ],
+  )
+  if (p >= 0.1) return water
+  // The drop itself, coming down out of the dark to where it will land.
+  const fall = 1.7 * (1 - p / 0.1)
+  return merge(
+    water,
+    billboard([dropX, y + fall, dropZ], 0.018, frame, { ramp: ["c5"], emissive: true }, 1.6),
+  )
 }
 
 // ── the sky ─────────────────────────────────────────────────────────────
@@ -1057,28 +1498,106 @@ export function cloudsAt(phase: number): readonly Cloud[] {
   }))
 }
 
-/** Far behind everything: a dark sky with a few stars that come and go, paler at the horizon. */
+/**
+ * Far behind everything: the night sky, paling toward the horizon, with the
+ * band of the galaxy low across the right of it — a dust of the faintest
+ * tone, and more stars in it than out of it — and the stars coming and going.
+ */
 function sky(state: TempleState): Mesh {
   const z = -21
   const phase = state.phase
   return quad([-40, -3, z], [50, -3, z], [50, 24, z], [-40, 24, z], {
-    ramp: ["d0", "m0", "m1", "c4", "c6"],
+    ramp: ["d0", "m0", "m1", "m2", "m3", "c4", "c6"],
     emissive: true,
     paint: (u, v) => {
-      const cu = Math.floor(u * 320)
-      const cv = Math.floor(v * 140)
+      const cu = Math.floor(u * 720)
+      const cv = Math.floor(v * 300)
+      const band = Math.abs(v - 0.36 - 0.3 * (u - 0.42)) < 0.04 + 0.015 * Math.sin(u * 37)
       const star = hash2(cu, cv)
-      if (star > 0.992) {
+      if (star > (band ? 0.992 : 0.9965)) {
         // Each star has its own moment in the loop when it fades.
         const blink = (phase * 2 + hash2(cu, cv + 7)) % 1
-        if (blink < 0.12) return 2
-        return star > 0.998 ? 4 : 3
+        if (blink < 0.12) return 4
+        return star > 0.9992 ? 6 : 5
       }
-      if (v < 0.14) return 2
-      if (v < 0.26) return 1
-      return 0
+      const glow = v < 0.2 ? 4 : v < 0.33 ? 3 : v < 0.5 ? 2 : v < 0.7 ? 1 : 0
+      if (band && hash2(Math.floor(u * 900), Math.floor(v * 400)) > 0.68) return glow + 1
+      return glow
     },
   })
+}
+
+/**
+ * What is far off behind the fallen wall, only ever shapes against the sky:
+ * cypresses on the rise, and further back a colonnade that has lost its roof.
+ */
+function farOff(): Mesh {
+  const parts: Mesh[] = []
+  // All to the right of the moon's line of sight, from any gate's eye.
+  const trees: readonly (readonly [number, number, number])[] = [
+    [7.3, -7.2, 5.4],
+    [8.4, -8.6, 4.2],
+    [9.8, -7.6, 6.0],
+    [11.4, -8.4, 4.8],
+    [12.6, -7.0, 5.6],
+    [14.2, -8.0, 4.4],
+  ]
+  for (const [x, z, h] of trees) {
+    parts.push(
+      translate(
+        tube(
+          [
+            { y: 0, radius: 0.1 },
+            { y: 0.25, radius: 0.36 },
+            { y: h * 0.5, radius: 0.44 },
+            { y: h * 0.82, radius: 0.28 },
+            { y: h, radius: 0.02 },
+          ],
+          6,
+          SILHOUETTE,
+          { capTop: false, capBottom: false },
+        ),
+        [x, 0, z],
+      ),
+    )
+  }
+  const column = (x: number, h: number) =>
+    translate(cylinder(0.22, 0, h, 6, SILHOUETTE, { capTop: SILHOUETTE }), [x, 0, -11])
+  parts.push(
+    column(9.6, 3.6),
+    column(10.9, 3.6),
+    column(12.2, 2.4),
+    column(13.5, 3.6),
+    box([9.3, 3.6, -11.25], [11.2, 3.95, -10.75], SILHOUETTE),
+  )
+  return merge(...parts)
+}
+
+/**
+ * A flock far off along the horizon, once a loop: seven birds in a vee,
+ * each beating its own time, right to left across the sky.
+ */
+function flock(state: TempleState, frame: Frame): Mesh {
+  if (state.flock < 0) return { points: [], tris: [] }
+  const parts: Mesh[] = []
+  for (let i = 0; i < 7; i++) {
+    const rank = Math.ceil(i / 2)
+    const side = i === 0 ? 0 : i % 2 === 1 ? 1 : -1
+    const x = 15 - state.flock * 19 + rank * 0.55
+    const y = 6.4 + 0.4 * Math.sin(state.flock * 5) - rank * 0.3 + side * 0.08
+    const beat = Math.sin(state.seconds * 14 + i * 1.7)
+    parts.push(
+      billboard([x, y, -12], 0.2, frame, {
+        ...FAR_BIRD,
+        cutout: (u, v) => {
+          const wing = Math.abs(u - 0.5) * 2
+          const spine = 0.5 + beat * 0.35 * wing
+          return Math.abs(v - spine) > 0.13 - 0.05 * wing
+        },
+      }),
+    )
+  }
+  return merge(...parts)
 }
 
 /**
@@ -1087,7 +1606,9 @@ function sky(state: TempleState): Mesh {
  * — clear of the columns, over the angel's wing — whatever the gate's shape.
  */
 export function moonAt(_of: DoorFit, from: Vec3): { at: Vec3; radius: number } {
-  const overWall: Vec3 = [DOOR.cx + 2.15, FLOOR.top + 1.66, DOOR.z]
+  // Just high enough that the floor's mirror of it lands in the puddle, and
+  // far enough left of the far columns and the wing's tips to stay whole.
+  const overWall: Vec3 = [DOOR.cx + 1.9, FLOOR.top + 1.46, DOOR.z]
   const d: Vec3 = [overWall[0] - from[0], overWall[1] - from[1], overWall[2] - from[2]]
   const wall = Math.hypot(d[0], d[1], d[2])
   const far = 17
@@ -1123,16 +1644,19 @@ const MOON: Material = {
   ramp: ["c4", "c5", "c6"],
   emissive: true,
   cutout: (u, v) => Math.hypot(u - 0.5, v - 0.5) > 0.5,
-  // Seas: a few soft dark shapes, and a bright limb.
+  // Seas: a few soft dark shapes with ragged edges, and a bright limb.
   paint: (u, v) => {
     const r = Math.hypot(u - 0.5, v - 0.5)
     if (r > 0.44) return 2
+    const grain = hash2(Math.floor(u * 48), Math.floor(v * 48))
+    const edge = 1 - 0.3 * grain
     const sea =
-      Math.hypot((u - 0.42) * 1.3, v - 0.58) < 0.14 ||
-      Math.hypot((u - 0.6) * 1.1, v - 0.4) < 0.1 ||
-      Math.hypot((u - 0.55) * 1.5, (v - 0.68) * 1.1) < 0.08
-    if (sea) return hash2(Math.floor(u * 60), Math.floor(v * 60)) > 0.4 ? 0 : 1
-    return hash2(Math.floor(u * 40), Math.floor(v * 40)) > 0.92 ? 1 : 2
+      Math.hypot((u - 0.4) / 0.17, (v - 0.58) / 0.12) < edge ||
+      Math.hypot((u - 0.54) / 0.12, (v - 0.66) / 0.09) < edge ||
+      Math.hypot((u - 0.62) / 0.1, (v - 0.42) / 0.11) < edge ||
+      Math.hypot((u - 0.35) / 0.07, (v - 0.4) / 0.06) < edge
+    if (sea) return grain > 0.55 ? 0 : 1
+    return hash2(Math.floor(u * 40), Math.floor(v * 40)) > 0.95 ? 1 : 2
   },
 }
 const HALO: Material = {
@@ -1160,7 +1684,14 @@ const CLOUD: Material = {
 function moon(state: TempleState, frame: Frame): Mesh {
   const { at, radius } = moonAt(currentFit(), currentEye())
   const scale = radius / 0.27
-  const parts = [billboard(at, radius * 3.2, frame, HALO), billboard(at, radius, frame, MOON)]
+  // The halo a little behind the disc, or the two fight for the same depth
+  // and the halo's stipple gets into the moon.
+  const behind: Vec3 = [
+    at[0] + frame.forward[0] * 0.6,
+    at[1] + frame.forward[1] * 0.6,
+    at[2] + frame.forward[2] * 0.6,
+  ]
+  const parts = [billboard(behind, radius * 3.2, frame, HALO), billboard(at, radius, frame, MOON)]
   for (const cloud of cloudsAt(state.phase)) {
     const centre: Vec3 = [
       at[0] + frame.right[0] * cloud.dx * scale + frame.up[0] * cloud.dy * scale,
@@ -1193,18 +1724,18 @@ function moon(state: TempleState, frame: Frame): Mesh {
       parts.push(billboard(centre, 0.19 * scale, frame, BAT, 0.5 * beat))
     }
   }
-  // A star falling, once a loop, far off to the right of the moon.
+  // A star falling, once a loop: high over the moon, right to left, into the dark between the columns.
   if (state.star >= 0) {
     const p = state.star
-    const dx = (2.6 + p * 1.8) * scale
-    const dy = (2.4 - p * 1.6) * scale
+    const dx = (0.2 - p * 0.8) * scale
+    const dy = (0.95 - p * 0.65) * scale
     const centre: Vec3 = [
       at[0] + frame.right[0] * dx + frame.up[0] * dy,
       at[1] + frame.right[1] * dx + frame.up[1] * dy,
       at[2] + frame.right[2] * dx + frame.up[2] * dy,
     ]
     const fade = p < 0.2 ? p / 0.2 : p > 0.7 ? (1 - p) / 0.3 : 1
-    parts.push(billboard(centre, 0.55 * scale, frame, { ...STAR, stipple: 0.95 * fade }, 0.1, -0.7))
+    parts.push(billboard(centre, 0.55 * scale, frame, { ...STAR, stipple: 0.95 * fade }, 0.1, -2.4))
   }
   return merge(...parts)
 }
@@ -1286,6 +1817,17 @@ function fallingFeathers(state: TempleState, frame: Frame): Mesh {
     if (fade < 0.05) continue
     parts.push(billboard([x, y, z], 0.085, frame, { ...FEATHER, stipple: 0.95 * fade }, 0.34, turn))
   }
+  // And a few petals with them, smaller, slower, and the one colour.
+  for (let i = 0; i < 5; i++) {
+    const f = (state.phase + hash2(i, 121)) % 1
+    const x = range(i, 122, 1.5, 3.4) + 0.25 * Math.sin(f * TAU * 1.7 + i)
+    const y = 3.9 - f * 2.9
+    const z = range(i, 123, -0.9, 1.2)
+    const turn = 0.9 * Math.sin(f * TAU * 2.4 + i)
+    const fade = f < 0.15 ? f / 0.15 : f > 0.85 ? (1 - f) / 0.15 : 1
+    if (fade < 0.05) continue
+    parts.push(billboard([x, y, z], 0.03, frame, { ...PETAL, stipple: 0.95 * fade }, 0.85, turn))
+  }
   return merge(...parts)
 }
 
@@ -1303,12 +1845,14 @@ function staticRoom(): Mesh {
     ground(),
     walls(of),
     doorway(of),
+    web(of),
     columns(),
+    farOff(),
     shedFeathers(),
     bones(),
     rubble(),
+    roses(),
     blood(of),
-    sword(),
     relics(),
   )
   cached = { of, mesh }
@@ -1325,6 +1869,8 @@ export function buildScene(state: TempleState, frame: Frame): Mesh[] {
     grass(state),
     moon(state, frame),
     ivy(state),
+    puddle(state, frame),
+    flock(state, frame),
     fog(state, frame),
     fallingFeathers(state, frame),
   ]
