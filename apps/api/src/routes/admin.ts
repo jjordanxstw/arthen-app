@@ -13,6 +13,7 @@ import {
   inventoryAdjustSchema,
   inventoryImportSchema,
   maintenanceUpdateSchema,
+  manualPaymentSchema,
   mediaConfirmSchema,
   mediaPresignRequestSchema,
   mediaUpdateSchema,
@@ -21,6 +22,7 @@ import {
   PROOF_MIME_TYPES,
   pageQuerySchema,
   pageUpsertSchema,
+  paymentLedgerQuerySchema,
   productImagesReplaceSchema,
   productUpsertSchema,
   refundCreateSchema,
@@ -38,6 +40,7 @@ import {
 import {
   AppError,
   money,
+  orderCancelledAfterRejectionEmail,
   orderConfirmedEmail,
   orderShippedEmail,
   proofRejectedEmail,
@@ -48,6 +51,8 @@ import {
   allSubscriberRows,
   approveProof,
   bulkUpdateVariants,
+  confirmLatePayment,
+  countRejectedProofs,
   createCollection,
   createOrder,
   createProduct,
@@ -89,6 +94,7 @@ import {
   listNotificationsForOrder,
   listOrders,
   listPagesAdmin,
+  listPaymentLedger,
   listProductsAdmin,
   listRefunds,
   listReviewsAdmin,
@@ -519,7 +525,9 @@ adminRoutes.get("/orders/:id", async (c) => {
     refundedSoFar(db, order.id),
     listNotificationsForOrder(db, order.id),
   ])
-  const proof = payment ? await getLatestProof(db, payment.id) : null
+  const [proof, proofRejections] = payment
+    ? await Promise.all([getLatestProof(db, payment.id), countRejectedProofs(db, payment.id)])
+    : [null, 0]
 
   const history: { at: string; label: string; actor: string | null }[] = []
   history.push({ at: order.createdAt.toISOString(), label: "Order placed", actor: null })
@@ -541,7 +549,13 @@ adminRoutes.get("/orders/:id", async (c) => {
     }
   }
   if (order.confirmedAt)
-    history.push({ at: order.confirmedAt.toISOString(), label: "Order confirmed", actor: null })
+    history.push({
+      at: order.confirmedAt.toISOString(),
+      label: payment?.manualReference
+        ? `Order confirmed by hand — ${payment.manualReference}`
+        : "Order confirmed",
+      actor: null,
+    })
   if (order.shippedAt)
     history.push({ at: order.shippedAt.toISOString(), label: "Shipped", actor: null })
   if (order.cancelledAt)
@@ -594,8 +608,10 @@ adminRoutes.get("/orders/:id", async (c) => {
           method: payment.method,
           amount: money(payment.amountMinor, payment.currency),
           status: payment.status,
+          manualReference: payment.manualReference,
         }
       : null,
+    proofRejections,
     proof: proof
       ? {
           id: proof.id,
@@ -665,6 +681,8 @@ adminRoutes.get("/orders/:id/proof", async (c) => {
       ? stored
       : "application/octet-stream"
     return new Response(object.body, {
+      // nosniff and a sandboxed default-src 'none' CSP come from
+      // securityHeaders, on this response as on every other.
       headers: { "Content-Type": contentType, "Cache-Control": "private, no-store" },
     })
   }
@@ -748,13 +766,30 @@ adminRoutes.post("/orders/:id/approve-proof", async (c) => {
 adminRoutes.post("/orders/:id/reject-proof", zValidator("json", rejectProofSchema), async (c) => {
   const { reason } = c.req.valid("json")
   const config = c.get("config")
-  const { order, newExpiry } = await rejectProof(c.get("db"), {
+  const result = await rejectProof(c.get("db"), {
     orderId: c.req.param("id"),
     reviewerId: c.get("adminUser").id,
     reason,
+    reuploadMinutes: config.RESERVATION_TTL_MINUTES,
   })
+  const { order } = result
+
+  if (result.outcome === "cancelled") {
+    audit(c, "order.reject_proof", "order", order.id, undefined, { reason, cancelled: true })
+    c.executionCtx.waitUntil(
+      c.get("notifier").email(
+        {
+          to: order.email,
+          ...orderCancelledAfterRejectionEmail({ orderNumber: order.orderNumber, reason }),
+        },
+        { template: "order.cancelled_rejected", orderId: order.id },
+      ),
+    )
+    return c.json({ ok: true, status: "cancelled" })
+  }
+
   // Rejection restarts the payment window, so the hold falls due at a new time.
-  c.executionCtx.waitUntil(armWatermark(c.env.KV, newExpiry))
+  c.executionCtx.waitUntil(armWatermark(c.env.KV, result.newExpiry))
   audit(c, "order.reject_proof", "order", order.id, undefined, { reason })
   c.executionCtx.waitUntil(
     c.get("notifier").email(
@@ -765,12 +800,128 @@ adminRoutes.post("/orders/:id/reject-proof", zValidator("json", rejectProofSchem
           reason,
           // The emailed link carries the pay token so it opens without a gate.
           payUrl: `${config.STOREFRONT_URL}/pay/${order.orderNumber}${order.payToken ? `?t=${order.payToken}` : ""}`,
+          retryMinutes: config.RESERVATION_TTL_MINUTES,
         }),
       },
       { template: "proof.rejected", orderId: order.id },
     ),
   )
   return c.json({ ok: true, status: "pending_payment" })
+})
+
+/** The same confirmation email an approved slip sends. */
+async function emailOrderConfirmed(
+  c: Context<AppEnv>,
+  order: { id: string; email: string; orderNumber: string },
+) {
+  const config = c.get("config")
+  const shipDate = await estimatedShipDateFor(c, order.id)
+  c.executionCtx.waitUntil(
+    c.get("notifier").email(
+      {
+        to: order.email,
+        ...orderConfirmedEmail({
+          orderNumber: order.orderNumber,
+          estimatedShipDate: shipDate,
+          orderUrl: `${config.STOREFRONT_URL}/order/${order.orderNumber}`,
+        }),
+      },
+      { template: "order.confirmed", orderId: order.id },
+    ),
+  )
+}
+
+/**
+ * Money arrived but no slip did. The owner saw the transfer in the bank app
+ * and confirms the order from here, recording what the bank showed.
+ */
+adminRoutes.post("/orders/:id/mark-paid", zValidator("json", manualPaymentSchema), async (c) => {
+  const { reference } = c.req.valid("json")
+  const db = c.get("db")
+  const current = await getOrderById(db, c.req.param("id"))
+  if (!current) throw new AppError("NOT_FOUND", "Order not found")
+  if (current.status !== "pending_payment") {
+    throw new AppError(
+      "INVALID_TRANSITION",
+      current.status === "payment_submitted"
+        ? "This order has a slip waiting: approve it instead"
+        : current.status === "expired"
+          ? "This order has expired: use Confirm late payment"
+          : "Only an order awaiting payment can be marked as paid",
+    )
+  }
+  const { order } = await markOrderPaidManually(db, {
+    orderId: current.id,
+    actorId: c.get("adminUser").id,
+    reference,
+  })
+  audit(c, "order.mark_paid", "order", order.id, undefined, { status: "confirmed", reference })
+  await emailOrderConfirmed(c, order)
+  return c.json({ ok: true, status: "confirmed" })
+})
+
+/** A transfer that arrived after the order expired: win the stock back, then confirm. */
+adminRoutes.post("/orders/:id/confirm-late", zValidator("json", manualPaymentSchema), async (c) => {
+  const { reference } = c.req.valid("json")
+  const { order } = await confirmLatePayment(c.get("db"), {
+    orderId: c.req.param("id"),
+    actorId: c.get("adminUser").id,
+    reference,
+  })
+  audit(
+    c,
+    "order.confirm_late",
+    "order",
+    order.id,
+    { status: "expired" },
+    {
+      status: "confirmed",
+      reference,
+    },
+  )
+  await emailOrderConfirmed(c, order)
+  return c.json({ ok: true, status: "confirmed" })
+})
+
+// ── Payments ledger ─────────────────────────────────────────────────
+
+/** Every payment, searchable by amount and time, to tick off bank notifications. */
+adminRoutes.get("/payments", zValidator("query", paymentLedgerQuerySchema), async (c) => {
+  const q = c.req.valid("query")
+  const { rows, total } = await listPaymentLedger(c.get("db"), {
+    amountMinor: q.amount,
+    from: q.from ? new Date(q.from) : undefined,
+    to: q.to ? new Date(q.to) : undefined,
+    state: q.state,
+    page: q.page,
+    pageSize: q.pageSize,
+  })
+  const iso = (d: Date | null) => d?.toISOString() ?? null
+  return c.json({
+    items: rows.map((r) => ({
+      paymentId: r.paymentId,
+      orderId: r.orderId,
+      orderNumber: r.orderNumber,
+      orderStatus: r.orderStatus,
+      paymentStatus: r.paymentStatus,
+      amount: money(r.amountMinor, r.currency),
+      recipient: r.recipient,
+      email: r.email,
+      phone: r.phone,
+      orderCreatedAt: r.orderCreatedAt.toISOString(),
+      proofStatus: r.proofStatus,
+      proofUploadedAt: iso(r.proofUploadedAt),
+      paidAtDeclared: iso(r.paidAtDeclared),
+      declaredAmount:
+        r.declaredAmountMinor !== null ? money(r.declaredAmountMinor, r.currency) : null,
+      rejections: r.rejections,
+      manualReference: r.manualReference,
+      activityAt: r.activityAt.toISOString(),
+    })),
+    total,
+    page: q.page,
+    pageSize: q.pageSize,
+  })
 })
 
 adminRoutes.post("/orders/:id/ship", zValidator("json", shipOrderSchema), async (c) => {
@@ -995,7 +1146,8 @@ adminRoutes.post("/orders", zValidator("json", adminCreateOrderSchema), async (c
     weightKg: body.weightKg,
     note: body.note,
     discountCode: body.discountCode,
-    ttlHours: config.RESERVATION_TTL_HOURS,
+    // A LINE or in-person buyer gets a link and may not open it straight away.
+    ttlMinutes: config.MANUAL_ORDER_TTL_HOURS * 60,
   })
   c.executionCtx.waitUntil(armWatermark(c.env.KV, created.expiresAt))
 

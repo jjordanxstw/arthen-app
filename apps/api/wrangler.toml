@@ -55,7 +55,8 @@ ADMIN_URL = "https://admin.arthencloth.com"
 CDN_BASE_URL = "https://cdn.arthencloth.com"
 R2_BUCKET = "brand-assets"
 R2_PRIVATE_BUCKET = "brand-private"
-RESERVATION_TTL_HOURS = "1"
+RESERVATION_TTL_MINUTES = "30"
+MANUAL_ORDER_TTL_HOURS = "24"
 
 # SETUP.md §6: Dashboard → Storage & Databases → Hyperdrive → your config id.
 [[env.production.hyperdrive]]

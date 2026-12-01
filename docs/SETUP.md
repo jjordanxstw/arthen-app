@@ -284,7 +284,7 @@ quota. Off by default; two values switch it on.
 | `SENTRY_DSN` | Sentry client keys — §15 | ☐ |
 | `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | §2 → GitHub secrets | ☐ |
 | `STOREFRONT_URL` / `ADMIN_URL` / `NEXT_PUBLIC_API_URL` / `VITE_API_URL` | your domains — §10/§11 | ☐ |
-| `RESERVATION_TTL_HOURS` | default 24 (wrangler var) | ☐ |
+| `RESERVATION_TTL_MINUTES` / `MANUAL_ORDER_TTL_HOURS` | default 30 min / 24 h (wrangler vars) | ☐ |
 
 Setup done? Before announcing the first drop, run the
 **[PRE-LAUNCH.md](PRE-LAUNCH.md)** checklist — admin lockdown, Turnstile,

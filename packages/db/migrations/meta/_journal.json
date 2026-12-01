@@ -120,6 +120,13 @@
       "when": 1796153264029,
       "tag": "0016_user_image",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796156889720,
+      "tag": "0017_payment_manual_reference",
+      "breakpoints": true
     }
   ]
 }

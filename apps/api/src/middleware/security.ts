@@ -4,7 +4,9 @@ const HEADERS = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  // sandbox: anything opened straight from the API, such as a customer's slip PDF,
+  // gets an opaque origin and so cannot act as api.arthencloth.com.
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "X-Frame-Options": "DENY",
 } as const

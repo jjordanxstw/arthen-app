@@ -181,9 +181,9 @@ Symptom: sizes show sold out on the storefront but Admin → Orders is full of
 Built-in limits already bounding this: ≤10 units/order, ≤3 open unpaid orders
 per email/phone, 5 checkouts per 10 min per IP. Escalation, in order:
 
-1. **Shorten the hold window**: `cd apps/api && pnpm exec wrangler secret put
-   RESERVATION_TTL_HOURS --env production` → e.g. `2`. New orders now expire
-   in 2 h; the cron frees quota every 5 minutes.
+1. **Shorten the hold window**: set `RESERVATION_TTL_MINUTES` in
+   `apps/api/wrangler.toml` (`[env.production.vars]`) to e.g. `15` and push to
+   main. New orders then expire after 15 min, and the cron frees quota every 5 minutes.
 2. **Expire the attacker's existing holds now** (they keep their original TTL):
    ```bash
    psql "<POOLED>" -c "UPDATE orders SET expires_at = now() WHERE status = 'pending_payment' AND email LIKE '%suspicious%';"

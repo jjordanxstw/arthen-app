@@ -1,4 +1,4 @@
-import { markOrderPaidManually, schema, transitionOrder } from "@arthen/db"
+import { markOrderPaidManually, rejectProof, schema, transitionOrder } from "@arthen/db"
 import { eq } from "drizzle-orm"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import {
@@ -82,26 +82,43 @@ describe.runIf(available)("status history", () => {
       body: JSON.stringify(checkoutBody(variantId)),
     })
     await api.flush()
-    const { orderNumber } = (await placed.json()) as { orderNumber: string }
+    const { orderNumber, payToken } = (await placed.json()) as {
+      orderNumber: string
+      payToken: string
+    }
     const [order] = await api.db
       .select({ id: schema.orders.id })
       .from(schema.orders)
       .where(eq(schema.orders.orderNumber, orderNumber))
     if (!order) throw new Error("order missing")
 
-    // Straight to expired and back is not a legal move, so drive the two
-    // pending entries the way they really happen: a payment submitted, then
-    // the order put back to pending by the admin rejecting it.
-    await api.db
-      .update(schema.orders)
-      .set({ status: "payment_submitted" })
-      .where(eq(schema.orders.id, order.id))
-    await transitionOrder(api.db, { orderId: order.id, to: "pending_payment", actorId: ownerId })
+    // The way it really happens: a slip comes in, the admin rejects it, and
+    // the order is back to awaiting payment.
+    const key = `proofs/${orderNumber}/1-slip.png`
+    await api.bindings.R2_PRIVATE.put(key, new ArrayBuffer(64), {
+      httpMetadata: { contentType: "image/png" },
+    })
+    const submitted = await api.request(`/v1/checkout/${orderNumber}/proof`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "cf-connecting-ip": "7.1.1.3" },
+      body: JSON.stringify({ key, token: payToken }),
+    })
+    expect(submitted.status).toBe(201)
+    await rejectProof(api.db, {
+      orderId: order.id,
+      reviewerId: ownerId,
+      reason: "Blurry slip",
+      reuploadMinutes: 30,
+    })
 
     const [row] = await api.db
       .select({ history: schema.orders.statusHistory })
       .from(schema.orders)
       .where(eq(schema.orders.id, order.id))
-    expect(row?.history.map((s) => s.status)).toEqual(["pending_payment", "pending_payment"])
+    expect(row?.history.map((s) => s.status)).toEqual([
+      "pending_payment",
+      "payment_submitted",
+      "pending_payment",
+    ])
   })
 })

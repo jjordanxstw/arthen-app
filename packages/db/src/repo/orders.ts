@@ -1,4 +1,12 @@
-import { AppError, assertTransition, nextStatuses, type OrderStatus } from "@arthen/core"
+import {
+  AppError,
+  assertManualTransition,
+  assertTransition,
+  effectiveStatus,
+  manualNextStatuses,
+  type OrderStatus,
+  PROOF_REJECTION_LIMIT,
+} from "@arthen/core"
 import { and, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm"
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core"
 import type { Db, DbLike } from "../client"
@@ -11,7 +19,7 @@ import {
   reservations,
   shipments,
 } from "../schema"
-import { confirmReservation, releaseQuota, releaseStock } from "../sql"
+import { claimQuota, confirmReservation, releaseQuota, releaseStock, reserveStock } from "../sql"
 
 // ── Shared loaders ──────────────────────────────────────────────────
 
@@ -91,7 +99,10 @@ export async function submitProof(db: Db, input: SubmitProofInput) {
   return db.transaction(async (tx) => {
     const order = await getOrderByNumber(tx, input.orderNumber)
     if (!order) throw new AppError("NOT_FOUND", "Order not found")
-    if (order.status === "expired" || order.status === "cancelled") {
+    // effectiveStatus, not the column: the pay window closes on time even if
+    // the expiry cron has not run yet.
+    const status = effectiveStatus(order, now)
+    if (status === "expired" || status === "cancelled") {
       throw new AppError("ORDER_EXPIRED", "This order has expired — its items were released")
     }
     if (order.status !== "pending_payment" && order.status !== "payment_submitted") {
@@ -164,10 +175,14 @@ export async function approveProof(db: Db, input: ReviewInput) {
       throw new AppError("INVALID_TRANSITION", "Order changed while reviewing — reload and retry")
     }
 
-    await tx
+    const reviewed = await tx
       .update(paymentProofs)
       .set({ status: "approved", reviewedAt: now, reviewedBy: input.reviewerId })
-      .where(eq(paymentProofs.id, proof.id))
+      .where(and(eq(paymentProofs.id, proof.id), eq(paymentProofs.status, "pending")))
+      .returning({ id: paymentProofs.id })
+    if (reviewed.length === 0) {
+      throw new AppError("INVALID_TRANSITION", "This slip was reviewed in another tab — reload")
+    }
     await tx
       .update(payments)
       .set({ status: "succeeded", updatedAt: now })
@@ -194,14 +209,40 @@ export async function approveProof(db: Db, input: ReviewInput) {
 
 export interface RejectInput extends ReviewInput {
   reason: string
-  /** How long the customer gets to re-upload before the hold expires. */
-  extendHours?: number
+  /** How long the customer gets to upload a correct slip before the hold expires. */
+  reuploadMinutes: number
 }
 
-/** Reject the slip: order back to pending_payment with a fresh upload window. */
-export async function rejectProof(db: Db, input: RejectInput) {
+type OrderRow = NonNullable<Awaited<ReturnType<typeof getOrderById>>>
+
+export type RejectResult =
+  /** Back to pending_payment with a fresh, short upload window. */
+  | { outcome: "retry"; order: OrderRow; newExpiry: Date }
+  /** The rejection limit was reached: order cancelled, stock released. */
+  | { outcome: "cancelled"; order: OrderRow }
+
+/** Slips already rejected on a payment (the one being reviewed not included). */
+export async function countRejectedProofs(db: DbLike, paymentId: string): Promise<number> {
+  const rows = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(paymentProofs)
+    .where(and(eq(paymentProofs.paymentId, paymentId), eq(paymentProofs.status, "rejected")))
+  return rows[0]?.count ?? 0
+}
+
+/**
+ * Reject the pending slip.
+ *
+ * Below the limit the customer gets `reuploadMinutes` to upload a correct one.
+ * The PROOF_REJECTION_LIMIT-th rejection cancels the order and releases its
+ * stock, so a run of junk uploads cannot hold inventory indefinitely.
+ *
+ * Every write is conditional on the state that was read. Approve and reject
+ * racing from two tabs is the case: whichever commits second finds nothing to
+ * change and fails, instead of overwriting a confirmed order.
+ */
+export async function rejectProof(db: Db, input: RejectInput): Promise<RejectResult> {
   const now = input.now ?? new Date()
-  const newExpiry = new Date(now.getTime() + (input.extendHours ?? 24) * 3_600_000)
   return db.transaction(async (tx) => {
     const order = await getOrderById(tx, input.orderId)
     if (!order) throw new AppError("NOT_FOUND", "Order not found")
@@ -213,11 +254,7 @@ export async function rejectProof(db: Db, input: RejectInput) {
       throw new AppError("VALIDATION_ERROR", "No pending payment slip to reject")
     }
 
-    await tx
-      .update(orders)
-      .set({ ...stamped("pending_payment", now), expiresAt: newExpiry })
-      .where(eq(orders.id, order.id))
-    await tx
+    const reviewed = await tx
       .update(paymentProofs)
       .set({
         status: "rejected",
@@ -225,7 +262,42 @@ export async function rejectProof(db: Db, input: RejectInput) {
         reviewedAt: now,
         reviewedBy: input.reviewerId,
       })
-      .where(eq(paymentProofs.id, proof.id))
+      .where(and(eq(paymentProofs.id, proof.id), eq(paymentProofs.status, "pending")))
+      .returning({ id: paymentProofs.id })
+    if (reviewed.length === 0) {
+      throw new AppError("INVALID_TRANSITION", "This slip was reviewed in another tab — reload")
+    }
+
+    const rejections = await countRejectedProofs(tx, payment.id) // includes this one now
+    if (rejections >= PROOF_REJECTION_LIMIT) {
+      // payment_submitted → pending_payment → cancelled: both hops are legal,
+      // asserted in turn, and the row moves once (as markOrderPaidManually does).
+      assertTransition("pending_payment", "cancelled")
+      const moved = await tx
+        .update(orders)
+        .set({ ...stamped("cancelled", now), cancelledAt: now })
+        .where(and(eq(orders.id, order.id), eq(orders.status, "payment_submitted")))
+        .returning({ id: orders.id })
+      if (moved.length === 0) {
+        throw new AppError("INVALID_TRANSITION", "Order changed while reviewing — reload and retry")
+      }
+      await tx
+        .update(payments)
+        .set({ status: "failed", updatedAt: now })
+        .where(eq(payments.id, payment.id))
+      await releaseHold(tx, order.id, input.reviewerId, now)
+      return { outcome: "cancelled", order: { ...order, status: "cancelled" } }
+    }
+
+    const newExpiry = new Date(now.getTime() + input.reuploadMinutes * 60_000)
+    const moved = await tx
+      .update(orders)
+      .set({ ...stamped("pending_payment", now), expiresAt: newExpiry })
+      .where(and(eq(orders.id, order.id), eq(orders.status, "payment_submitted")))
+      .returning({ id: orders.id })
+    if (moved.length === 0) {
+      throw new AppError("INVALID_TRANSITION", "Order changed while reviewing — reload and retry")
+    }
     await tx
       .update(payments)
       .set({ status: "pending", updatedAt: now })
@@ -235,7 +307,11 @@ export async function rejectProof(db: Db, input: RejectInput) {
       .set({ expiresAt: newExpiry })
       .where(and(eq(reservations.orderId, order.id), eq(reservations.released, false)))
 
-    return { order: { ...order, status: "pending_payment" as OrderStatus }, newExpiry }
+    return {
+      outcome: "retry",
+      order: { ...order, status: "pending_payment", expiresAt: newExpiry },
+      newExpiry,
+    }
   })
 }
 
@@ -251,7 +327,14 @@ export async function rejectProof(db: Db, input: RejectInput) {
  */
 export async function markOrderPaidManually(
   db: Db,
-  input: { orderId: string; actorId: string; now?: Date },
+  input: {
+    orderId: string
+    actorId: string
+    /** What the bank showed ("SCB 14:32 ฿890 from SOMCHAI"). Optional only for
+     *  admin-keyed orders marked paid at creation. */
+    reference?: string
+    now?: Date
+  },
 ) {
   const now = input.now ?? new Date()
   return db.transaction(async (tx) => {
@@ -271,7 +354,7 @@ export async function markOrderPaidManually(
 
     await tx
       .update(payments)
-      .set({ status: "succeeded", updatedAt: now })
+      .set({ status: "succeeded", manualReference: input.reference ?? null, updatedAt: now })
       .where(
         and(eq(payments.orderId, order.id), inArray(payments.status, ["pending", "submitted"])),
       )
@@ -295,6 +378,243 @@ export async function markOrderPaidManually(
   })
 }
 
+/**
+ * A transfer that arrived after the pay window closed, typically from a QR
+ * the customer saved. The order expired and its stock went back on sale, so it
+ * has to be won back before the order can be confirmed. That goes through the
+ * same SQL functions checkout uses, so a size that sold out since cannot be
+ * oversold: the whole transaction rolls back and the owner refunds instead.
+ */
+export async function confirmLatePayment(
+  db: Db,
+  input: { orderId: string; actorId: string; reference: string; now?: Date },
+) {
+  const now = input.now ?? new Date()
+  return db.transaction(async (tx) => {
+    const order = await getOrderById(tx, input.orderId)
+    if (!order) throw new AppError("NOT_FOUND", "Order not found")
+    if (order.status !== "expired") {
+      throw new AppError("INVALID_TRANSITION", "Only an expired order can take a late payment")
+    }
+    assertTransition("expired", "confirmed", order.sellingMode)
+
+    const items = await getOrderItems(tx, order.id)
+    const mode = order.sellingMode === "preorder" ? ("quota" as const) : ("stock" as const)
+    for (const item of items) {
+      const ok =
+        mode === "quota"
+          ? await claimQuota(tx, item.variantId, item.qty)
+          : await reserveStock(tx, item.variantId, item.qty)
+      if (!ok) {
+        throw new AppError(
+          "OUT_OF_STOCK",
+          `Size ${item.sizeSnapshot} has sold out since this order expired — refund the transfer instead`,
+          { sku: item.skuSnapshot },
+        )
+      }
+    }
+
+    const moved = await tx
+      .update(orders)
+      .set({ ...stamped("confirmed", now), confirmedAt: now })
+      .where(and(eq(orders.id, order.id), eq(orders.status, "expired")))
+      .returning({ id: orders.id })
+    if (moved.length === 0) {
+      throw new AppError("INVALID_TRANSITION", "Order changed underneath you — reload and retry")
+    }
+
+    // A hold that is consumed in the same breath: written so confirm_reservation
+    // turns reserved stock into sold stock exactly as an approved slip would.
+    await tx.insert(reservations).values(
+      items.map((item) => ({
+        orderId: order.id,
+        variantId: item.variantId,
+        qty: item.qty,
+        mode,
+        expiresAt: now,
+      })),
+    )
+    await tx.insert(inventoryMovements).values(
+      items.map((item) => ({
+        variantId: item.variantId,
+        delta: item.qty,
+        mode,
+        reason: "claim" as const,
+        refType: "order",
+        refId: order.id,
+        actorId: input.actorId,
+      })),
+    )
+    const consumed = await confirmReservation(tx, order.id)
+    const stockSales = consumed.filter((c) => c.mode === "stock")
+    if (stockSales.length > 0) {
+      await tx.insert(inventoryMovements).values(
+        stockSales.map((c) => ({
+          variantId: c.variantId,
+          delta: -c.qty,
+          mode: "stock" as const,
+          reason: "sale" as const,
+          refType: "order",
+          refId: order.id,
+          actorId: input.actorId,
+        })),
+      )
+    }
+
+    const payment = await getLatestPayment(tx, order.id)
+    if (payment) {
+      await tx
+        .update(payments)
+        .set({ status: "succeeded", manualReference: input.reference, updatedAt: now })
+        .where(eq(payments.id, payment.id))
+    }
+    return { order: { ...order, status: "confirmed" as OrderStatus } }
+  })
+}
+
+// ── Payments ledger (reconciliation) ────────────────────────────────
+
+export type PaymentLedgerState = "review" | "waiting" | "paid" | "expired" | "cancelled"
+
+export interface PaymentLedgerFilter {
+  /** Exact amount in satang; matches what was owed or what the slip declared. */
+  amountMinor?: number
+  /** Window on the moment money most likely moved (see activityAt). */
+  from?: Date
+  to?: Date
+  state?: PaymentLedgerState
+  page: number
+  pageSize: number
+}
+
+export interface PaymentLedgerRow {
+  paymentId: string
+  orderId: string
+  orderNumber: string
+  orderStatus: OrderStatus
+  paymentStatus: string
+  amountMinor: number
+  currency: string
+  recipient: string
+  email: string
+  phone: string
+  orderCreatedAt: Date
+  proofStatus: "pending" | "approved" | "rejected" | null
+  proofUploadedAt: Date | null
+  paidAtDeclared: Date | null
+  declaredAmountMinor: number | null
+  rejections: number
+  manualReference: string | null
+  /** Best guess at when the transfer happened: the time the customer says
+   *  they paid, else when the slip came in, else when the order was placed. */
+  activityAt: Date
+}
+
+const LEDGER_STATE_SQL: Record<PaymentLedgerState, ReturnType<typeof sql>> = {
+  review: sql`o.status = 'payment_submitted'`,
+  waiting: sql`o.status = 'pending_payment'`,
+  paid: sql`p.status = 'succeeded'`,
+  expired: sql`o.status = 'expired'`,
+  cancelled: sql`o.status = 'cancelled' AND p.status <> 'succeeded'`,
+}
+
+/**
+ * Every payment with what the owner needs to match it against a bank
+ * notification: the amount, the time, and the name on the order. Newest
+ * activity first.
+ */
+export async function listPaymentLedger(
+  db: DbLike,
+  filter: PaymentLedgerFilter,
+): Promise<{ rows: PaymentLedgerRow[]; total: number }> {
+  const conditions = [sql`TRUE`]
+  if (filter.amountMinor !== undefined) {
+    conditions.push(
+      sql`(p.amount_minor = ${filter.amountMinor} OR lp.declared_amount_minor = ${filter.amountMinor})`,
+    )
+  }
+  const activity = sql`COALESCE(lp.paid_at_declared, lp.uploaded_at, o.created_at)`
+  if (filter.from) conditions.push(sql`${activity} >= ${filter.from.toISOString()}::timestamptz`)
+  if (filter.to) conditions.push(sql`${activity} <= ${filter.to.toISOString()}::timestamptz`)
+  if (filter.state) conditions.push(LEDGER_STATE_SQL[filter.state])
+  const where = sql.join(conditions, sql` AND `)
+
+  const base = sql`
+    FROM payments p
+    JOIN orders o ON o.id = p.order_id
+    LEFT JOIN LATERAL (
+      SELECT pp.status, pp.uploaded_at, pp.paid_at_declared, pp.declared_amount_minor
+      FROM payment_proofs pp
+      WHERE pp.payment_id = p.id
+      ORDER BY pp.uploaded_at DESC
+      LIMIT 1
+    ) lp ON TRUE
+    WHERE ${where}`
+
+  const [countRows, rows] = await Promise.all([
+    db.execute<{ total: number }>(sql`SELECT count(*)::int AS total ${base}`),
+    db.execute<{
+      payment_id: string
+      order_id: string
+      order_number: string
+      order_status: OrderStatus
+      payment_status: string
+      amount_minor: number
+      currency: string
+      recipient: string | null
+      email: string
+      phone: string
+      order_created_at: string
+      proof_status: PaymentLedgerRow["proofStatus"]
+      proof_uploaded_at: string | null
+      paid_at_declared: string | null
+      declared_amount_minor: number | null
+      rejections: number
+      manual_reference: string | null
+      activity_at: string
+    }>(sql`
+      SELECT
+        p.id AS payment_id, o.id AS order_id, o.order_number, o.status AS order_status,
+        p.status AS payment_status, p.amount_minor, p.currency,
+        o.shipping_address->>'recipient' AS recipient, o.email, o.phone,
+        o.created_at AS order_created_at,
+        lp.status AS proof_status, lp.uploaded_at AS proof_uploaded_at,
+        lp.paid_at_declared, lp.declared_amount_minor,
+        (SELECT count(*)::int FROM payment_proofs r
+          WHERE r.payment_id = p.id AND r.status = 'rejected') AS rejections,
+        p.manual_reference,
+        ${activity} AS activity_at
+      ${base}
+      ORDER BY activity_at DESC
+      LIMIT ${filter.pageSize} OFFSET ${(filter.page - 1) * filter.pageSize}`),
+  ])
+
+  const date = (v: string | null) => (v === null ? null : new Date(v))
+  return {
+    total: countRows[0]?.total ?? 0,
+    rows: rows.map((r) => ({
+      paymentId: r.payment_id,
+      orderId: r.order_id,
+      orderNumber: r.order_number,
+      orderStatus: r.order_status,
+      paymentStatus: r.payment_status,
+      amountMinor: r.amount_minor,
+      currency: r.currency,
+      recipient: r.recipient ?? "",
+      email: r.email,
+      phone: r.phone,
+      orderCreatedAt: new Date(r.order_created_at),
+      proofStatus: r.proof_status,
+      proofUploadedAt: date(r.proof_uploaded_at),
+      paidAtDeclared: date(r.paid_at_declared),
+      declaredAmountMinor: r.declared_amount_minor,
+      rejections: r.rejections,
+      manualReference: r.manual_reference,
+      activityAt: new Date(r.activity_at),
+    })),
+  }
+}
+
 export interface TransitionInput {
   orderId: string
   to: OrderStatus
@@ -313,7 +633,7 @@ export async function transitionOrder(db: Db, input: TransitionInput) {
     const order = await getOrderById(tx, input.orderId)
     if (!order) throw new AppError("NOT_FOUND", "Order not found")
     const from = order.status
-    assertTransition(from, input.to, order.sellingMode)
+    assertManualTransition(from, input.to, order.sellingMode)
 
     const patch: PgUpdateSetSource<typeof orders> = stamped(input.to, now)
     if (input.to === "confirmed") patch.confirmedAt = now
@@ -549,6 +869,7 @@ export async function listOrders(db: DbLike, filter: OrderListFilter) {
 }
 
 /** Legal next statuses for the admin detail view's transition buttons. */
+/** The buttons the generic status change may offer; payment moves have their own actions. */
 export function legalNextStatuses(status: OrderStatus, mode: "preorder" | "stocked") {
-  return nextStatuses(status, mode)
+  return manualNextStatuses(status, mode)
 }

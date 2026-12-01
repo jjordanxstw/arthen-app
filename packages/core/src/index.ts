@@ -24,6 +24,7 @@ export {
   dailySummaryAdmin,
   type EmailContent,
   newOrderAdmin,
+  orderCancelledAfterRejectionEmail,
   orderConfirmedEmail,
   orderShippedEmail,
   proofRejectedEmail,
@@ -37,12 +38,18 @@ export {
   ORDER_NUMBER_RE,
 } from "./order/number"
 export {
+  assertManualTransition,
   assertTransition,
   canTransition,
+  canTransitionManually,
+  DEDICATED_FLOW_TARGETS,
+  effectiveStatus,
+  manualNextStatuses,
   nextStatuses,
   OPEN_STATUSES,
   ORDER_STATUSES,
   type OrderStatus,
+  PROOF_REJECTION_LIMIT,
 } from "./order/state"
 export {
   buildPromptPayPayload,

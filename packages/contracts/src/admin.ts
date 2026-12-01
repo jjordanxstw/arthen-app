@@ -219,8 +219,13 @@ export const adminOrderDetailSchema = z.object({
       method: z.string(),
       amount: moneySchema,
       status: z.enum(["pending", "submitted", "succeeded", "failed", "expired", "refunded"]),
+      /** Bank reference typed when confirmed without a reviewed slip. */
+      manualReference: z.string().nullable(),
     })
     .nullable(),
+  /** Slips already rejected on this order; at PROOF_REJECTION_LIMIT - 1 the
+   *  next rejection cancels it. */
+  proofRejections: z.number().int(),
   proof: z
     .object({
       id: uuidSchema,
@@ -254,6 +259,70 @@ export const orderTransitionSchema = z.object({
 export const rejectProofSchema = z.object({
   reason: z.string().min(3).max(500),
 })
+
+/**
+ * Confirming money without a reviewed slip (Mark as paid, Confirm late
+ * payment) requires what the bank showed, so every such confirmation can be
+ * traced back to a line on the statement.
+ */
+export const manualPaymentSchema = z.object({
+  reference: z.string().trim().min(3).max(200),
+})
+
+/** "890", "890.5", "1,290.00" → satang. */
+const thbAmountSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/,/g, ""))
+  .pipe(z.string().regex(/^\d{1,7}(\.\d{1,2})?$/, "Enter an amount like 890 or 890.50"))
+  .transform((v) => Math.round(Number(v) * 100))
+
+export const paymentLedgerStateSchema = z.enum([
+  "review",
+  "waiting",
+  "paid",
+  "expired",
+  "cancelled",
+])
+
+export const paymentLedgerQuerySchema = z.object({
+  amount: emptyToUndefined(thbAmountSchema.optional()),
+  from: emptyToUndefined(z.iso.datetime({ offset: true }).optional()),
+  to: emptyToUndefined(z.iso.datetime({ offset: true }).optional()),
+  state: emptyToUndefined(paymentLedgerStateSchema.optional()),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+})
+export type PaymentLedgerQuery = z.input<typeof paymentLedgerQuerySchema>
+
+export const paymentLedgerRowSchema = z.object({
+  paymentId: uuidSchema,
+  orderId: uuidSchema,
+  orderNumber: z.string(),
+  orderStatus: orderStatusSchema,
+  paymentStatus: z.string(),
+  amount: moneySchema,
+  recipient: z.string(),
+  email: z.string(),
+  phone: z.string(),
+  orderCreatedAt: z.iso.datetime({ offset: true }),
+  proofStatus: z.enum(["pending", "approved", "rejected"]).nullable(),
+  proofUploadedAt: z.iso.datetime({ offset: true }).nullable(),
+  paidAtDeclared: z.iso.datetime({ offset: true }).nullable(),
+  declaredAmount: moneySchema.nullable(),
+  rejections: z.number().int(),
+  manualReference: z.string().nullable(),
+  activityAt: z.iso.datetime({ offset: true }),
+})
+export type PaymentLedgerRow = z.infer<typeof paymentLedgerRowSchema>
+
+export const paymentLedgerPageSchema = z.object({
+  items: z.array(paymentLedgerRowSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+})
+export type PaymentLedgerPage = z.infer<typeof paymentLedgerPageSchema>
 
 export const shipOrderSchema = z.object({
   carrier: z.string().min(1).max(80),

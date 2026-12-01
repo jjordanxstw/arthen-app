@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { AppError } from "../src/errors"
 import {
+  assertManualTransition,
   assertTransition,
   canTransition,
+  canTransitionManually,
+  DEDICATED_FLOW_TARGETS,
+  effectiveStatus,
+  manualNextStatuses,
   nextStatuses,
   ORDER_STATUSES,
   type OrderStatus,
@@ -27,6 +32,7 @@ const ALLOWED: ReadonlySet<string> = new Set(
       ["in_production", "refunded"],
       ["packing", "shipped"],
       ["shipped", "delivered"],
+      ["expired", "confirmed"],
     ] as const
   ).map(([from, to]) => `${from}→${to}`),
 )
@@ -61,9 +67,43 @@ describe("order state machine", () => {
   })
 
   it("terminal states have no exits", () => {
-    for (const terminal of ["delivered", "expired", "cancelled", "refunded"] as OrderStatus[]) {
+    for (const terminal of ["delivered", "cancelled", "refunded"] as OrderStatus[]) {
       expect(nextStatuses(terminal)).toEqual([])
     }
+  })
+
+  it("expired has exactly one exit, the late-payment confirm, and no manual one", () => {
+    expect(nextStatuses("expired")).toEqual(["confirmed"])
+    expect(manualNextStatuses("expired")).toEqual([])
+  })
+
+  it("the generic transition never reaches a status a payment flow owns", () => {
+    for (const from of ORDER_STATUSES) {
+      for (const to of DEDICATED_FLOW_TARGETS) {
+        expect(canTransitionManually(from, to), `${from} → ${to}`).toBe(false)
+      }
+    }
+    expect(() => assertManualTransition("payment_submitted", "confirmed")).toThrowError(AppError)
+    expect(() => assertManualTransition("confirmed", "packing")).not.toThrow()
+    expect(manualNextStatuses("pending_payment")).toEqual(["expired", "cancelled"])
+  })
+
+  it("effectiveStatus closes the pay window on time, before the cron runs", () => {
+    const now = new Date("2026-12-02T10:00:00Z")
+    const due = new Date("2026-12-02T09:59:59Z")
+    const later = new Date("2026-12-02T10:00:01Z")
+    expect(effectiveStatus({ status: "pending_payment", expiresAt: due }, now)).toBe("expired")
+    expect(effectiveStatus({ status: "pending_payment", expiresAt: now }, now)).toBe("expired")
+    expect(effectiveStatus({ status: "pending_payment", expiresAt: later }, now)).toBe(
+      "pending_payment",
+    )
+    // A slip under review has no timer, so a past expiresAt means nothing.
+    expect(effectiveStatus({ status: "payment_submitted", expiresAt: due }, now)).toBe(
+      "payment_submitted",
+    )
+    expect(effectiveStatus({ status: "pending_payment", expiresAt: null }, now)).toBe(
+      "pending_payment",
+    )
   })
 
   it("nextStatuses respects selling mode", () => {

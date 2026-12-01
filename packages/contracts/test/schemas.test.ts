@@ -116,7 +116,8 @@ describe("env parsing", () => {
   it("applies development defaults from an empty env", () => {
     const env = parseEnv(apiEnvSchema, {})
     expect(env.ENVIRONMENT).toBe("development")
-    expect(env.RESERVATION_TTL_HOURS).toBe(24)
+    expect(env.RESERVATION_TTL_MINUTES).toBe(30)
+    expect(env.MANUAL_ORDER_TTL_HOURS).toBe(24)
     expect(env.STOREFRONT_URL).toBe("http://localhost:3000")
   })
 

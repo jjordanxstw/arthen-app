@@ -48,7 +48,13 @@ export const apiEnvSchema = z
     CF_ANALYTICS_SITE_TAG: optionalString,
     STOREFRONT_URL: emptyToUndefined(z.url().optional()).default("http://localhost:3000"),
     ADMIN_URL: emptyToUndefined(z.url().optional()).default("http://localhost:5173"),
-    RESERVATION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+    /** Storefront pay window: checkout → slip uploaded, and again after a
+     *  rejected slip. When it runs out the QR stops working and the stock is
+     *  released. */
+    RESERVATION_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
+    /** Pay window for orders keyed in from admin (LINE, in person). Those
+     *  buyers get a link and may not open it straight away. */
+    MANUAL_ORDER_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
   })
   .check((ctx) => {
     if (ctx.value.ENVIRONMENT !== "production") return

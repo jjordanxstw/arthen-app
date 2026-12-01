@@ -37,6 +37,8 @@ export const payments = pgTable(
     amountMinor: integer().notNull(),
     currency: text().notNull().default("THB"),
     status: paymentStatusEnum().notNull().default("pending"),
+    /** Bank reference typed when a transfer is confirmed without a reviewed slip. */
+    manualReference: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

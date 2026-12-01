@@ -42,7 +42,7 @@ Enforced by `packages/core/test/boundaries.test.ts`, which walks every file in
 
 ## Why `packages/core` exists
 
-Everything that makes this a *business* rather than a website lives there:
+Everything that makes this a _business_ rather than a website lives there:
 money arithmetic, order pricing, the order state machine, quota/stock rules,
 the PromptPay payload, the payment-provider interface, notification templates.
 None of it knows about HTTP, React, Postgres, or Cloudflare, which means:
@@ -130,27 +130,27 @@ panel, see the gate section of `docs/UI-HANDOFF.md` — that one is code.
 
 ## Deliberately not built (spec §19)
 
-| Not built | Why — and what exists instead |
-| --- | --- |
-| Event sourcing / CQRS | `inventory_movements` + `admin_actions` give the audit trail that matters; full ES adds replay/projection machinery a 1-product shop will never exercise. |
-| Microservices / message queue | One Worker, one DB. `ctx.waitUntil` covers "after the response" work; crons cover schedules. A queue becomes worth it at volumes ~100× launch. |
-| Redis | Workers KV covers rate limiting; Postgres covers everything durable. |
-| GraphQL | The API has exactly two known clients; typed REST via shared Zod + `AppType` is simpler and end-to-end typed already. |
-| External search service | Postgres full-text over ≤50 SKUs is instant. The `q` parameter is the seam if that ever changes. |
-| Roles beyond owner/admin | The `role` enum and guard middleware exist; new roles are an enum value + a guard rule when a reason appears. |
-| i18n framework | All copy already lives in one `copy.ts` per app — the extraction work i18n needs is done; the framework can wait for the second language. |
-| Staging environment | Spec decision: production only. DEPLOY.md's Neon-branch flow covers safe migration testing. |
-| 2FA | Better Auth supports it as a plugin; enable when the team is bigger than two known people. |
-| Card payments | The `PaymentProvider` interface, `payments.provider_ref`, webhook route, and `processed_events` are all in place (see above). |
-| Automated slip OCR | Manual review is minutes/day at launch volume and catches what OCR would not; `payment_proofs.declared_*` already stores what OCR would extract. |
-| Customer accounts | Better Auth runs the whole auth stack already; customer accounts are a role value + storefront session UI later. Orders are keyed by email now, and Admin → Customers already assembles a profile, order history and size history from that key. |
-| Subscriptions / multi-warehouse / multi-currency | No plausible 3-year need. Money already carries a currency everywhere, so multi-currency starts from typed ground, not a refactor. |
+| Not built                                        | Why — and what exists instead                                                                                                                                                                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Event sourcing / CQRS                            | `inventory_movements` + `admin_actions` give the audit trail that matters; full ES adds replay/projection machinery a 1-product shop will never exercise.                                                                                        |
+| Microservices / message queue                    | One Worker, one DB. `ctx.waitUntil` covers "after the response" work; crons cover schedules. A queue becomes worth it at volumes ~100× launch.                                                                                                   |
+| Redis                                            | Workers KV covers rate limiting; Postgres covers everything durable.                                                                                                                                                                             |
+| GraphQL                                          | The API has exactly two known clients; typed REST via shared Zod + `AppType` is simpler and end-to-end typed already.                                                                                                                            |
+| External search service                          | Postgres full-text over ≤50 SKUs is instant. The `q` parameter is the seam if that ever changes.                                                                                                                                                 |
+| Roles beyond owner/admin                         | The `role` enum and guard middleware exist; new roles are an enum value + a guard rule when a reason appears.                                                                                                                                    |
+| i18n framework                                   | All copy already lives in one `copy.ts` per app — the extraction work i18n needs is done; the framework can wait for the second language.                                                                                                        |
+| Staging environment                              | Spec decision: production only. DEPLOY.md's Neon-branch flow covers safe migration testing.                                                                                                                                                      |
+| 2FA                                              | Better Auth supports it as a plugin; enable when the team is bigger than two known people.                                                                                                                                                       |
+| Card payments                                    | The `PaymentProvider` interface, `payments.provider_ref`, webhook route, and `processed_events` are all in place (see above).                                                                                                                    |
+| Automated slip OCR                               | Manual review is minutes/day at launch volume and catches what OCR would not; `payment_proofs.declared_*` already stores what OCR would extract.                                                                                                 |
+| Customer accounts                                | Better Auth runs the whole auth stack already; customer accounts are a role value + storefront session UI later. Orders are keyed by email now, and Admin → Customers already assembles a profile, order history and size history from that key. |
+| Subscriptions / multi-warehouse / multi-currency | No plausible 3-year need. Money already carries a currency everywhere, so multi-currency starts from typed ground, not a refactor.                                                                                                               |
 
 ## Security model
 
 - **Client bundles carry no secrets** — enforced by `pnpm check:secrets` over
   built output (env schemas live in the `@arthen/contracts/env` subpath so
-  even variable *names* stay out of browser code). The PromptPay ID exists
+  even variable _names_ stay out of browser code). The PromptPay ID exists
   only server-side; QR payloads are generated per request. Note that the QR
   itself necessarily reveals the registered PromptPay identity to the paying
   customer — that is the protocol; SETUP.md §13a covers using a business
@@ -162,10 +162,13 @@ panel, see the gate section of `docs/UI-HANDOFF.md` — that one is code.
   numbers yields uniform 404s.
 - **Inventory-hold abuse** ("spam checkouts, let the countdown run") is
   bounded four ways: ≤10 units per order, ≤3 open unpaid orders per email
-  *or* phone, 5 checkouts/10 min per IP (KV), and optional Cloudflare
+  _or_ phone, 5 checkouts/10 min per IP (KV), and optional Cloudflare
   Turnstile on checkout (SETUP.md §14) for scripted/distributed attacks.
   Holds self-heal: the idempotent 5-minute cron releases everything unpaid
-  past its TTL (`RESERVATION_TTL_HOURS` — lower it during an attack).
+  past its TTL (`RESERVATION_TTL_MINUTES`, 30 by default). Customer-facing reads
+  apply the deadline themselves (`effectiveStatus`), so the window closes on
+  time even between cron passes. A slip under review holds without a timer,
+  and the second rejected slip on an order cancels it (`PROOF_REJECTION_LIMIT`).
 - **Admin surface**: Better Auth sessions (no self-signup, login rate-limited,
   secure cross-subdomain cookies in prod), role guard on every route, JSON
   bodies force CORS preflights, and every mutation lands in `admin_actions`.
@@ -254,8 +257,8 @@ query.
 ## Data-shape notes
 
 - **Money** is `{ amountMinor, currency }` in core/contracts and `*_minor int`
-  + `currency char(3)` columns in the DB. No floats cross any boundary;
-  formatting divides for display only.
+    - `currency char(3)` columns in the DB. No floats cross any boundary;
+      formatting divides for display only.
 - **Timestamps** are `timestamptz` (UTC) and rendered `Asia/Bangkok` by the
   `format.ts` helpers in each app. Order numbers use the Bangkok business day.
 - **Order items are snapshots.** Name, SKU, size, colour, price, image key are

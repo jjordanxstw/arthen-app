@@ -16,6 +16,7 @@ import {
 import {
   AppError,
   buildPromptPayPayload,
+  effectiveStatus,
   money,
   newOrderAdmin,
   proofSubmittedAdmin,
@@ -84,16 +85,24 @@ async function buildPaymentView(db: Db, config: Config, order: OrderRow): Promis
   if (!payment) throw new AppError("INTERNAL", "Order has no payment record")
   const proof = await getLatestProof(db, payment.id)
 
-  const payable = order.status === "pending_payment" || order.status === "payment_submitted"
+  // The deadline applies the moment it passes, not when the cron next runs:
+  // past it there is no QR to pay and no countdown to show.
+  const status = effectiveStatus(order)
   const amount = money(payment.amountMinor, payment.currency)
   return {
     orderNumber: order.orderNumber,
-    orderStatus: order.status,
+    orderStatus: status,
     amount,
     method: payment.method,
-    qrPayload: payable ? buildPromptPayPayload({ promptpayId: config.promptpayId, amount }) : null,
+    // Only while money is still owed. A slip under review needs no QR, and
+    // showing one invites a second transfer.
+    qrPayload:
+      status === "pending_payment"
+        ? buildPromptPayPayload({ promptpayId: config.promptpayId, amount })
+        : null,
     promptpayAccountName: config.promptpayAccountName,
-    expiresAt: order.expiresAt?.toISOString() ?? null,
+    // A slip under review has no timer, so only an unpaid order counts down.
+    expiresAt: status === "pending_payment" ? (order.expiresAt?.toISOString() ?? null) : null,
     proof: proof
       ? {
           status: proof.status,
@@ -176,7 +185,7 @@ checkoutRoutes.post(
       weightKg: body.weightKg,
       note: body.note,
       discountCode: body.discountCode,
-      ttlHours: config.RESERVATION_TTL_HOURS,
+      ttlMinutes: config.RESERVATION_TTL_MINUTES,
     })
 
     // Tell the expiry cron a hold now exists, so it wakes Postgres when this
@@ -248,8 +257,12 @@ checkoutRoutes.post(
     const body = c.req.valid("json")
     const orderNumber = c.req.param("number")
     const order = await requirePayAccess(c.get("db"), orderNumber, body)
-    if (order.status === "expired" || order.status === "cancelled") {
+    const status = effectiveStatus(order)
+    if (status === "expired" || status === "cancelled") {
       throw new AppError("ORDER_EXPIRED", "This order has expired")
+    }
+    if (status !== "pending_payment" && status !== "payment_submitted") {
+      throw new AppError("VALIDATION_ERROR", "Payment for this order is already settled")
     }
     const key = proofKey(orderNumber, body.filename)
     const uploadUrl = await c.get("storage").presignPut(key, body.mime, 900)
@@ -349,14 +362,15 @@ checkoutRoutes.get(
         .sort()
         .at(-1) ?? null
 
+    const status = effectiveStatus(order)
     const view: OrderView = {
       orderNumber: order.orderNumber,
-      status: order.status,
+      status,
       sellingMode: order.sellingMode,
       createdAt: order.createdAt.toISOString(),
       confirmedAt: order.confirmedAt?.toISOString() ?? null,
       shippedAt: order.shippedAt?.toISOString() ?? null,
-      expiresAt: order.expiresAt?.toISOString() ?? null,
+      expiresAt: status === "pending_payment" ? (order.expiresAt?.toISOString() ?? null) : null,
       history: order.statusHistory,
       estimatedShipDate: order.sellingMode === "preorder" ? estimatedShipDate : null,
       items: items.map((i) => ({

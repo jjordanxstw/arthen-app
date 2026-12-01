@@ -101,9 +101,10 @@ hammer if a drop gets ugly:
       pre-order close date are correct (Admin → Products).
 - [ ] Policies read correctly (refund/minimum-quantity wording is a promise
       you're making — [RUNBOOK.md](RUNBOOK.md) covers honouring it).
-- [ ] `RESERVATION_TTL_HOURS` is where you want it (24 default; shorter =
-      quota recycles faster during heavy demand — changeable mid-drop via
-      `wrangler secret put`, takes effect in seconds).
+- [ ] `RESERVATION_TTL_MINUTES` is where you want it (30 default; shorter =
+      quota recycles faster during heavy demand). It is a var in
+      `apps/api/wrangler.toml` under `[env.production.vars]`: change it there
+      and push to main. Admin-created orders use `MANUAL_ORDER_TTL_HOURS` (24).
 
 ---
 

@@ -85,19 +85,36 @@ export function orderConfirmedEmail(input: {
   }
 }
 
-/** Customer email: slip rejected, payment still needed. */
+/** Customer email: slip rejected, one more upload allowed before the order is cancelled. */
 export function proofRejectedEmail(input: {
   orderNumber: string
   reason: string
   payUrl: string
+  /** How long the hold lasts from now. */
+  retryMinutes: number
 }): EmailContent {
   return {
     subject: `Action needed on order ${input.orderNumber}`,
     text: [
       `We could not verify the payment slip for order ${input.orderNumber}.`,
       `Reason: ${input.reason}`,
-      `Please upload a new slip here: ${input.payUrl}`,
-      "Your reservation is still held until the order expires.",
+      `Please upload the correct slip within ${input.retryMinutes} minutes: ${input.payUrl}`,
+      "If the next slip cannot be verified either, the order will be cancelled and your items released.",
+    ].join("\n\n"),
+  }
+}
+
+/** Customer email: the second slip was rejected too, so the order is cancelled. */
+export function orderCancelledAfterRejectionEmail(input: {
+  orderNumber: string
+  reason: string
+}): EmailContent {
+  return {
+    subject: `Order ${input.orderNumber} cancelled`,
+    text: [
+      `We could not verify the payment slip for order ${input.orderNumber}, so the order has been cancelled and its items released.`,
+      `Reason: ${input.reason}`,
+      "If you did transfer the money, reply to this email with the transfer time and amount and we will sort it out with you.",
     ].join("\n\n"),
   }
 }

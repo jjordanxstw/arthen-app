@@ -41,7 +41,8 @@ export interface CreateOrderInput {
   note?: string
   /** Promo code as typed; validated again inside the transaction. */
   discountCode?: string
-  ttlHours: number
+  /** Pay window: 30 min for the storefront, longer for admin-keyed orders. */
+  ttlMinutes: number
   now?: Date
 }
 
@@ -214,6 +215,17 @@ export async function priceCart(
       ? { discount: money(discount.amountMinor, currency) }
       : {}),
   })
+  // A PromptPay QR cannot carry ฿0, and a free order would skip payment
+  // review entirely. Refuse here, so the quote fails before checkout instead of
+  // the order committing its stock and then failing to build a QR.
+  if (totals.total.amountMinor <= 0) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      discount
+        ? "That code cannot be used on this order — it would bring the total to zero"
+        : "This order has nothing to pay",
+    )
+  }
   return { lines, sellingMode, currency, totals, discount }
 }
 
@@ -287,7 +299,7 @@ async function snapshotImageKeys(
  */
 export async function createOrder(db: Db, input: CreateOrderInput): Promise<CreatedOrder> {
   const now = input.now ?? new Date()
-  const expiresAt = new Date(now.getTime() + input.ttlHours * 3_600_000)
+  const expiresAt = new Date(now.getTime() + input.ttlMinutes * 60_000)
 
   return db.transaction(async (tx) => {
     const { lines, sellingMode, currency, totals, discount } = await priceCart(
