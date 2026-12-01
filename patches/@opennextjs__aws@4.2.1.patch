@@ -1,0 +1,15 @@
+diff --git a/dist/build/copyTracedFiles.js b/dist/build/copyTracedFiles.js
+index 9090f0ffc9c7346950fbf6e0bcabb10944f7ba8f..bf5a6b78cce790d27b70874553133e3768d0ae57 100644
+--- a/dist/build/copyTracedFiles.js
++++ b/dist/build/copyTracedFiles.js
+@@ -234,7 +234,9 @@ File ${serverPath} does not exist
+         }
+         if (symlink) {
+             try {
+-                symlinkSync(symlink, to);
++                // Windows: without a type, a link whose target is copied later
++                // becomes a *file* link and every read of it fails with EPERM.
++                symlinkSync(symlink, to, statSync(from).isDirectory() ? "dir" : "file");
+             }
+             catch (e) {
+                 if (e.code !== "EEXIST") {

@@ -9,6 +9,8 @@ export const user = pgTable("user", {
   name: text().notNull(),
   email: text().notNull().unique(),
   emailVerified: boolean().notNull().default(false),
+  /** Unused: better-auth 1.7.7+ refuses to start unless its core user fields exist. */
+  image: text(),
   role: userRoleEnum().notNull().default("admin"),
   /** Better Auth twoFactor plugin — TOTP is mandatory for admins in production. */
   twoFactorEnabled: boolean().notNull().default(false),

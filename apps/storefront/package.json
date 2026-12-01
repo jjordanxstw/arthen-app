@@ -14,14 +14,14 @@
     "@arthen/contracts": "workspace:*",
     "@arthen/core": "workspace:*",
     "@arthen/ui": "workspace:*",
-    "@opennextjs/cloudflare": "1.20.2",
+    "@opennextjs/cloudflare": "1.20.19",
     "@paper-design/shaders-react": "^0.0.80",
     "marked": "^16.4.2",
-    "next": "16.3.2",
+    "next": "16.4.6",
     "qrcode": "^1.5.4",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@fontsource-variable/geist-mono": "^5.3.0",
@@ -36,7 +36,7 @@
     "@types/react": "^19.2.9",
     "@types/react-dom": "^19.2.3",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11",
-    "wrangler": "^4.125.0"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.170.0"
   }
 }
