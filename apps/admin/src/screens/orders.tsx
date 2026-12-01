@@ -83,7 +83,7 @@ export function OrderStatusBadge({ status }: { status: string }) {
   )
 }
 
-function ProofBadge({ status }: { status: string | null }) {
+export function ProofBadge({ status }: { status: string | null }) {
   if (!status) return <span className="muted">{copy.common.none}</span>
   return <Badge tone={PROOF_TONE[status] ?? "neutral"}>{copy.orders.proofStatus[status]}</Badge>
 }
@@ -314,10 +314,15 @@ function OrderSheetContent({ orderId }: { orderId: string }) {
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["order", orderId] })
     queryClient.invalidateQueries({ queryKey: ["orders"] })
+    queryClient.invalidateQueries({ queryKey: ["payments"] })
     queryClient.invalidateQueries({ queryKey: ["stats"] })
   }
   const data = order.data
   const proofPending = data?.proof?.status === "pending"
+  // Money confirmed without a reviewed slip: unpaid orders, and expired ones
+  // whose transfer came late.
+  const manualMode =
+    data?.status === "pending_payment" ? "mark-paid" : data?.status === "expired" ? "late" : null
 
   return (
     <SheetContent
@@ -332,7 +337,11 @@ function OrderSheetContent({ orderId }: { orderId: string }) {
         ) : undefined
       }
       footer={
-        data && proofPending ? <ProofActions order={data} onChanged={invalidate} /> : undefined
+        data && proofPending ? (
+          <ProofActions order={data} onChanged={invalidate} />
+        ) : data && manualMode ? (
+          <ManualPaymentAction order={data} mode={manualMode} onChanged={invalidate} />
+        ) : undefined
       }
     >
       <QueryView query={order} skeleton={<OrderSkeleton />}>
@@ -515,6 +524,18 @@ function ProofSection({ order }: { order: AdminOrderDetail }) {
         <dd>
           {order.payment.provider} · {price(order.payment.amount)} · {order.payment.status}
         </dd>
+        {order.payment.manualReference ? (
+          <>
+            <dt>{copy.orders.manualReference}</dt>
+            <dd>{order.payment.manualReference}</dd>
+          </>
+        ) : null}
+        {order.proofRejections > 0 ? (
+          <>
+            <dt>{copy.orders.reject}</dt>
+            <dd>{copy.orders.rejectionsSoFar(order.proofRejections)}</dd>
+          </>
+        ) : null}
         {order.proof ? (
           <>
             <dt>{copy.orders.proof}</dt>
@@ -562,6 +583,8 @@ function ProofSection({ order }: { order: AdminOrderDetail }) {
 function ProofActions({ order, onChanged }: { order: AdminOrderDetail; onChanged: () => void }) {
   const [rejectOpen, setRejectOpen] = useState(false)
   const [reason, setReason] = useState("")
+  // Mirrors PROOF_REJECTION_LIMIT (2): one earlier rejection means this one cancels.
+  const lastChance = order.proofRejections >= 1
 
   const approve = useMutation({
     mutationFn: () => api.post(`/v1/admin/orders/${order.id}/approve-proof`),
@@ -603,14 +626,93 @@ function ProofActions({ order, onChanged }: { order: AdminOrderDetail; onChanged
                 loading={reject.isPending}
                 onClick={() => reject.mutate()}
               >
-                {copy.orders.rejectConfirm}
+                {lastChance ? copy.orders.rejectCancelConfirm : copy.orders.rejectConfirm}
               </Button>
             </>
           }
         >
-          <Field label={copy.orders.rejectReason} required>
-            <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </Field>
+          <div className="stack">
+            <p className={lastChance ? "form__error" : "muted"} data-hook="reject-note">
+              {lastChance ? copy.orders.rejectLastChance : copy.orders.rejectRetryNote}
+            </p>
+            <Field label={copy.orders.rejectReason} required>
+              <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+/**
+ * Confirm money that came in without a reviewed slip, recording what the bank
+ * showed. "mark-paid" is for an order still awaiting payment; "late" is for one
+ * that expired before the transfer landed, and takes its stock back if it can.
+ */
+function ManualPaymentAction({
+  order,
+  mode,
+  onChanged,
+}: {
+  order: AdminOrderDetail
+  mode: "mark-paid" | "late"
+  onChanged: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [reference, setReference] = useState("")
+  const label = mode === "late" ? copy.orders.confirmLate : copy.orders.confirmPayment
+  const hint = mode === "late" ? copy.orders.confirmLateHint : copy.orders.confirmPaymentHint
+
+  const confirm = useMutation({
+    mutationFn: () =>
+      api.post(`/v1/admin/orders/${order.id}/${mode === "late" ? "confirm-late" : "mark-paid"}`, {
+        reference: reference.trim(),
+      }),
+    onSuccess: () => {
+      toast(copy.common.saved)
+      setOpen(false)
+      setReference("")
+      onChanged()
+    },
+    onError: (error) => toast(error.message, "error"),
+  })
+
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)} data-hook="manual-payment">
+        {label}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          title={label}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setOpen(false)}>
+                {copy.common.cancel}
+              </Button>
+              <Button
+                disabled={reference.trim().length < 3}
+                loading={confirm.isPending}
+                onClick={() => confirm.mutate()}
+              >
+                {copy.orders.confirmPaymentConfirm}
+              </Button>
+            </>
+          }
+        >
+          <div className="stack">
+            <p className="muted">{hint}</p>
+            <dl className="kv">
+              <dt>{copy.orders.total}</dt>
+              <dd className="num">{price(order.total)}</dd>
+              <dt>{copy.orders.recipient}</dt>
+              <dd>{order.shippingAddress.recipient}</dd>
+            </dl>
+            <Field label={copy.orders.bankReference} hint={copy.orders.bankReferenceHint} required>
+              <Input value={reference} onChange={(e) => setReference(e.target.value)} />
+            </Field>
+          </div>
         </DialogContent>
       </Dialog>
     </>

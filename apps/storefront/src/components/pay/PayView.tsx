@@ -20,21 +20,30 @@ const MAX_BYTES = 10 * 1024 * 1024
 
 export function PayView({ initial, access }: { initial: PaymentView; access: PayAccessInput }) {
   const [view, setView] = useState(initial)
-  const payable = view.orderStatus === "pending_payment" || view.orderStatus === "payment_submitted"
-  const expired = view.orderStatus === "expired" || view.orderStatus === "cancelled"
+  // The window closes on this screen the second the countdown reaches zero:
+  // no QR left to scan, no upload box to use. The server refuses a late slip
+  // regardless; this only stops the customer paying for an order that is gone.
+  const [timedOut, setTimedOut] = useState(false)
+  const markTimedOut = useCallback(() => setTimedOut(true), [])
+  const lapsed = timedOut && view.orderStatus === "pending_payment"
+  const payable =
+    !lapsed && (view.orderStatus === "pending_payment" || view.orderStatus === "payment_submitted")
+  const expired = lapsed || view.orderStatus === "expired" || view.orderStatus === "cancelled"
 
   return (
     <div className="sf-pay sf-container" data-hook="pay-page" data-status={view.orderStatus}>
       <header className="sf-pay-header">
         <h1 className="sf-page-title">{copy.pay.title(view.orderNumber)}</h1>
         <Badge tone={expired ? "danger" : payable ? "warn" : "success"}>
-          {copy.order.statusLabel[view.orderStatus] ?? view.orderStatus}
+          {lapsed
+            ? (copy.order.statusLabel.expired ?? "expired")
+            : (copy.order.statusLabel[view.orderStatus] ?? view.orderStatus)}
         </Badge>
       </header>
 
       {expired ? (
-        <div className="sf-state sf-state--error" data-hook="pay-expired">
-          <p>{copy.pay.expired}</p>
+        <div className="sf-state sf-state--error" data-hook="pay-expired" role="status">
+          <p>{lapsed ? copy.pay.timedOut : copy.pay.expired}</p>
           <Link href="/collections/all" className="ui-button ui-button--secondary ui-button--base">
             {copy.errors.backHome}
           </Link>
@@ -54,7 +63,9 @@ export function PayView({ initial, access }: { initial: PaymentView; access: Pay
           <section className="sf-pay-qr-panel" aria-label={copy.pay.scanInstruction}>
             <p className="sf-pay-amount-label">{copy.pay.amountDue}</p>
             <p className="sf-pay-amount">{price(view.amount)}</p>
-            {view.expiresAt ? <Countdown expiresAt={view.expiresAt} /> : null}
+            {view.orderStatus === "pending_payment" && view.expiresAt ? (
+              <Countdown expiresAt={view.expiresAt} onExpire={markTimedOut} />
+            ) : null}
             {view.qrPayload ? <QrCanvas payload={view.qrPayload} /> : null}
             <dl className="sf-pay-facts">
               <div>
@@ -126,20 +137,18 @@ function QrCanvas({ payload }: { payload: string }) {
   )
 }
 
-function Countdown({ expiresAt }: { expiresAt: string }) {
+function Countdown({ expiresAt, onExpire }: { expiresAt: string; onExpire: () => void }) {
   const [remaining, setRemaining] = useState(() => new Date(expiresAt).getTime() - Date.now())
   useEffect(() => {
     const timer = setInterval(() => setRemaining(new Date(expiresAt).getTime() - Date.now()), 1000)
     return () => clearInterval(timer)
   }, [expiresAt])
+  const expired = remaining <= 0
+  useEffect(() => {
+    if (expired) onExpire()
+  }, [expired, onExpire])
 
-  if (remaining <= 0) {
-    return (
-      <p className="sf-pay-countdown sf-pay-countdown--expired" role="status">
-        {copy.pay.expired}
-      </p>
-    )
-  }
+  if (expired) return null
   const hours = Math.floor(remaining / 3_600_000)
   const minutes = Math.floor((remaining % 3_600_000) / 60_000)
   const seconds = Math.floor((remaining % 60_000) / 1000)
@@ -148,7 +157,7 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
     <p className="sf-pay-countdown" data-hook="countdown">
       {copy.pay.expiresIn}{" "}
       <time className="sf-pay-countdown-time">
-        {hours}:{pad(minutes)}:{pad(seconds)}
+        {hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`}
       </time>
     </p>
   )

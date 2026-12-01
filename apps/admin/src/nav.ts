@@ -5,6 +5,7 @@ import {
   CircleQuestionMark,
   FileText,
   Images,
+  Landmark,
   Layers,
   LayoutDashboard,
   type LucideIcon,
@@ -49,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: copy.nav.groups.sales,
     items: [
       { to: "/orders", label: copy.nav.orders, icon: ShoppingBag },
+      { to: "/payments", label: copy.nav.payments, icon: Landmark },
       { to: "/customers", label: copy.nav.customers, icon: Users },
       { to: "/discounts", label: copy.nav.discounts, icon: Tag },
     ],

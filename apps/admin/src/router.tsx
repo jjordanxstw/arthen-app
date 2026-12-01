@@ -49,6 +49,11 @@ const ordersRoute = createRoute({
   component: lazyRouteComponent(() => import("./screens/orders"), "OrdersScreen"),
   validateSearch: ordersSearchSchema,
 })
+const paymentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/payments",
+  component: lazyRouteComponent(() => import("./screens/payments"), "PaymentsScreen"),
+})
 const customersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/customers",
@@ -137,6 +142,7 @@ const routeTree = rootRoute.addChildren([
   analyticsRoute,
   ordersRoute,
   ordersPrintRoute,
+  paymentsRoute,
   customersRoute,
   customerDetailRoute,
   discountsRoute,

@@ -176,12 +176,15 @@ export const copy = {
       "Open your banking app and scan the QR code.",
       "Check the amount and the account name match exactly.",
       "Complete the transfer.",
-      "Upload your payment slip below — we verify it by hand.",
+      "Upload your payment slip below before the timer runs out — we verify it by hand.",
     ],
     amountNote:
       "Some banking apps ignore the amount in the QR — always confirm it matches before transferring.",
-    expiresIn: "Reservation expires in",
-    expired: "This order has expired and the items were released. Place a new order to try again.",
+    expiresIn: "Pay and upload your slip within",
+    expired:
+      "This order has expired and the items were released. Please do not transfer money for it. If you already did, contact us with the transfer time and amount.",
+    timedOut:
+      "Time is up — the payment window for this order has closed and its items were released. Please do not transfer money for it. If you already did, contact us with the transfer time and amount.",
     uploadTitle: "Upload payment slip",
     uploadHint: "Drag a photo or PDF of the slip here, or tap to choose a file",
     uploadButton: "Submit slip",
@@ -191,7 +194,8 @@ export const copy = {
     submittedBody:
       "We verify transfers by hand, usually within a few hours (24h at most). You will get an email when your order is confirmed.",
     rejected: "Your last slip was rejected",
-    rejectedRetry: "Upload a corrected slip below — your reservation is still held.",
+    rejectedRetry:
+      "Upload the correct slip below before the timer runs out. If this one cannot be verified either, the order will be cancelled.",
     confirmed: "This order is already confirmed — nothing more to pay.",
     fileTooLarge: "File is too large (10 MB max).",
     fileWrongType: "Use a JPG, PNG, WEBP, HEIC photo or a PDF.",

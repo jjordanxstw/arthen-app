@@ -46,6 +46,7 @@ export const copy = {
     dashboard: "Dashboard",
     analytics: "Analytics",
     orders: "Orders",
+    payments: "Payments",
     customers: "Customers",
     discounts: "Discounts",
     products: "Products",
@@ -284,6 +285,23 @@ export const copy = {
     reject: "Reject slip",
     rejectReason: "Rejection reason (sent to the customer)",
     rejectConfirm: "Reject and ask for a new slip",
+    rejectLastChance:
+      "This order already had a slip rejected. Rejecting this one cancels the order, releases its items and emails the customer.",
+    rejectCancelConfirm: "Reject and cancel the order",
+    rejectRetryNote:
+      "The customer gets one more short window to upload the correct slip. A second rejection cancels the order.",
+    rejectionsSoFar: (n: number) => (n === 1 ? "1 slip rejected" : `${n} slips rejected`),
+    // confirming money without a reviewed slip
+    confirmPayment: "Mark as paid",
+    confirmPaymentHint:
+      "The money is in your bank but no slip came. Check your SCB app first: the amount must match exactly.",
+    confirmLate: "Confirm late payment",
+    confirmLateHint:
+      "The transfer arrived after this order expired. If the items are still in stock they are taken back for this order; if not, refund the transfer instead.",
+    bankReference: "What your bank shows",
+    bankReferenceHint: "Time, amount and sender, e.g. SCB 14:32 ฿890 from SOMCHAI",
+    confirmPaymentConfirm: "Confirm payment",
+    manualReference: "Confirmed by hand",
     transition: "Move to",
     transitionHint: "Advance the order to its next stage.",
     ship: "Ship order",
@@ -683,6 +701,41 @@ export const copy = {
     logPublished: "Show on the page",
     logDelete: "Delete update",
     preview: "Open holding page",
+  },
+
+  payments: {
+    title: "Payments",
+    subtitle: "Every payment, to tick off against your SCB notifications.",
+    amount: "Amount",
+    amountPlaceholder: "e.g. 890 or 890.50",
+    amountInvalid: "Enter an amount like 890 or 890.50",
+    state: "State",
+    allStates: "All",
+    states: {
+      review: "Slip to review",
+      waiting: "Awaiting payment",
+      paid: "Paid",
+      expired: "Expired",
+      cancelled: "Cancelled",
+    } as Record<string, string>,
+    from: "From",
+    to: "To",
+    when: "When",
+    whenHint: {
+      declared: "paid at, per customer",
+      uploaded: "slip uploaded",
+      placed: "order placed",
+    },
+    order: "Order",
+    name: "Name on order",
+    slip: "Slip",
+    slipSays: (amount: string) => `Slip says ${amount}`,
+    reference: "Bank reference",
+    empty: "No payments yet.",
+    emptyHint: "Every checkout creates one. They will show here.",
+    noMatches: "No payment matches. Check the amount, or widen the time window.",
+    howTo:
+      "Got an SCB notification? Type the amount, then look for the order whose time and name match. Open it to approve the slip, or mark it paid if no slip came.",
   },
 
   customers: {
