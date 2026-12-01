@@ -33,7 +33,7 @@ curl -s 'https://api.REPLACE_DOMAIN.com/v1/health?db=1'
       branch (below) and the migration is **additive** (new tables/columns/
       defaults — never dropping or renaming something the live API reads)
 - [ ] If env/bindings changed: secrets updated (`wrangler secret put`,
-      SETUP.md §11) *before* pushing
+      SETUP.md §11) _before_ pushing
 - [ ] `pnpm build && pnpm check:secrets` clean
 
 ## Safe production migration (Neon branch first)
@@ -46,7 +46,7 @@ curl -s 'https://api.REPLACE_DOMAIN.com/v1/health?db=1'
 4. Delete the branch, push to `main` — CI applies the same migration to real
    prod, then deploys.
 
-Migrations are forward-only. To undo a bad *schema* change, write a new
+Migrations are forward-only. To undo a bad _schema_ change, write a new
 migration that reverses it — never edit an applied file (the ledger in
 `drizzle.__drizzle_migrations` will disagree).
 

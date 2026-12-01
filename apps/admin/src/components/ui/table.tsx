@@ -4,11 +4,13 @@ import {
   flexRender,
   getCoreRowModel,
   getSortedRowModel,
+  type HeaderContext,
   type SortingState,
+  type Table as TanstackTable,
   useReactTable,
 } from "@tanstack/react-table"
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react"
-import { type HTMLAttributes, type ReactNode, useMemo, useRef, useState } from "react"
+import { type HTMLAttributes, type ReactNode, useMemo, useState } from "react"
 import { copy } from "@/copy"
 import { Checkbox } from "./checkbox"
 import { cn } from "./cn"
@@ -119,44 +121,63 @@ interface SelectionLive<T> {
   selectLabel: string
 }
 
-function buildSelectColumn<T>(live: { current: SelectionLive<T> }): ColumnDef<T, unknown> {
-  const SelectAll = () => {
-    const { selected, onSelectedChange, data, getRowId, selectLabel } = live.current
-    if (!selected || !onSelectedChange || !getRowId) return null
-    const ids = data.map((row) => getRowId(row))
-    const allOn = ids.length > 0 && ids.every((id) => selected.has(id))
-    return (
-      <Checkbox
-        aria-label={selectLabel}
-        checked={allOn}
-        onCheckedChange={(on) => {
-          const next = new Set(selected)
-          for (const id of ids) on ? next.add(id) : next.delete(id)
-          onSelectedChange(next)
-        }}
-      />
-    )
-  }
-  const SelectRow = ({ row }: CellContext<T, unknown>) => {
-    const { selected, onSelectedChange, getRowId, selectLabel } = live.current
-    if (!selected || !onSelectedChange || !getRowId) return null
-    const id = getRowId(row.original)
-    return (
-      <Checkbox
-        aria-label={selectLabel}
-        checked={selected.has(id)}
-        onCheckedChange={(on) => {
-          const next = new Set(selected)
-          on ? next.add(id) : next.delete(id)
-          onSelectedChange(next)
-        }}
-      />
-    )
-  }
+/** What DataTable hands its select column through TanStack's table meta. */
+interface SelectionMeta<T> {
+  selection?: SelectionLive<T>
+}
+
+const selectionOf = <T,>(table: TanstackTable<T>): SelectionLive<T> | undefined =>
+  (table.options.meta as SelectionMeta<T> | undefined)?.selection
+
+/*
+ * The checkbox column's header and cell are module-level components, so
+ * TanStack's flexRender sees the same component type on every render and
+ * React never remounts a checkbox (a remount drops keyboard focus mid-
+ * selection). The live selection arrives through `table.options.meta`, which
+ * useReactTable refreshes on every render, so nothing needs a ref.
+ */
+function SelectAllHeader<T>({ table }: HeaderContext<T, unknown>) {
+  const live = selectionOf(table)
+  if (!live?.selected || !live.onSelectedChange || !live.getRowId) return null
+  const { selected, onSelectedChange, getRowId } = live
+  const ids = live.data.map((row) => getRowId(row))
+  const allOn = ids.length > 0 && ids.every((id) => selected.has(id))
+  return (
+    <Checkbox
+      aria-label={live.selectLabel}
+      checked={allOn}
+      onCheckedChange={(on) => {
+        const next = new Set(selected)
+        for (const id of ids) on ? next.add(id) : next.delete(id)
+        onSelectedChange(next)
+      }}
+    />
+  )
+}
+
+function SelectRowCell<T>({ row, table }: CellContext<T, unknown>) {
+  const live = selectionOf(table)
+  if (!live?.selected || !live.onSelectedChange || !live.getRowId) return null
+  const { selected, onSelectedChange } = live
+  const id = live.getRowId(row.original)
+  return (
+    <Checkbox
+      aria-label={live.selectLabel}
+      checked={selected.has(id)}
+      onCheckedChange={(on) => {
+        const next = new Set(selected)
+        on ? next.add(id) : next.delete(id)
+        onSelectedChange(next)
+      }}
+    />
+  )
+}
+
+function selectColumn<T>(): ColumnDef<T, unknown> {
   return {
     id: "__select",
-    header: SelectAll,
-    cell: SelectRow,
+    header: SelectAllHeader,
+    cell: SelectRowCell,
     meta: { className: "shrink table__select" },
   }
 }
@@ -177,22 +198,18 @@ export function DataTable<T>({
   selectLabel = "Select",
 }: DataTableProps<T>) {
   const selectable = Boolean(selected && onSelectedChange && getRowId)
-  // The checkbox column is built once per mount and reads the live props
-  // through a ref. Rebuilding it on every render would hand TanStack new
-  // component types, and React would remount every checkbox — dropping
-  // focus for anyone selecting rows with the keyboard.
-  const latest = useRef({ selected, onSelectedChange, data, getRowId, selectLabel })
-  latest.current = { selected, onSelectedChange, data, getRowId, selectLabel }
-  const [selectColumn] = useState(() => buildSelectColumn<T>(latest))
   const allColumns = useMemo<ColumnDef<T, unknown>[]>(
-    () => (selectable ? [selectColumn, ...columns] : columns),
-    [selectable, selectColumn, columns],
+    () => (selectable ? [selectColumn<T>(), ...columns] : columns),
+    [selectable, columns],
   )
   const [sorting, setSorting] = useState<SortingState>([])
   const table = useReactTable({
     data,
     columns: allColumns,
     getRowId,
+    meta: {
+      selection: { selected, onSelectedChange, data, getRowId, selectLabel },
+    } satisfies SelectionMeta<T>,
     state: { sorting },
     onSortingChange: setSorting,
     enableSorting: sortable,

@@ -16,6 +16,7 @@ LINE Developers → Resend → Sentry**. You also need your domain registered
 1. Install Node ≥ 22 (nodejs.org), pnpm 9 (`corepack enable` or
    `npm i -g pnpm@9`), Docker Desktop, and Git.
 2. Clone the repo, then:
+
    ```bash
    pnpm install
    pnpm run setup     # .env from template, Postgres on :5439, migrate, seed
@@ -51,10 +52,10 @@ Everything below is for production.
 Two buckets, on purpose. An R2 custom domain serves **every key in its
 bucket**, so anything private must live in a bucket that has no domain:
 
-| Bucket | Contents | Exposure |
-|---|---|---|
-| `brand-assets` | `products/` `content/` `media/` | public via `cdn.REPLACE_DOMAIN.com` |
-| `brand-private` | `proofs/` (payment slips) `backups/` | none — read only through the API |
+| Bucket          | Contents                             | Exposure                            |
+| --------------- | ------------------------------------ | ----------------------------------- |
+| `brand-assets`  | `products/` `content/` `media/`      | public via `cdn.REPLACE_DOMAIN.com` |
+| `brand-private` | `proofs/` (payment slips) `backups/` | none — read only through the API    |
 
 1. Dashboard → **R2 Object Storage** → **Create bucket** → name
    `brand-assets`, location **APAC**. Create.
@@ -67,7 +68,7 @@ bucket**, so anything private must live in a bucket that has no domain:
    works on the CDN host.
    Leave **Public Development URL** (`r2.dev`) **disabled** — it bypasses
    your zone, so no WAF rule can reach it.
-2b. **Create a second bucket** → `brand-private`, location **APAC**. Do
+   2b. **Create a second bucket** → `brand-private`, location **APAC**. Do
    **not** enable public access and do **not** connect a custom domain.
    Slips and nightly backups go here; admins read slips through the
    authenticated API, never a public URL.
@@ -148,7 +149,7 @@ bucket**, so anything private must live in a bucket that has no domain:
    1. TXT `send` (SPF) — value shown by Resend
    2. TXT `resend._domainkey` (DKIM) — value shown by Resend
    3. MX `send` → `feedback-smtp.<region>.amazonses.com`, priority 10
-   Wait for "Verified" (minutes).
+      Wait for "Verified" (minutes).
 3. **API Keys → Create API Key** (Full access, or Sending only) →
    `RESEND_API_KEY`. Set `RESEND_FROM=orders@REPLACE_DOMAIN.com`.
 
@@ -166,14 +167,14 @@ bucket**, so anything private must live in a bucket that has no domain:
 
 Search the repo for `REPLACE_` and substitute:
 
-| File | Placeholder | Value from |
-| --- | --- | --- |
-| `apps/api/wrangler.toml` | `REPLACE_DOMAIN.com` (routes + vars) | your domain |
-| `apps/api/wrangler.toml` | `REPLACE_HYPERDRIVE_ID` | §6.3 |
-| `apps/api/wrangler.toml` | `REPLACE_KV_NAMESPACE_ID` | §3.2 |
-| `apps/storefront/wrangler.toml` | `REPLACE_DOMAIN.com` | your domain |
-| `apps/admin/wrangler.toml` | `REPLACE_DOMAIN.com` | your domain |
-| `apps/admin/public/_headers` | `REPLACE_DOMAIN.com` (CSP origins) | your domain |
+| File                            | Placeholder                          | Value from  |
+| ------------------------------- | ------------------------------------ | ----------- |
+| `apps/api/wrangler.toml`        | `REPLACE_DOMAIN.com` (routes + vars) | your domain |
+| `apps/api/wrangler.toml`        | `REPLACE_HYPERDRIVE_ID`              | §6.3        |
+| `apps/api/wrangler.toml`        | `REPLACE_KV_NAMESPACE_ID`            | §3.2        |
+| `apps/storefront/wrangler.toml` | `REPLACE_DOMAIN.com`                 | your domain |
+| `apps/admin/wrangler.toml`      | `REPLACE_DOMAIN.com`                 | your domain |
+| `apps/admin/public/_headers`    | `REPLACE_DOMAIN.com` (CSP origins)   | your domain |
 
 ## §11 Worker secrets
 
@@ -261,30 +262,30 @@ quota. Off by default; two values switch it on.
 
 ## Final checklist — every variable and where it came from
 
-| Value | Source | ✔ |
-| --- | --- | --- |
-| `DATABASE_URL` | local default (docker :5439) | ☐ |
-| `DATABASE_URL_PROD` | Neon direct string — §5.3 | ☐ |
-| `BETTER_AUTH_SECRET` | `openssl rand -base64 32` — §11 | ☐ |
-| `BETTER_AUTH_URL` | `https://api.<domain>` (wrangler var) | ☐ |
-| `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD` | you — used by seed §12 | ☐ |
-| `PROMPTPAY_ID` | your bank's PromptPay registration — §11 | ☐ |
-| `PROMPTPAY_ACCOUNT_NAME` | as your bank displays it — §11 | ☐ |
-| `R2_ACCOUNT_ID` | Cloudflare account ID — §2.3 | ☐ |
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | R2 API token — §4.3 | ☐ |
-| `R2_BUCKET` | `brand-assets` — §4.1 | ☐ |
-| `CDN_BASE_URL` / `NEXT_PUBLIC_CDN_BASE_URL` | R2 custom domain — §4.2 | ☐ |
-| KV namespace id | §3.2 → wrangler.toml | ☐ |
-| Hyperdrive id | §6.3 → wrangler.toml | ☐ |
-| `LINE_CHANNEL_ACCESS_TOKEN` | Messaging API tab — §7.3 | ☐ |
-| `LINE_CHANNEL_SECRET` | Basic settings tab — §7.3 | ☐ |
-| `LINE_ADMIN_USER_ID` | webhook capture — §7.4 | ☐ |
-| `RESEND_API_KEY` / `RESEND_FROM` | Resend — §8 | ☐ |
-| `TURNSTILE_SECRET_KEY` / `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Turnstile widget — §14 (optional) | ☐ |
-| `SENTRY_DSN` | Sentry client keys — §15 | ☐ |
-| `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | §2 → GitHub secrets | ☐ |
-| `STOREFRONT_URL` / `ADMIN_URL` / `NEXT_PUBLIC_API_URL` / `VITE_API_URL` | your domains — §10/§11 | ☐ |
-| `RESERVATION_TTL_MINUTES` / `MANUAL_ORDER_TTL_HOURS` | default 30 min / 24 h (wrangler vars) | ☐ |
+| Value                                                                   | Source                                   | ✔   |
+| ----------------------------------------------------------------------- | ---------------------------------------- | --- |
+| `DATABASE_URL`                                                          | local default (docker :5439)             | ☐   |
+| `DATABASE_URL_PROD`                                                     | Neon direct string — §5.3                | ☐   |
+| `BETTER_AUTH_SECRET`                                                    | `openssl rand -base64 32` — §11          | ☐   |
+| `BETTER_AUTH_URL`                                                       | `https://api.<domain>` (wrangler var)    | ☐   |
+| `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD`                                | you — used by seed §12                   | ☐   |
+| `PROMPTPAY_ID`                                                          | your bank's PromptPay registration — §11 | ☐   |
+| `PROMPTPAY_ACCOUNT_NAME`                                                | as your bank displays it — §11           | ☐   |
+| `R2_ACCOUNT_ID`                                                         | Cloudflare account ID — §2.3             | ☐   |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`                             | R2 API token — §4.3                      | ☐   |
+| `R2_BUCKET`                                                             | `brand-assets` — §4.1                    | ☐   |
+| `CDN_BASE_URL` / `NEXT_PUBLIC_CDN_BASE_URL`                             | R2 custom domain — §4.2                  | ☐   |
+| KV namespace id                                                         | §3.2 → wrangler.toml                     | ☐   |
+| Hyperdrive id                                                           | §6.3 → wrangler.toml                     | ☐   |
+| `LINE_CHANNEL_ACCESS_TOKEN`                                             | Messaging API tab — §7.3                 | ☐   |
+| `LINE_CHANNEL_SECRET`                                                   | Basic settings tab — §7.3                | ☐   |
+| `LINE_ADMIN_USER_ID`                                                    | webhook capture — §7.4                   | ☐   |
+| `RESEND_API_KEY` / `RESEND_FROM`                                        | Resend — §8                              | ☐   |
+| `TURNSTILE_SECRET_KEY` / `NEXT_PUBLIC_TURNSTILE_SITE_KEY`               | Turnstile widget — §14 (optional)        | ☐   |
+| `SENTRY_DSN`                                                            | Sentry client keys — §15                 | ☐   |
+| `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`                        | §2 → GitHub secrets                      | ☐   |
+| `STOREFRONT_URL` / `ADMIN_URL` / `NEXT_PUBLIC_API_URL` / `VITE_API_URL` | your domains — §10/§11                   | ☐   |
+| `RESERVATION_TTL_MINUTES` / `MANUAL_ORDER_TTL_HOURS`                    | default 30 min / 24 h (wrangler vars)    | ☐   |
 
 Setup done? Before announcing the first drop, run the
 **[PRE-LAUNCH.md](PRE-LAUNCH.md)** checklist — admin lockdown, Turnstile,

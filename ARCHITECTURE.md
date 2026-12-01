@@ -257,8 +257,8 @@ query.
 ## Data-shape notes
 
 - **Money** is `{ amountMinor, currency }` in core/contracts and `*_minor int`
-    - `currency char(3)` columns in the DB. No floats cross any boundary;
-      formatting divides for display only.
+  - `currency char(3)` columns in the DB. No floats cross any boundary;
+    formatting divides for display only.
 - **Timestamps** are `timestamptz` (UTC) and rendered `Asia/Bangkok` by the
   `format.ts` helpers in each app. Order numbers use the Bangkok business day.
 - **Order items are snapshots.** Name, SKU, size, colour, price, image key are

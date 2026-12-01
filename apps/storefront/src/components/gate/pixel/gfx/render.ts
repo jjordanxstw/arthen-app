@@ -463,6 +463,7 @@ function rasterise(
       // The dither is what turns a continuous light level into pixel art: a
       // face lit half-way between two tones comes out as a stipple of both.
       const level = Math.floor(step + (dither + 0.5) / 16)
+      // biome-ignore lint/complexity/useMathMinMax: per-pixel inner loop; a branchy clamp, kept as benchmarked
       const tone = tones[level < 0 ? 0 : level > top ? top : level]
       if (!tone) continue
 

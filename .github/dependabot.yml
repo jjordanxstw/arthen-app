@@ -19,6 +19,10 @@ updates:
       # Next and its Workers adapter move as one, or the build breaks.
       next-opennext:
         patterns: ["next", "@opennextjs/*", "wrangler", "@cloudflare/*"]
+      # On its own: Biome adds lint rules in minor releases, so its PR may
+      # need code changes, and it must not hold the other tools back.
+      biome:
+        patterns: ["@biomejs/*"]
       runtime:
         dependency-type: production
         update-types: [minor, patch]
