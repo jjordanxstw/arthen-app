@@ -23,7 +23,7 @@
     "deploy": "pnpm --filter @arthen/api run deploy && pnpm --filter @arthen/storefront run deploy && pnpm --filter @arthen/admin run deploy"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "aws4fetch": "^1.0.20",
     "turbo": "^2.11.13",
     "typescript": "^5.9.3",

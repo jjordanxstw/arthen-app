@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@better-auth/utils": "0.5.1",
-    "@cloudflare/workers-types": "^5.20261129.1",
+    "@cloudflare/workers-types": "^5.20261202.1",
     "@types/node": "^24",
     "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.7",
