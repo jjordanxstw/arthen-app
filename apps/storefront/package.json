@@ -17,7 +17,7 @@
     "@opennextjs/cloudflare": "1.20.19",
     "@paper-design/shaders-react": "^0.0.82",
     "marked": "^16.4.2",
-    "next": "16.4.6",
+    "next": "16.5.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -37,6 +37,6 @@
     "@types/react-dom": "^19.3.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.171.0"
   }
 }
