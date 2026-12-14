@@ -24,19 +24,19 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@fontsource-variable/geist-mono": "^5.3.0",
-    "@fontsource-variable/inter": "^5.2.8",
-    "@fontsource-variable/jetbrains-mono": "^5.3.0",
-    "@fontsource/andika": "^5.3.0",
-    "@fontsource/rochester": "^5.3.0",
-    "@fontsource/sofia": "^5.3.0",
-    "@fontsource/win95fa": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/andika": "^5.3.1",
+    "@fontsource/rochester": "^5.3.1",
+    "@fontsource/sofia": "^5.3.1",
+    "@fontsource/win95fa": "^5.3.1",
     "@types/node": "^24",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.173.1"
   }
 }
