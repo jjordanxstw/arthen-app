@@ -22,13 +22,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@better-auth/utils": "0.5.1",
-    "@cloudflare/workers-types": "^5.20261129.1",
+    "@better-auth/utils": "0.5.3",
+    "@cloudflare/workers-types": "^5.20261216.1",
     "@types/node": "^24",
     "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.7",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.176.0"
   }
 }
